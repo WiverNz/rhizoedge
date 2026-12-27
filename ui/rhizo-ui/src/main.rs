@@ -11,6 +11,8 @@ mod assets;
 #[cfg(target_arch = "wasm32")]
 mod assets_view;
 #[cfg(target_arch = "wasm32")]
+mod battery_view;
+#[cfg(target_arch = "wasm32")]
 mod browser;
 #[cfg(any(target_arch = "wasm32", test))]
 mod catalog;

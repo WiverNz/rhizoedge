@@ -493,6 +493,11 @@ pub struct Source {
     pub auto_off_after_seconds: Option<u32>,
     /// Component id of a power monitor (INA260) on this supply.
     pub monitor: Option<String>,
+    /// Battery profile, a catalog key (`crate::battery`). Its figures fill
+    /// capacity, cell voltage and energy where the owner left them empty.
+    pub battery: Option<String>,
+    /// Component id of a fuel gauge on this battery (`gauge-0`, ADR-036).
+    pub gauge: Option<String>,
     /// When it was last full, Hub milliseconds. Accounting starts here.
     pub full_at_ms: Option<i64>,
     /// Remaining share below which energy is low.
@@ -574,7 +579,12 @@ impl Source {
             return Err("daily_budget_wh");
         }
         let short = |s: &Option<String>| s.as_ref().is_none_or(|s| s.chars().count() <= 80);
-        if !short(&self.name) || !short(&self.system) || !short(&self.monitor) {
+        if !short(&self.name)
+            || !short(&self.system)
+            || !short(&self.monitor)
+            || !short(&self.battery)
+            || !short(&self.gauge)
+        {
             return Err("text");
         }
         Ok(())
@@ -639,6 +649,10 @@ impl Source {
 pub enum Quality {
     /// Read from an instrument on this hardware.
     Measured,
+    /// Reported by a fuel gauge: its own estimate from the voltage it
+    /// measures and, where it has a sense resistor, the charge it counts.
+    /// Not a measured energy (ADR-036).
+    Gauge,
     /// Taken from a manufacturer's document.
     Datasheet,
     /// Reasoned from parts and documents, not measured.

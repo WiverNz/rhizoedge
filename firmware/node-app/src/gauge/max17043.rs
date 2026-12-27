@@ -93,7 +93,11 @@ impl BatteryGauge for Max17043 {
         false
     }
 
-    fn sample(&mut self, bus: &mut dyn I2cBus, now_ms: u64) -> Result<(Reading, Event), SensorError> {
+    fn sample(
+        &mut self,
+        bus: &mut dyn I2cBus,
+        now_ms: u64,
+    ) -> Result<(Reading, Event), SensorError> {
         let _ = word(bus, self.address, VERSION)?;
         let mut config = word(bus, self.address, CONFIG)?;
         let mut unsettled = now_ms < u64::from(SETTLE_MS);
@@ -154,7 +158,10 @@ mod tests {
         assert!(r.current_a.is_none() && r.remaining_mah.is_none());
         assert_eq!(e, Event::None);
         assert!(!r.unsettled);
-        assert!(chip.writes.is_empty(), "nothing is written without a reason");
+        assert!(
+            chip.writes.is_empty(),
+            "nothing is written without a reason"
+        );
     }
 
     #[test]

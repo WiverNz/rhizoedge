@@ -142,7 +142,7 @@
 	# calculator. A profile is a retained configuration and never enables a pump.
 	@energy_read {
 		method GET
-		path_regexp ^/api/v1/(energy(/profiles)?|nodes/[a-z0-9-]+/energy)$
+		path_regexp ^/api/v1/(energy(/profiles|/batteries)?|nodes/[a-z0-9-]+/energy)$
 	}
 	@energy_write {
 		method POST PUT DELETE

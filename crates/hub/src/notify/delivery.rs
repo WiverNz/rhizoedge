@@ -479,6 +479,12 @@ pub(super) fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> (String, Str
             "Потребление энергии выше суточного бюджета",
             "Consumo de energía por encima del presupuesto diario",
         ],
+        "power.gauge" => [
+            "Battery gauge not set up for this battery",
+            "Akkumesser nicht für diesen Akku eingerichtet",
+            "Измеритель заряда не настроен под этот аккумулятор",
+            "Medidor de batería no configurado para esta batería",
+        ],
         "power.supply_range" => [
             "Supply voltage outside the set range",
             "Versorgungsspannung außerhalb des Bereichs",

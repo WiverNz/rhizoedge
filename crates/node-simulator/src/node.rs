@@ -703,6 +703,11 @@ impl Node {
             .power_bank
             .as_ref()
             .is_some_and(|b| !b.output_on())
+            || self
+                .environment
+                .gauge
+                .as_ref()
+                .is_some_and(|g| g.ups_off() || g.charge_mah <= 0.0)
     }
 
     /// Fits, changes or removes the gauge as a `battery_gauge` block asks,
@@ -724,10 +729,10 @@ impl Node {
                 let keep = self.environment.gauge.take();
                 // A gauge fitted by configuration alone gets a 5000 mAh pack
                 // at 80 % and the simulator's default currents.
-                let (capacity, percent, awake, asleep) = keep.as_ref().map_or(
-                    (5000.0, 80.0, 60.0, 6.0),
-                    |m| (m.capacity_mah, m.percent(), m.awake_ma, m.asleep_ma),
-                );
+                let (capacity, percent, awake, asleep) =
+                    keep.as_ref().map_or((5000.0, 80.0, 60.0, 6.0), |m| {
+                        (m.capacity_mah, m.percent(), m.awake_ma, m.asleep_ma)
+                    });
                 let mut m =
                     crate::model::gauge::GaugeModel::new(k, capacity, percent, awake, asleep);
                 if let (Some(m), Some(old)) = (m.as_mut(), keep) {
@@ -3019,6 +3024,102 @@ mod tests {
             "power back is a cold boot"
         );
         assert!(node.take_restart_notice());
+    }
+
+    /// ADR-036: a DFR0528 V1.1 cuts its output below 5 % and the Node goes
+    /// dark; it comes back only after the button at 7 %, as a cold boot.
+    #[test]
+    fn a_ups_hat_cut_off_silences_the_node_until_its_restart() {
+        let mut node = connected(&[
+            "--battery-gauge",
+            "dfr0528",
+            "--gauge-capacity-mah",
+            "1000",
+            "--gauge-percent",
+            "5.2",
+            "--gauge-version",
+            "17",
+        ]);
+        let boots = node.store().state().boot_count;
+        let kinds: Vec<String> = node
+            .capabilities()
+            .sensors()
+            .iter()
+            .find(|s| s.sensor_id.as_str() == "gauge-0")
+            .unwrap()
+            .kinds
+            .iter()
+            .map(|k| k.as_str().to_owned())
+            .collect();
+        assert_eq!(
+            kinds,
+            ["battery_voltage", "battery_percent", "battery_gauge_event"]
+        );
+        for _ in 0..240 {
+            node.tick(1_000);
+        }
+        assert!(node.powered_off(), "60 mA for 4 minutes takes it under 5 %");
+        assert!(node.is_isolated_by_fault());
+        assert!(node.tick(1_000).is_empty());
+        let g = node.gauge_mut().unwrap();
+        g.charger_ma = 500.0;
+        assert!(!g.press_button(), "not before 7 %");
+        node.tick(240_000);
+        assert!(node.gauge_mut().unwrap().press_button());
+        node.tick(1_000);
+        assert!(!node.powered_off());
+        assert_eq!(node.store().state().boot_count, boots + 1, "a cold boot");
+    }
+
+    /// ADR-036: a gauge fitted by configuration reports every reading its
+    /// family has, current included, and no reading it lacks.
+    #[test]
+    fn a_gauge_fitted_by_configuration_publishes_its_readings() {
+        let mut node = connected(&[]);
+        node.apply_gauge(rhizo_mqtt_contract::payload::GaugeConfig {
+            driver: rhizo_mqtt_contract::payload::GaugeDriver::Bq27441,
+            chem_id: 0x0128,
+            ..Default::default()
+        });
+        let batch = (0..100)
+            .find_map(|_| telemetry(&node.tick(10_000)).into_iter().next())
+            .unwrap()
+            .data;
+        let gauge: Vec<_> = batch
+            .samples
+            .iter()
+            .filter(|s| s.sensor_id.as_ref().is_some_and(|i| i.as_str() == "gauge-0"))
+            .collect();
+        assert_eq!(gauge.len(), 9, "{gauge:?}");
+        let current = gauge
+            .iter()
+            .find(|s| s.kind == MeasurementKind::BatteryCurrent)
+            .unwrap();
+        assert!(current.value.is_some(), "{current:?}");
+        assert_eq!(
+            current.quality,
+            rhizo_mqtt_contract::payload::Quality::Ok
+        );
+    }
+
+    /// ADR-036: the Hub fits, changes and removes a gauge by configuration,
+    /// and the pack stays the same battery.
+    #[test]
+    fn a_gauge_set_by_configuration_keeps_its_pack() {
+        let mut node = connected(&["--battery-gauge", "max17043", "--gauge-percent", "64"]);
+        let gauge = rhizo_mqtt_contract::payload::GaugeConfig {
+            driver: rhizo_mqtt_contract::payload::GaugeDriver::Bq27441,
+            chem_id: 0x0128,
+            design_capacity_mah: 5000,
+            ..Default::default()
+        };
+        node.apply_gauge(gauge);
+        assert_eq!(node.capabilities().gauge(), Some("bq27441-g1a"));
+        let g = node.gauge_mut().unwrap();
+        assert!((g.percent() - 64.0).abs() < 0.5, "the same battery");
+        assert_eq!(g.take_event(), 2, "configured");
+        node.apply_gauge(rhizo_mqtt_contract::payload::GaugeConfig::default());
+        assert!(node.capabilities().gauge().is_none() && node.gauge_mut().is_none());
     }
 
     /// PRD 210: the power mode the Hub set survives a cold boot, as the

@@ -46,6 +46,69 @@ const REMOTE_HARDWARE: [&str; 10] = [
     "kit0176",
 ];
 
+/// Whether a driver-level model is a battery fuel gauge, sent to a Node that
+/// also lists `config.gauge` (ADR-036). The list is the shared gauge table, so
+/// a new family needs no edit here and a new module on a known chip none at all.
+fn is_gauge(key: &str) -> bool {
+    rhizo_board_resources::gauges::gauge(key).is_some()
+}
+
+/// The battery a gauge watches, sent to its Node as BQ27441 parameters; a
+/// gauge without parameters (MAX17043, DFR0528) takes only `low_power`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GaugeWanted {
+    /// Battery profile, a catalog part key (`laskakit-lipol-6060100-5000`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub battery: Option<String>,
+    /// The owner's capacity, mAh, over the profile's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capacity_mah: Option<f64>,
+    /// The charge current the module is set to, mA (Babysitter S2), for the
+    /// Taper Rate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charge_ma: Option<f64>,
+    /// Sleep between readings where the gauge can (MAX17043).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low_power: Option<bool>,
+}
+
+/// The module facts of a catalog model (its `gauge` block).
+fn module_facts(model: &str) -> Option<rhizo_domain::battery::ModuleFacts> {
+    let (_, e) = catalog::known(model)?;
+    serde_json::from_value(e.get("gauge")?.clone()).ok()
+}
+
+/// A battery profile of the catalog.
+pub(crate) fn battery_profile(id: &str) -> Option<rhizo_domain::battery::BatteryProfile> {
+    let (_, e) = catalog::known(id)?;
+    let mut p: rhizo_domain::battery::BatteryProfile =
+        serde_json::from_value(e.get("battery")?.clone()).ok()?;
+    p.id = id.to_owned();
+    p.name = e["name"].as_str().unwrap_or(id).to_owned();
+    Some(p)
+}
+
+/// The `battery_gauge` block for a gauge Component, from its module and its
+/// battery. `None` when the model is no gauge.
+fn gauge_block(w: &Wanted, key: &str) -> Option<rhizo_mqtt_contract::payload::GaugeConfig> {
+    let mut facts = module_facts(&w.model).or_else(|| module_facts(key))?;
+    facts.gauge = key.to_owned();
+    let g = w.gauge.clone().unwrap_or_default();
+    let battery = g.battery.as_deref().and_then(battery_profile);
+    let mut block = rhizo_domain::battery::gauge_parameters(
+        &facts,
+        battery.as_ref(),
+        g.capacity_mah,
+        g.charge_ma,
+        g.low_power.unwrap_or(false),
+    )?;
+    if let Some(a) = w.address.and_then(|a| u8::try_from(a).ok()) {
+        block.address = a;
+    }
+    Some(block)
+}
+
 /// Converter settings of a NAU7802 scale, sent to its Node with the plan.
 /// Absent fields keep what the Node has. The scale's role and calibration
 /// are the Hub's own (`/scales`), never sent; `load_cell` and `bridge_ohm`
@@ -92,6 +155,9 @@ pub struct Wanted {
     /// A NAU7802's converter settings; `channel` 2 is its channel B.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<ScaleWanted>,
+    /// A fuel gauge's battery (ADR-036).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gauge: Option<GaugeWanted>,
     #[serde(default = "yes")]
     pub enabled: bool,
 }
@@ -118,7 +184,10 @@ struct Model {
 }
 
 async fn model(db: &HubDb, id: &str) -> Result<Model, sqlx::Error> {
+    // A commercial module on a known chip (DFR0563 on the MAX17043) stands
+    // for that chip's driver: `driver_model` in its catalog entry.
     let from = |key: &str, e: &Value| Model {
+        key: e["driver_model"].as_str().unwrap_or(key).to_owned(),
         known: true,
         class: e["class"].as_str().unwrap_or("part").to_owned(),
         bus: e["bus"].as_str().map(str::to_owned),
@@ -127,7 +196,6 @@ async fn model(db: &HubDb, id: &str) -> Result<Model, sqlx::Error> {
                 .as_array()
                 .is_some_and(|s| s.iter().any(|v| v == "implemented")),
         bench_type: e["bench_type"].as_str().map(str::to_owned),
-        key: key.to_owned(),
     };
     if let Some((_, e)) = catalog::known(id) {
         return Ok(from(id, e));
@@ -435,6 +503,7 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
         }
     }
     excitation(plan, &mut issues);
+    gauge_issues(plan, &mut issues);
     // The board's own table, as the Node checks its provisioning at boot.
     if let Some(table) = table {
         let enabled = Plan {
@@ -570,6 +639,7 @@ fn observed_plan(node: &Value) -> Plan {
                     channel,
                     role,
                     scale: None,
+                    gauge: None,
                     enabled: c["in_service"] != false,
                 }
             })
@@ -603,6 +673,53 @@ fn observed_model(c: &Value, id: &str) -> (String, Option<u8>, Option<String>) {
 }
 
 /// The Modbus address of a SEN0601 the firmware names `soil-<address>`.
+/// A gauge and its battery, before anything is sent (ADR-036): what the
+/// domain refuses blocks the plan, what needs a bench check warns. A module
+/// whose board charges is checked against the battery's limits too.
+fn gauge_issues(plan: &Plan, issues: &mut Vec<Value>) {
+    for w in plan.components.iter().filter(|w| w.enabled) {
+        let Some(facts) = module_facts(&w.model) else {
+            continue;
+        };
+        let Some(g) = w.gauge.as_ref() else {
+            if rhizo_board_resources::gauges::gauge(&facts.gauge).is_some_and(|f| f.configurable) {
+                issues.push(issue(
+                    "warning",
+                    "gauge_battery_missing",
+                    Some(&w.id),
+                    Value::Null,
+                ));
+            }
+            continue;
+        };
+        let Some(battery) = g.battery.as_deref() else {
+            continue;
+        };
+        let Some(profile) = battery_profile(battery) else {
+            issues.push(issue(
+                "error",
+                "gauge_battery_unknown",
+                Some(&w.id),
+                json!({"battery": battery}),
+            ));
+            continue;
+        };
+        for c in rhizo_domain::battery::compatibility(&profile, &facts, g.capacity_mah) {
+            let severity = match c.level {
+                rhizo_domain::battery::Level::Refuse => "error",
+                rhizo_domain::battery::Level::Warn => "warning",
+                rhizo_domain::battery::Level::Info => continue,
+            };
+            issues.push(issue(
+                severity,
+                "gauge_battery",
+                Some(&w.id),
+                json!({"code": c.code, "detail": c.detail}),
+            ));
+        }
+    }
+}
+
 /// The NAU7802's excitation (E+, its LDO) feeds every bridge on the board:
 /// with two load cells their current must stay within 10 mA, and a cell
 /// with a rated minimum excitation must get it. A bridge whose resistance is
@@ -795,6 +912,30 @@ fn provision(model: &str, w: Option<&Wanted>, add: bool) -> Vec<String> {
         } else {
             "provision rain off".into()
         }],
+        k if is_gauge(k) && !add => vec!["provision gauge off".into()],
+        k if is_gauge(k) => {
+            let g = w.and_then(|w| gauge_block(w, k)).unwrap_or_default();
+            let mut line = format!("provision gauge {}", g.driver.as_str());
+            for (word, v) in [
+                ("chem", g.chem_id),
+                ("capacity", g.design_capacity_mah),
+                ("energy", g.design_energy_mwh),
+                ("terminate", g.terminate_mv),
+                ("taper", g.taper_rate),
+            ] {
+                if v != 0 {
+                    line.push_str(&if word == "chem" {
+                        format!(" chem {v:#06x}")
+                    } else {
+                        format!(" {word} {v}")
+                    });
+                }
+            }
+            if g.low_power {
+                line.push_str(" low-power");
+            }
+            vec![line]
+        }
         _ => Vec::new(),
     }
 }
@@ -825,11 +966,19 @@ async fn changes(
     };
     let there = &there;
     for (w, o) in pair(plan, there) {
+        // A module and the chip its Node reports (DFR0563 and `max17043`)
+        // are the same part.
+        let same = match (w, o) {
+            (Some(w), Some(o)) if w.model != o.model => {
+                model(db, &w.model).await?.key == model(db, &o.model).await?.key
+            }
+            _ => true,
+        };
         let (kind, subject) = match (w, o) {
             (Some(w), None) => ("add", w),
             (None, Some(o)) => ("remove", o),
             // A plan saved before the Node named the part is no change.
-            (Some(w), Some(o)) if w.model != o.model && w.model != "unknown" => ("change_model", w),
+            (Some(w), Some(_)) if !same && w.model != "unknown" => ("change_model", w),
             (Some(w), Some(seen)) => {
                 let before = applied.components.iter().find(|a| a.id == w.id);
                 if before.is_some_and(|b| {
@@ -839,6 +988,7 @@ async fn changes(
                         || b.channel != w.channel
                         || b.role != w.role
                         || b.scale != w.scale
+                        || b.gauge != w.gauge
                 }) {
                     ("change_settings", w)
                 } else if w.enabled != seen.enabled {
@@ -855,11 +1005,13 @@ async fn changes(
             _ if !m.known || !m.driver => "firmware",
             _ if REMOTE.contains(&m.key.as_str()) && remote.peripherals => "node_config",
             _ if REMOTE_HARDWARE.contains(&m.key.as_str()) && remote.hardware => "node_config",
+            _ if is_gauge(&m.key) && remote.gauge => "node_config",
             // Removing a pump narrows what the Node may do; fitting one needs
             // its local range over USB.
             "remove" if m.key == "dfr0523" && remote.hardware => "node_config",
             // The part is supported, the Node's firmware is too old for it.
             _ if REMOTE_HARDWARE.contains(&m.key.as_str())
+                || is_gauge(&m.key)
                 || (m.key == "dfr0523" && kind == "remove") =>
             {
                 "firmware_update"
@@ -926,6 +1078,8 @@ struct Remote {
     peripherals: bool,
     /// `config.hardware`: everything in [`REMOTE_HARDWARE`].
     hardware: bool,
+    /// `config.gauge` as well: battery fuel gauges.
+    gauge: bool,
 }
 
 /// The peripherals block of a plan. The fields of 2026-12-23 always go; the
@@ -1066,6 +1220,19 @@ fn peripherals(
         .any(|c| c["how"] == "node_config" && c["kind"] == "remove" && c["model"] == "dfr0523")
     {
         out.pump_rate = Some([0, 0]);
+    }
+    // A gauge only when one is concerned: `none` removes it.
+    let gauges: Vec<&str> = rhizo_board_resources::gauges::GAUGES
+        .iter()
+        .map(|g| g.key)
+        .collect();
+    if touched(&gauges) {
+        out.battery_gauge = Some(
+            on.iter()
+                .copied()
+                .find_map(|w| gauge_block(w, &key(w)))
+                .unwrap_or_default(),
+        );
     }
     Ok(out)
 }
@@ -1284,6 +1451,7 @@ fn remote(node: &Value) -> Remote {
         return Remote {
             peripherals: true,
             hardware: true,
+            gauge: true,
         };
     }
     let lists = |f: &str| {
@@ -1295,6 +1463,9 @@ fn remote(node: &Value) -> Remote {
         peripherals: lists(PERIPHERALS_FEATURE),
         hardware: lists(PERIPHERALS_FEATURE)
             && lists(rhizo_mqtt_contract::payload::HARDWARE_FEATURE),
+        gauge: lists(PERIPHERALS_FEATURE)
+            && lists(rhizo_mqtt_contract::payload::HARDWARE_FEATURE)
+            && lists(rhizo_mqtt_contract::payload::GAUGE_FEATURE),
     }
 }
 
@@ -1817,6 +1988,7 @@ mod tests {
             channel: None,
             role: None,
             scale: None,
+            gauge: None,
             enabled: true,
         }
     }
@@ -2096,5 +2268,134 @@ mod tests {
             ["provision ina260 0x41 pump"]
         );
         assert!(provision("unknown-part", None, true).is_empty());
+    }
+
+    fn babysitter() -> Wanted {
+        let mut g = w("gauge-0", "sparkfun-battery-babysitter");
+        g.gauge = Some(GaugeWanted {
+            battery: Some("laskakit-lipol-6060100-5000".into()),
+            charge_ma: Some(500.0),
+            ..GaugeWanted::default()
+        });
+        g
+    }
+
+    #[test]
+    fn a_gauge_module_sends_its_chip_and_its_battery_parameters() {
+        use rhizo_mqtt_contract::payload::GaugeDriver;
+        let plan = Plan {
+            components: vec![babysitter()],
+        };
+        let keys = vec![("gauge-0".to_owned(), "bq27441-g1a".to_owned())];
+        let pending = vec![
+            json!({"kind": "add", "component_id": "gauge-0", "model": "sparkfun-battery-babysitter", "how": "node_config"}),
+        ];
+        let g = peripherals(&plan, &keys, &pending, true)
+            .unwrap()
+            .battery_gauge
+            .unwrap();
+        assert_eq!(g.driver, GaugeDriver::Bq27441);
+        assert_eq!(
+            (
+                g.chem_id,
+                g.design_capacity_mah,
+                g.design_energy_mwh,
+                g.terminate_mv,
+                g.taper_rate
+            ),
+            (0x0128, 5000, 18_500, 3200, 909)
+        );
+        assert!(g.is_valid());
+        // Removing it sends `none`; nothing about a gauge when none is concerned.
+        let gone = vec![
+            json!({"kind": "remove", "component_id": "gauge-0", "model": "bq27441-g1a", "how": "node_config"}),
+        ];
+        let empty = Plan::default();
+        assert_eq!(
+            peripherals(&empty, &[], &gone, true).unwrap().battery_gauge,
+            Some(rhizo_mqtt_contract::payload::GaugeConfig::default())
+        );
+        let other = vec![
+            json!({"kind": "add", "component_id": "air-0", "model": "sht45", "how": "node_config"}),
+        ];
+        assert!(
+            peripherals(&plan, &keys, &other, true)
+                .unwrap()
+                .battery_gauge
+                .is_none()
+        );
+        assert_eq!(
+            provision("bq27441-g1a", Some(&babysitter()), true),
+            [
+                "provision gauge bq27441 chem 0x0128 capacity 5000 energy 18500 terminate 3200 taper 909"
+            ]
+        );
+        assert_eq!(provision("dfr0528", None, false), ["provision gauge off"]);
+    }
+
+    #[test]
+    fn a_battery_the_gauge_does_not_suit_blocks_the_plan() {
+        let mut g = babysitter();
+        g.model = "bq27441-g1b".into();
+        let mut issues = Vec::new();
+        gauge_issues(
+            &Plan {
+                components: vec![g],
+            },
+            &mut issues,
+        );
+        assert!(
+            issues
+                .iter()
+                .any(|i| i["severity"] == "error"
+                    && i["detail"]["code"] == "gauge_chemistry_mismatch"),
+            "{issues:?}"
+        );
+        let mut issues = Vec::new();
+        gauge_issues(
+            &Plan {
+                components: vec![babysitter()],
+            },
+            &mut issues,
+        );
+        assert!(
+            issues.iter().all(|i| i["severity"] != "error"),
+            "{issues:?}"
+        );
+        assert!(
+            issues
+                .iter()
+                .any(|i| i["detail"]["code"] == "connector_polarity_check")
+        );
+        // A configurable gauge without a battery warns.
+        let mut issues = Vec::new();
+        gauge_issues(
+            &Plan {
+                components: vec![w("gauge-0", "bq27441-g1a")],
+            },
+            &mut issues,
+        );
+        assert_eq!(issues[0]["code"], "gauge_battery_missing");
+    }
+
+    #[test]
+    fn a_dfr0528_and_a_veml7700_are_refused_on_one_bus() {
+        let board = boards::by_id("devkitm1").unwrap();
+        let plan = Plan {
+            components: vec![w("lux-0", "veml7700"), w("gauge-0", "dfr0528")],
+        };
+        let keys = vec![
+            ("lux-0".to_owned(), "veml7700".to_owned()),
+            ("gauge-0".to_owned(), "dfr0528".to_owned()),
+        ];
+        let found = resource_check(board, &plan, &keys, true);
+        assert!(
+            found
+                .found
+                .iter()
+                .any(|f| matches!(f, models::Found::Address { address: 0x10, .. })),
+            "the shared allocator refuses 0x10 twice: {:?}",
+            found.found
+        );
     }
 }

@@ -41,7 +41,7 @@ const fn quantity(
 
 /// Every numeric quantity with a name of its own. Another one needs no entry: it
 /// gets a card and a chart under the name and unit the Node sends.
-pub const QUANTITIES: [Quantity; 22] = [
+pub const QUANTITIES: [Quantity; 29] = [
     quantity("soil_moisture", "moisture", "%", "moisture", 1., true, 1),
     quantity(
         "soil_temperature",
@@ -100,6 +100,71 @@ pub const QUANTITIES: [Quantity; 22] = [
         "%",
         "q-other",
         2.,
+        true,
+        0,
+    ),
+    // A fuel gauge (ADR-036). Current and power are signed: positive into the
+    // battery. Capacities are the gauge's own estimates.
+    quantity(
+        "battery_current",
+        "q_battery_current",
+        "A",
+        "q-other",
+        0.02,
+        false,
+        3,
+    ),
+    quantity(
+        "battery_power",
+        "q_battery_power",
+        "W",
+        "q-other",
+        0.05,
+        false,
+        3,
+    ),
+    quantity(
+        "battery_remaining_capacity",
+        "q_battery_remaining_capacity",
+        "mAh",
+        "q-other",
+        50.,
+        true,
+        0,
+    ),
+    quantity(
+        "battery_full_capacity",
+        "q_battery_full_capacity",
+        "mAh",
+        "q-other",
+        50.,
+        true,
+        0,
+    ),
+    quantity(
+        "battery_temperature",
+        "q_battery_temperature",
+        "°C",
+        "q-air",
+        1.,
+        false,
+        1,
+    ),
+    quantity(
+        "battery_health",
+        "q_battery_health",
+        "%",
+        "q-other",
+        2.,
+        true,
+        0,
+    ),
+    quantity(
+        "battery_gauge_event",
+        "q_battery_gauge_event",
+        "",
+        "q-other",
+        1.,
         true,
         0,
     ),

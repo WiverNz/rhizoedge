@@ -1,0 +1,355 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Power · DFRobot DFR0528 UPS HAT on ESP32-C3-DevKitM-1 with a 1S LiPo",
+    "ru": "Питание · DFRobot DFR0528 UPS HAT на ESP32-C3-DevKitM-1 с LiPo 1S"
+  },
+  "verification": {
+    "en": "Proposed · not wired, not measured. The gauge modules and the cell are not in the inventory yet.",
+    "ru": "Предложено · не собрано и не измерено. Модулей и ячейки пока нет в инвентаре."
+  },
+  "description": {
+    "en": "DFRobot DFR0528 UPS HAT on the I2C bus of a ESP32-C3-DevKitM-1, the planned LaskaKit 6060100 cell, and a supply path that keeps USB and the battery apart. Pins from the board profile and the vendors' names; every connection unverified.",
+    "ru": "DFRobot DFR0528 UPS HAT на шине I2C платы ESP32-C3-DevKitM-1, запланированная ячейка LaskaKit 6060100 и путь питания, разделяющий USB и батарею. Выводы по профилю платы и названиям производителей; все соединения не проверены."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 60,
+      "y": 60,
+      "label": {
+        "en": "ESP32-C3-DevKitM-1 (Node, planned)",
+        "ru": "ESP32-C3-DevKitM-1 (Узел, план)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "cell",
+      "type": "rechargeableBattery",
+      "x": 980,
+      "y": 520,
+      "variant": {
+        "profile": "LA123067"
+      },
+      "label": {
+        "en": "LaskaKit 6060100, 5000 mAh, 1S LiPo, JST-PH 2.0 (planned, not bought; polarity not checked)",
+        "ru": "LaskaKit 6060100, 5000 мАч, LiPo 1S, JST-PH 2.0 (план, не куплен; полярность не проверена)"
+      }
+    },
+    {
+      "id": "d1",
+      "type": "diode",
+      "x": 700,
+      "y": 520,
+      "label": {
+        "en": "Schottky diode, at least 1 A (supply OR with USB)",
+        "ru": "Диод Шоттки не менее 1 А (развязка с USB)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "ups",
+      "type": "dfr0528",
+      "x": 560,
+      "y": 80,
+      "label": {
+        "en": "DFR0528 UPS HAT, wired by its header, not plugged onto the board",
+        "ru": "DFR0528 UPS HAT, проводами к разъёму, не надет на плату"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w-gnd",
+      "from": "esp:J1.1",
+      "to": "ups:P6",
+      "color": "#111827",
+      "kind": "circuit",
+      "label": {
+        "en": "GND · header pin 6 (inferred)",
+        "ru": "GND · вывод 6 (предположительно)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-sda",
+      "from": "esp:J1.5",
+      "to": "ups:SDA",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "label": {
+        "en": "SDA · header pin 3",
+        "ru": "SDA · вывод 3"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-scl",
+      "from": "esp:J1.4",
+      "to": "ups:SCL",
+      "color": "#eab308",
+      "kind": "circuit",
+      "label": {
+        "en": "SCL · header pin 5",
+        "ru": "SCL · вывод 5"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-5v",
+      "from": "ups:P2",
+      "to": "d1:A",
+      "color": "#b91c1c",
+      "kind": "circuit",
+      "label": {
+        "en": "5 V out · header pin 2 (inferred) to the diode anode",
+        "ru": "5 В выход · вывод 2 (предположительно) на анод диода"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-sys",
+      "from": "d1:K",
+      "to": "esp:J1.13",
+      "color": "#b91c1c",
+      "kind": "circuit",
+      "label": {
+        "en": "Diode cathode to 5V",
+        "ru": "Катод диода на 5V"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-bat",
+      "from": "cell:+",
+      "to": "ups:BAT+",
+      "color": "#f97316",
+      "kind": "circuit",
+      "label": {
+        "en": "Cell + to BAT+ (measure first)",
+        "ru": "+ ячейки на BAT+ (сначала измерить)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-batn",
+      "from": "cell:-",
+      "to": "ups:BAT-",
+      "color": "#111827",
+      "kind": "circuit",
+      "label": {
+        "en": "Cell - to BAT-",
+        "ru": "- ячейки на BAT-"
+      },
+      "evidence": "unverified"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Remove power",
+        "ru": "Снимите питание"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Unplug USB, every supply and the cell. No pump is part of this setup.",
+        "ru": "Отключите USB, все источники и ячейку. Насоса в этой сборке нет."
+      },
+      "expected": {
+        "en": "No LED lit; 0 V on 3V3.",
+        "ru": "Светодиоды не горят; на 3V3 0 В."
+      },
+      "stop": {
+        "en": "Any voltage: find the remaining supply first.",
+        "ru": "Есть напряжение: сначала найдите оставшийся источник."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Check the cell",
+        "ru": "Проверьте ячейку"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Read the cell's label: 1S LiPo, 3.7 V, 4.2 V maximum, 5000 mAh, protection. Measure the plug: which pin is +. Compare with the + and - printed next to the module's battery socket. JST PH packs come in both wire orders.",
+        "ru": "Прочитайте маркировку: LiPo 1S, 3,7 В, максимум 4,2 В, 5000 мАч, защита. Измерьте штекер: какой контакт +. Сравните с + и - у гнезда батареи модуля. Аккумуляторы с JST PH бывают с обоими порядками проводов."
+      },
+      "expected": {
+        "en": "3.0-4.2 V; + of the plug meets + of the socket.",
+        "ru": "3,0-4,2 В; + штекера совпадает с + гнезда."
+      },
+      "stop": {
+        "en": "Reversed, below 3.0 V, above 4.25 V or swollen: do not connect it.",
+        "ru": "Перепутано, ниже 3,0 В, выше 4,25 В или вздута: не подключайте."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Check the HAT's bus level alone",
+        "ru": "Проверьте уровень шины HAT отдельно"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "A HAT for the Raspberry Pi Zero: do not plug it onto this board. Cell in, nothing else connected: press its key, then measure SDA (pin 3) and SCL (pin 5) to GND (pin 6) and 5 V on pin 2.",
+        "ru": "Это HAT для Raspberry Pi Zero: не надевайте его на плату. Ячейка вставлена, больше ничего не подключено: нажмите кнопку, измерьте SDA (вывод 3) и SCL (вывод 5) относительно GND (вывод 6) и 5 В на выводе 2."
+      },
+      "expected": {
+        "en": "SDA and SCL 0 V or at most 3.4 V; pin 2 about 5 V.",
+        "ru": "SDA и SCL 0 В или не выше 3,4 В; на выводе 2 около 5 В."
+      },
+      "stop": {
+        "en": "SDA or SCL above 3.4 V: the HAT pulls up to 5 V, which would damage the board's pins; a level shifter is needed.",
+        "ru": "SDA или SCL выше 3,4 В: HAT подтягивает к 5 В, это повредит выводы платы; нужен преобразователь уровня."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the I2C bus",
+        "ru": "Подключите шину I2C"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "GND first, then SDA and SCL: SDA GPIO3, SCL GPIO2 (DevKitM-1 profile); GPIO2 is a strapping pin, the pull-ups keep it high. Leave the HAT's 3V3 pins 1 and 17 free: they pass a Pi's 3.3 V through.",
+        "ru": "Сначала GND, затем SDA и SCL: SDA GPIO3, SCL GPIO2 (профиль DevKitM-1); GPIO2 это strapping-вывод, подтяжки держат его высоким. Выводы 3V3 HAT (1 и 17) не подключайте: они передают 3,3 В от Pi."
+      },
+      "expected": {
+        "en": "Wires as drawn, one common ground.",
+        "ru": "Провода как на схеме, одна общая земля."
+      },
+      "stop": {
+        "en": "A wire on 5 V at a GPIO: stop.",
+        "ru": "Провод с 5 В на GPIO: остановитесь."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the supply path",
+        "ru": "Подключите путь питания"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "The 5V pin feeds the board's 3.3 V LDO. From one cell (3.0-4.2 V) the LDO keeps 3.3 V only while the cell is well above 3.3 V plus its dropout; measure 3V3 at 3.6 V before trusting it. A buck-boost converter (TPS63070 in the catalog) is the sound path for the whole cell range. The diode's band (cathode) faces the board.",
+        "ru": "Вывод 5V питает LDO 3,3 В платы. От одной ячейки (3,0-4,2 В) LDO держит 3,3 В только пока ячейка заметно выше 3,3 В плюс падение на нём; измерьте 3V3 при 3,6 В, прежде чем полагаться. Для всего диапазона ячейки правильный путь это повышающе-понижающий преобразователь (TPS63070 в каталоге). Полоска диода (катод) обращена к плате."
+      },
+      "expected": {
+        "en": "Path as drawn; diode band towards the board.",
+        "ru": "Путь как на схеме; полоска диода к плате."
+      },
+      "stop": {
+        "en": "No diode at hand: do not connect USB and the battery path at the same time.",
+        "ru": "Диода нет: не подключайте USB и батарейный путь одновременно."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Back-feed check with USB",
+        "ru": "Проверка обратного питания с USB"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Cell in, USB connected. Measure the diode: 5V side above the other side means the diode blocks and USB does not feed the battery path. Then unplug USB: the Node keeps running from the cell.",
+        "ru": "Ячейка вставлена, USB подключён. Измерьте диод: если со стороны 5V напряжение выше, диод заперт, и USB не питает батарейный путь. Затем отключите USB: Узел продолжает работать от ячейки."
+      },
+      "expected": {
+        "en": "Diode reverse biased with USB; no reset when USB is unplugged.",
+        "ru": "С USB диод заперт; при отключении USB нет перезапуска."
+      },
+      "stop": {
+        "en": "Current flows back, the board resets or anything gets warm: power off.",
+        "ru": "Течёт обратный ток, плата перезапускается или что-то греется: снимите питание."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Add the gauge in the Hub",
+        "ru": "Добавьте измеритель в Хабе"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Run the hardware status check, then power the Node. Devices, the Node, Components: add DFRobot DFR0528 UPS HAT, battery LaskaKit 6060100, apply. Energy page of the Node: source Battery, battery LaskaKit 6060100, fuel gauge gauge-0, save.",
+        "ru": "Выполните проверку состояния оборудования, затем включите Узел. Устройства, Узел, Компоненты: добавьте DFRobot DFR0528 UPS HAT, аккумулятор LaskaKit 6060100, примените. Страница энергии Узла: источник Аккумулятор, аккумулятор LaskaKit 6060100, измеритель gauge-0, сохраните."
+      },
+      "expected": {
+        "en": "Voltage and charge appear; current, power and capacity are shown as not measured by this gauge. The voltage is within 0.05 V of the meter.",
+        "ru": "Появляются напряжение и заряд; ток, мощность и ёмкость показаны как не измеряемые этим измерителем. Напряжение отличается от мультиметра не более чем на 0,05 В."
+      },
+      "stop": {
+        "en": "No reading or a fault: power off, check wiring and address.",
+        "ru": "Нет показаний или ошибка: снимите питание, проверьте проводку и адрес."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Version and cut-off",
+        "ru": "Версия и отключение"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "The energy page names the HAT's firmware version and its cut-off (V1.1: output off below 5 %, restart by its key at 7 %; V1.2: restarts by itself at 7 % with a charger). Do not run it down to the cut-off unattended.",
+        "ru": "Страница энергии показывает версию прошивки HAT и его отключение (V1.1: выход выключается ниже 5 %, перезапуск кнопкой при 7 %; V1.2: сам при 7 % с зарядкой). Не разряжайте до отключения без присмотра."
+      },
+      "expected": {
+        "en": "Version recorded; the Hub's critical level is at least 5 points above the cut-off.",
+        "ru": "Версия записана; критический уровень Хаба минимум на 5 пунктов выше отключения."
+      },
+      "stop": {
+        "en": "Version unknown: the Hub assumes the 10 % cut-off of V1.0; record what the HAT does.",
+        "ru": "Версия неизвестна: Хаб берёт отключение 10 % как у V1.0; запишите, что делает HAT."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Finish",
+        "ru": "Завершение"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "A gauge is a monitoring input only and never a reason to water. Record on the bench what was really wired and measured; this walkthrough stays unverified until then.",
+        "ru": "Измеритель только наблюдает и никогда не является причиной для полива. Запишите на стенде, что реально подключено и измерено; до тех пор walkthrough остаётся непроверенным."
+      },
+      "expected": {
+        "en": "Results recorded.",
+        "ru": "Результаты записаны."
+      },
+      "stop": {
+        "en": "Anything differs from the drawing: update the walkthrough first.",
+        "ru": "Что-то отличается от схемы: сначала исправьте walkthrough."
+      },
+      "leads": []
+    }
+  ],
+  "warnings": [
+    {
+      "en": "Monitoring only: no gauge reading reaches a watering decision. No pump in this setup.",
+      "ru": "Только мониторинг: ни одно показание измерителя не влияет на полив. Насоса в этой сборке нет."
+    },
+    {
+      "en": "The cell is planned, not bought: every figure is the maker's. Check polarity, voltage and protection on the delivered cell.",
+      "ru": "Ячейка запланирована, не куплена: все цифры от производителя. Проверьте полярность, напряжение и защиту на полученной ячейке."
+    },
+    {
+      "en": "Drivers tested on a register-level simulation only; nothing here is hardware verified.",
+      "ru": "Драйверы проверены только на имитации регистров; ничего здесь не проверено на оборудовании."
+    },
+    {
+      "en": "0x10 is also the VEML7700's address: not both on one bus. Header pin numbers are inferred from the Raspberry Pi layout, not documented by DFRobot.",
+      "ru": "0x10 это и адрес VEML7700: не оба на одной шине. Номера выводов разъёма выведены из раскладки Raspberry Pi, DFRobot их не документирует."
+    }
+  ],
+  "requiredNets": [],
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-27T00:00:00.000Z",
+  "updatedAt": "2026-12-27T17:20:59.000Z"
+}

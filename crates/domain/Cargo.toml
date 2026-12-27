@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
+rhizo-board-resources = { path = "../board-resources" }
 rhizo-mqtt-contract = { path = "../mqtt-contract" }
 rhizo-policy = { path = "../policy" }
 serde.workspace = true

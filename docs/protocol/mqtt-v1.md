@@ -297,6 +297,13 @@ data the firmware can use ([ADR-017](../adr/017-extensible-measurement-model.md)
 | `light_output` | `percent` | scalar | 0.0 - 100.0 |
 | `pd_voltage` | `volt` | scalar | 0.0 - 20.0 |
 | `pd_current` | `ampere` | scalar | 0.0 - 5.0 |
+| `battery_current` | `ampere` | scalar | −32.768 - 32.767 |
+| `battery_power` | `watt` | scalar | −32.768 - 32.767 |
+| `battery_remaining_capacity` | `milliampere_hour` | scalar | 0 - 65535 |
+| `battery_full_capacity` | `milliampere_hour` | scalar | 0 - 65535 |
+| `battery_temperature` | `celsius` | scalar | −40.0 - 125.0 |
+| `battery_health` | `percent` | scalar | 0.0 - 100.0 |
+| `battery_gauge_event` | `count` | scalar | 0 - 255 |
 
 Rules:
 
@@ -327,6 +334,20 @@ Rules:
   cannot measure them omits them entirely - **absent, never zero, never a
   guess** - and `battery_percent` is published only from a configured chemistry
   curve, for the same reason an uncalibrated probe publishes `null`.
+- The `battery_*` kinds of a fuel gauge (ADR-036) are power telemetry like
+  `battery_voltage`: never a policy input. `battery_current` and
+  `battery_power` are positive into the battery. `battery_percent`,
+  `battery_remaining_capacity` and `battery_full_capacity` from a gauge are the
+  gauge's own estimates, not measured energy. `battery_temperature` is the
+  temperature the gauge works with (its die unless a cell thermistor is set).
+  A gauge publishes only the kinds its family measures (a MAX17043 or DFR0528:
+  voltage and charge), so a receiver shows the rest as unavailable.
+  `battery_gauge_event`: 0 nothing, 1 configuration restored after the gauge lost
+  it, 2 configuration written, 3 sealed with an unknown key, 4 another chemistry
+  variant than configured, 5 configuration update given up, 6 low-charge alert
+  flag cleared, 7 initialising; 1, 2 and 6 once, 3, 4, 5 and 7 at every reading
+  while they last. A reading not settled (initialising, just powered, no battery
+  detected, wrong variant) is `suspect`.
 - `nitrate_concentration` is publishable **only** by a genuinely calibrated ion
   sensor, and SHOULD carry `calibration_ref`. There is deliberately **no kind for
   nitrogen, phosphorus, or potassium**: cheap "NPK" probes derive those from EC by
@@ -642,7 +663,7 @@ alone. Example: `test/fixtures/protocol/valid/status-with-manifest.json`.
 | `pump_blocks` | Why the Node would refuse a dose now, as codes. Empty means no reason; absent means not reported. Informative: the Hub MUST NOT read an empty list as a permission |
 | `memory` | `min_free_heap_bytes` and `min_free_stack_bytes`, the least since the start |
 | `config_rejected` | `config_version` and `reason` of the newest `node.config` this Node refused (§5.7), until one is applied. Not persisted. Reasons: `invalid`, `peripherals`, `resources`, `version_jump`, `too_often`, `watering`, `pump_limit`; an unknown one is shown as text. A report: the Node runs `applied_config_version` either way |
-| `sensors[]`, `actuators[]`, `displays[]` | May add `model` (key in `docs/hardware/catalog.json`), `bus` and `evidence` |
+| `sensors[]`, `actuators[]`, `displays[]` | May add `model` (key in `docs/hardware/catalog.json`), `bus`, `evidence` and `firmware` (the part's own firmware version as it reports it, for a module with an MCU such as the DFR0528: `0x11`) |
 | `actuators[].supply_switch` | Catalog key of a switch in the actuator's supply line that the Node turns on only while it runs, for example `dfr0457` (M11-019). Absent: the supply is always on. A claim of the operator, never a permission; driven by the same MCU, so not an independent stop |
 
 `evidence` is `detected` (the part gave its own identity), `responding`,
@@ -837,6 +858,7 @@ hiding in the sleep state indefinitely.
 | `peripherals.ina260` | 4 objects, optional | `address` 0x40 - 0x4F (0 unused) and `point` (`pump`, `light-1` to `light-4`, `supply`) (`config.hardware`) |
 | `peripherals.husb238`, `.rain` | boolean, optional | fitted (`config.hardware`) |
 | `peripherals.pump_rate` | 2 integers, optional | a narrower ml/min range inside the Node's own, or `[0, 0]` to remove the pump (`config.hardware`) |
+| `peripherals.battery_gauge` | object, optional | a battery fuel gauge: `driver` (`max17043`, `bq27441`, `dfr0528`, or `none` to remove it), `address` (0: the driver's), and for a BQ27441 only `chem_id` (0x0128 G1A, 0x0312 G1B, 0 any), `design_capacity_mah` (at most 8000), `design_energy_mwh` (at most 32767), `terminate_mv` (2500 - 3700), `taper_rate` (0.1 h, at most 2000), each 0 to keep the gauge's own; `low_power` sleeps a MAX17043 between readings (`config.gauge`) |
 
 #### Peripherals - normative
 
@@ -846,6 +868,13 @@ monitoring-only parts that cannot move water or light. A Node applies it only
 if it lists `config.peripherals` in `commands` (§5.5); any other Node ignores it
 (§9). It checks the result as USB provisioning does, for example a PAR address
 used by a soil probe, and rejects the whole configuration on a conflict.
+Since 2026-12-27 a Node that also lists `config.gauge` applies
+`battery_gauge` (ADR-036); the Hub sends it to no other Node, and an older one
+would ignore it. A gauge is monitoring only: the Node writes no power or charge
+command to it, only a BQ27441's battery parameters (State subclass 82, with the
+CONFIG UPDATE procedure, unsealing with the default key and sealing again) and a
+MAX17043's sleep and alert bits. A gauge of another chemistry variant than
+`chem_id` is never configured.
 Since 2026-12-26 a Node that also lists `config.hardware` applies the other
 fields: soil probes and their calibrations, contacts, the pump supply switch,
 light channels, power monitors, the PD sink and the rain gauge (M13-057). It
@@ -1973,6 +2002,17 @@ as `unknown`. *Narrowed:* `illuminance` is no longer eligible as a policy
 control measurement (it never was meaningful for watering). *Compatibility:* a
 Hub built before this entry rejects a whole batch containing one of the new
 units, so the Hub must be updated before or with Nodes that send them.
+
+**2026-12-27 - battery fuel gauges (ADR-036).** Additive; no version bump.
+
+*Added:* the kinds `battery_current`, `battery_power`, `battery_remaining_capacity`,
+`battery_full_capacity`, `battery_temperature`, `battery_health` and
+`battery_gauge_event` and the unit `milliampere_hour` (§5.1); `peripherals.battery_gauge`
+and the `commands` entry `config.gauge` (§5.7); the optional `firmware` of a
+Component in `capabilities`. *Compatibility:* a Hub from before this entry stores
+the new kinds and unit as unknown, advisory samples (one from before 2026-12-22
+would reject the batch for the unit); a Node from before it ignores
+`battery_gauge`, and the Hub sends it only to a Node that lists `config.gauge`.
 
 **2026-12-24 - pump supply switch and USB PD contract (M11-019, ADR-032).** Additive; no
 version bump.

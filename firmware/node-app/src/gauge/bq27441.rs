@@ -231,7 +231,11 @@ pub fn control(bus: &mut dyn I2cBus, address: u8, subcommand: u16) -> Result<(),
 }
 
 /// Sends a Control subcommand and reads its result.
-pub fn control_read(bus: &mut dyn I2cBus, address: u8, subcommand: u16) -> Result<u16, SensorError> {
+pub fn control_read(
+    bus: &mut dyn I2cBus,
+    address: u8,
+    subcommand: u16,
+) -> Result<u16, SensorError> {
     control(bus, address, subcommand)?;
     word(bus, address, cmd::CONTROL)
 }
@@ -271,7 +275,11 @@ pub fn sealed(bus: &mut dyn I2cBus, address: u8) -> Result<bool, SensorError> {
 /// # Errors
 /// [`ConfigError`]; the gauge then leaves CONFIG UPDATE by its own timeout
 /// if the exit was not reached.
-pub fn configure(bus: &mut dyn I2cBus, address: u8, params: Params) -> Result<Outcome, ConfigError> {
+pub fn configure(
+    bus: &mut dyn I2cBus,
+    address: u8,
+    params: Params,
+) -> Result<Outcome, ConfigError> {
     let was_sealed = sealed(bus, address)?;
     if was_sealed {
         control(bus, address, UNSEAL_KEY)?;
@@ -418,8 +426,8 @@ impl Bq27441 {
         }
         let chem = control_read(bus, self.address, sub::CHEM_ID)?;
         self.model = rhizo_board_resources::gauges::by_identity("bq27441", chem).map(|g| g.key);
-        self.mismatch = self.model.is_none()
-            || (self.config.chem_id != 0 && chem != self.config.chem_id);
+        self.mismatch =
+            self.model.is_none() || (self.config.chem_id != 0 && chem != self.config.chem_id);
         Ok(())
     }
 }
@@ -435,15 +443,25 @@ impl BatteryGauge for Bq27441 {
         self.model.is_some()
     }
 
-    fn sample(&mut self, bus: &mut dyn I2cBus, _now_ms: u64) -> Result<(Reading, Event), SensorError> {
+    fn sample(
+        &mut self,
+        bus: &mut dyn I2cBus,
+        _now_ms: u64,
+    ) -> Result<(Reading, Event), SensorError> {
         if self.model.is_none() && !self.mismatch {
             self.identify(bus)?;
         }
         let params = Params::of(&self.config);
         let mut event = Event::None;
+        // A lasting condition is reported at every reading, so the Hub's alert
+        // stays open while it lasts; a completed configuration only once.
         if self.mismatch {
             event = Event::Variant;
-        } else if params.any() && !self.locked && self.attempts < ATTEMPTS {
+        } else if self.locked {
+            event = Event::Sealed;
+        } else if self.attempts >= ATTEMPTS {
+            event = Event::UpdateFailed;
+        } else if params.any() {
             let reset = word(bus, self.address, cmd::FLAGS)? & flag::ITPOR != 0;
             if reset || !self.configured {
                 match configure(bus, self.address, params) {
@@ -504,7 +522,10 @@ mod tests {
         let mut block = [0u8; 32];
         block[10..12].copy_from_slice(&1000u16.to_be_bytes());
         // Fill the rest so the old checksum is 0xE8, as on the part.
-        let rest = 255u8.wrapping_sub(0xE8).wrapping_sub(0x03).wrapping_sub(0xE8);
+        let rest = 255u8
+            .wrapping_sub(0xE8)
+            .wrapping_sub(0x03)
+            .wrapping_sub(0xE8);
         block[0] = rest;
         assert_eq!(checksum(&block), 0xE8);
         let new = Params {
@@ -562,7 +583,9 @@ mod tests {
             taper_rate: 0,
             ..laskakit()
         };
-        let (_, e) = Bq27441::new(ADDRESS, defaults).sample(&mut chip, 0).unwrap();
+        let (_, e) = Bq27441::new(ADDRESS, defaults)
+            .sample(&mut chip, 0)
+            .unwrap();
         assert_eq!(e, Event::None);
         assert_eq!(chip.dm_writes, 0);
         assert_eq!(chip.soft_resets, 0);
@@ -578,9 +601,9 @@ mod tests {
         assert_eq!(e, Event::Sealed);
         assert!(r.voltage_v.is_some());
         assert_eq!(chip.dm_word(10), 1340);
-        // No further attempts.
+        // No further attempts, and the condition is reported while it lasts.
         let before = chip.unseal_attempts;
-        g.sample(&mut chip, 1).unwrap();
+        assert_eq!(g.sample(&mut chip, 1).unwrap().1, Event::Sealed);
         assert_eq!(chip.unseal_attempts, before);
     }
 
@@ -604,7 +627,11 @@ mod tests {
             assert_eq!(g.sample(&mut chip, t).unwrap().1, Event::UpdateFailed);
         }
         let tries = chip.cfgupdate_entries;
-        assert_ne!(g.sample(&mut chip, 9).unwrap().1, Event::UpdateFailed);
+        assert_eq!(
+            g.sample(&mut chip, 9).unwrap().1,
+            Event::UpdateFailed,
+            "still reported while it lasts"
+        );
         assert_eq!(chip.cfgupdate_entries, tries, "no fourth attempt");
         assert!(chip.sealed && !chip.cfgupmode);
     }
@@ -630,7 +657,11 @@ mod tests {
         assert!((r.temperature_c.unwrap() - 24.95).abs() < 1e-9);
         assert_eq!(r.health_percent, Some(98.0));
         assert!(!r.unsettled);
-        let early = decode(&Words { soh: 0x0162, status: 0, ..w });
+        let early = decode(&Words {
+            soh: 0x0162,
+            status: 0,
+            ..w
+        });
         assert!(early.health_percent.is_none(), "no early SOH");
         assert!(early.unsettled, "initialising");
     }

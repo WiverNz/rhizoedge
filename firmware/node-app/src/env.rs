@@ -1109,8 +1109,8 @@ impl EnvSensors {
                     slot.configured = !powered_down;
                     capability.present = true;
                     // Only the INA260 returns an identity that is checked.
-                    let identified = sensor == "gauge-0"
-                        && self.gauge.as_ref().is_some_and(|g| g.identified());
+                    let identified =
+                        sensor == "gauge-0" && self.gauge.as_ref().is_some_and(|g| g.identified());
                     capability.hardware.evidence = Some(
                         if identified
                             || matches!(

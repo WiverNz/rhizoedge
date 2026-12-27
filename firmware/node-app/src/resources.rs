@@ -39,7 +39,8 @@ pub fn wanted(
         i2c.push(("kit0176".into(), k.address));
     }
     if let Some(g) = &p.gauge
-        && let (Some(key), Some(address)) = (crate::gauge::expected_key(g), crate::gauge::address(g))
+        && let (Some(key), Some(address)) =
+            (crate::gauge::expected_key(g), crate::gauge::address(g))
     {
         i2c.push((key.into(), address));
     }

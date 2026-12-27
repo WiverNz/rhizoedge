@@ -47,7 +47,13 @@ pub struct GaugeModel {
 impl GaugeModel {
     /// A pack of `capacity_mah` at `percent` behind the gauge `key`.
     #[must_use]
-    pub fn new(key: &str, capacity_mah: f64, percent: f64, awake_ma: f64, asleep_ma: f64) -> Option<Self> {
+    pub fn new(
+        key: &str,
+        capacity_mah: f64,
+        percent: f64,
+        awake_ma: f64,
+        asleep_ma: f64,
+    ) -> Option<Self> {
         let family = gauges::gauge(key)?;
         Some(Self {
             key: key.to_owned(),

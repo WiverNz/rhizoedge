@@ -27,6 +27,7 @@
 // unhandled failure (workspace lint policy, root Cargo.toml).
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod battery;
 pub mod binding;
 pub mod calibration;
 pub mod clock;

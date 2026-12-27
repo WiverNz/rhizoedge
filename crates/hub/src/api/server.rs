@@ -27,6 +27,7 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .route("/api/v1/storage", get(storage::get))
         .route("/api/v1/energy", get(super::energy::overview))
         .route("/api/v1/energy/profiles", get(super::energy::profiles))
+        .route("/api/v1/energy/batteries", get(super::energy::batteries))
         .route("/api/v1/energy/estimate", post(super::energy::estimate))
         .route("/api/v1/nodes/{id}/energy", get(super::energy::node))
         .route(

@@ -225,6 +225,7 @@ pub fn Energy(ctx: Ctx) -> impl IntoView {
         {problems}
         <Calculator ctx/>
         <Matrix ctx/>
+        <crate::battery_view::Batteries ctx/>
     }
 }
 
@@ -393,6 +394,10 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
     let basis = RwSignal::new("unknown".to_owned());
     let name = RwSignal::new(String::new());
     let monitor = RwSignal::new(String::new());
+    // A battery profile of the catalog and the Node's fuel gauge (ADR-036).
+    let battery = RwSignal::new(String::new());
+    let gauge = RwSignal::new(String::new());
+    let batteries = Live::<Value>::new(ctx, Signal::derive(|| "/energy/batteries".to_owned()));
     let numbers = RwSignal::new(<[String; 12]>::default());
     let full_at = RwSignal::new(None::<i64>);
     let loaded = RwSignal::new(false);
@@ -408,6 +413,8 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
                 basis.set(s["low_load_basis"].as_str().unwrap_or("unknown").to_owned());
                 name.set(s["name"].as_str().unwrap_or("").to_owned());
                 monitor.set(s["monitor"].as_str().unwrap_or("").to_owned());
+                battery.set(s["battery"].as_str().unwrap_or("").to_owned());
+                gauge.set(s["gauge"].as_str().unwrap_or("").to_owned());
                 full_at.set(s["full_at_ms"].as_i64());
                 numbers.set(NUMBERS.map(|(k, f)| {
                     s[k].as_f64()
@@ -464,6 +471,8 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
             "low_load_basis": basis.get_untracked(),
             "name": Some(name.get_untracked()).filter(|s| !s.trim().is_empty()),
             "monitor": Some(monitor.get_untracked()).filter(|s| !s.trim().is_empty()),
+            "battery": Some(battery.get_untracked()).filter(|s| !s.is_empty()),
+            "gauge": Some(gauge.get_untracked()).filter(|s| !s.is_empty()),
             "full_at_ms": full_at.get_untracked(),
         });
         for ((key, factor), raw) in NUMBERS.iter().zip(numbers.get_untracked()) {
@@ -670,6 +679,38 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
                     <label>{t("en_monitor")}" "<input type="text" size="10" maxlength="80" placeholder="ina260-0" prop:value=monitor on:input=move |e| monitor.set(event_target_value(&e))/></label>
                 </p>
                 <p class="controls">
+                    <label>{t("bt_battery")}" "<select on:change=move |e| {
+                        let id = event_target_value(&e);
+                        // The profile's figures fill what is still empty; the
+                        // capacity stays editable below.
+                        if let Some(p) = batteries.data.with_untracked(|v| v.as_ref().and_then(|v| v["batteries"].as_array().and_then(|l| l.iter().find(|b| b["id"] == id.as_str()).map(|b| b["profile"].clone())))) {
+                            numbers.update(|f| {
+                                for (i, key) in [(0, "capacity_mah"), (1, "nominal_v"), (2, "energy_wh")] {
+                                    if f[i].trim().is_empty() && let Some(x) = p[key].as_f64() {
+                                        f[i] = format!("{x}");
+                                    }
+                                }
+                            });
+                            if kind.get_untracked() == "usb_power_bank" || kind.get_untracked() == "unknown" {
+                                kind.set("battery".into());
+                            }
+                        }
+                        battery.set(id);
+                    }>
+                        <option value="" selected=move || battery.get().is_empty()>{t("bt_no_battery")}</option>
+                        {move || batteries.data.with(|v| v.as_ref().and_then(|v| v["batteries"].as_array().cloned()).unwrap_or_default()).into_iter().map(|b| {
+                            let id = b["id"].as_str().unwrap_or("").to_owned();
+                            let chosen = id.clone();
+                            view! { <option value=id selected=move || battery.get() == chosen>{bounded(b["name"].as_str().unwrap_or(""))}</option> }
+                        }).collect_view()}
+                    </select></label>
+                    <label>{t("bt_gauge")}" "<select on:change=move |e| gauge.set(event_target_value(&e))>
+                        <option value="" selected=move || gauge.get().is_empty()>{t("bt_no_gauge")}</option>
+                        <option value="gauge-0" selected=move || gauge.get() == "gauge-0">{t("bt_gauge_component")}</option>
+                    </select></label>
+                </p>
+                <p class="note">{t("bt_profile_filled")}</p>
+                <p class="controls">
                     <label>{t("en_low_load")}" "<select on:change=move |e| low_load.set(event_target_value(&e))>
                         {LOW_LOAD.map(|k| view! { <option value=k selected=move || low_load.get() == k>{coded("en_ll", k)}</option> }).collect_view()}
                     </select></label>
@@ -692,6 +733,7 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
         </section>
         <section class="panel block"><h3>{t("en_estimate")}</h3>{estimate}</section>
         <section class="panel block"><h3>{t("en_measured")}</h3>{power}</section>
+        <section class="panel block"><h3>{t("bt_title")}</h3>{move || live.data.with(|v| v.as_ref().map(crate::battery_view::gauge_view))}</section>
         <section class="panel block"><h3>{t("en_wake_title")}</h3>{wake}</section>
         <section class="panel block"><h3>{t("en_history")}</h3>{history}</section>
         <section class="panel block"><h3>{t("en_events")}</h3>{events}</section>

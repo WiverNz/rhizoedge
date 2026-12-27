@@ -2221,6 +2221,7 @@ version = "0.1.11"
 dependencies = [
  "chrono",
  "proptest",
+ "rhizo-board-resources",
  "rhizo-mqtt-contract",
  "rhizo-policy",
  "serde",

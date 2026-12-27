@@ -3,7 +3,7 @@
 **Milestone:** M13 · **Status:** 2026-12-27: software implemented and tested with simulated
 Nodes against a real Hub, broker, SQLite and dashboard; deployed on the bench; **no physical
 measurement yet** · **Depends on:** PRD 090, PRD 131, PRD 132, ADR-018, ADR-034
-**Decision:** [ADR-035](../adr/035-power-profiles-and-autonomy.md) ·
+**Decision:** [ADR-035](../adr/035-power-profiles-and-autonomy.md), fuel gauges [ADR-036](../adr/036-battery-fuel-gauges.md) ·
 **Hardware:** [power data and measurement procedures](../hardware/power.md) ·
 **Issue:** [M13-058](../issues/M13/058-power-profiles-and-autonomous-node.md) ·
 **Walkthrough:** `docs/wiring/autonomous-node-2.json`
@@ -51,6 +51,13 @@ always-on profiles.
 | F-210-18 | Power and switch-off data of the components in the hardware catalog, with quality | Implemented for the parts with documented figures; the rest marked unknown |
 | F-210-19 | Physical walkthrough and measurement procedures for Node 2 | Written, **not run** |
 | F-210-20 | Measured profile characteristics stored per configuration (awake, sleep current, energy per wake) | Through `measured_usable_wh` and the calculator's measured currents; a per-profile measurement table is open |
+| F-210-21 | Battery fuel gauges MAX17043, BQ27441-G1A/G1B and DFRobot DFR0528 behind one Node interface, with DFR0563 and SparkFun Battery Babysitter as modules on known chips ([M13-059](../issues/M13/059-battery-fuel-gauges.md)) | Implemented, register-level tests; no module bought |
+| F-210-22 | Readings a gauge does not measure are unavailable, never 0; a remaining energy from a gauge is an estimate | Implemented, tested |
+| F-210-23 | BQ27441 configured with Design Capacity, Design Energy, Terminate Voltage and Taper Rate (CONFIG UPDATE, checksum, seal), restored after a gauge reset, never configured on another variant | Implemented, tested on a register model |
+| F-210-24 | Battery profiles declared in the catalog (LaskaKit 6060100 planned), chosen on the Energy page, capacity editable, compatibility with each gauge module | Implemented, tested |
+| F-210-25 | DFR0528 cut-off and restart by firmware version: critical level above the cut-off; simulator cuts and restarts | Implemented, tested |
+| F-210-26 | Gauge state of charge drives the remaining share and Adaptive; gauge battery power feeds Energy History; `power.gauge` alert | Implemented, tested |
+| F-210-27 | Wiring and walkthroughs for the three modules on ESP32-C3, ESP32-C6 and Pico 2 W | Written, **not run** |
 
 ## Not in scope, or later
 

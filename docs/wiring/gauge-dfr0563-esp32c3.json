@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Power · DFRobot DFR0563 (MAX17043) on ESP32-C3-DevKitM-1 with a 1S LiPo",
+    "ru": "Питание · DFRobot DFR0563 (MAX17043) на ESP32-C3-DevKitM-1 с LiPo 1S"
+  },
+  "verification": {
+    "en": "Proposed · not wired, not measured. The gauge modules and the cell are not in the inventory yet.",
+    "ru": "Предложено · не собрано и не измерено. Модулей и ячейки пока нет в инвентаре."
+  },
+  "description": {
+    "en": "DFRobot DFR0563 (MAX17043) on the I2C bus of a ESP32-C3-DevKitM-1, the planned LaskaKit 6060100 cell, and a supply path that keeps USB and the battery apart. Pins from the board profile and the vendors' names; every connection unverified.",
+    "ru": "DFRobot DFR0563 (MAX17043) на шине I2C платы ESP32-C3-DevKitM-1, запланированная ячейка LaskaKit 6060100 и путь питания, разделяющий USB и батарею. Выводы по профилю платы и названиям производителей; все соединения не проверены."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 60,
+      "y": 60,
+      "label": {
+        "en": "ESP32-C3-DevKitM-1 (Node, planned)",
+        "ru": "ESP32-C3-DevKitM-1 (Узел, план)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "cell",
+      "type": "rechargeableBattery",
+      "x": 980,
+      "y": 520,
+      "variant": {
+        "profile": "LA123067"
+      },
+      "label": {
+        "en": "LaskaKit 6060100, 5000 mAh, 1S LiPo, JST-PH 2.0 (planned, not bought; polarity not checked)",
+        "ru": "LaskaKit 6060100, 5000 мАч, LiPo 1S, JST-PH 2.0 (план, не куплен; полярность не проверена)"
+      }
+    },
+    {
+      "id": "d1",
+      "type": "diode",
+      "x": 700,
+      "y": 520,
+      "label": {
+        "en": "Schottky diode, at least 1 A (supply OR with USB)",
+        "ru": "Диод Шоттки не менее 1 А (развязка с USB)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "gauge",
+      "type": "pinHeader",
+      "ways": 4,
+      "x": 560,
+      "y": 80,
+      "evidence": "unverified",
+      "label": {
+        "en": "DFRobot DFR0563 (MAX17043) · bus side: VCC, GND, SCL, SDA (no Bench Wiring type; contacts 1a-4a in this order)",
+        "ru": "DFRobot DFR0563 (MAX17043) · сторона шины: VCC, GND, SCL, SDA (типа в Bench Wiring нет; контакты 1a-4a в этом порядке)"
+      }
+    },
+    {
+      "id": "gbat",
+      "type": "pinHeader",
+      "ways": 4,
+      "x": 560,
+      "y": 360,
+      "evidence": "unverified",
+      "label": {
+        "en": "DFRobot DFR0563 (MAX17043) · battery side: BAT IN +, BAT IN - (contacts 1a-2a in this order)",
+        "ru": "DFRobot DFR0563 (MAX17043) · сторона батареи: BAT IN +, BAT IN - (контакты 1a-2a в этом порядке)"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w-3v3",
+      "from": "esp:J1.2",
+      "to": "gauge:1a",
+      "color": "#dc2626",
+      "kind": "circuit",
+      "label": {
+        "en": "3V3 to VCC",
+        "ru": "3V3 на VCC"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-gnd",
+      "from": "esp:J1.1",
+      "to": "gauge:2a",
+      "color": "#111827",
+      "kind": "circuit",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-scl",
+      "from": "esp:J1.4",
+      "to": "gauge:3a",
+      "color": "#eab308",
+      "kind": "circuit",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-sda",
+      "from": "esp:J1.5",
+      "to": "gauge:4a",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-bat",
+      "from": "cell:+",
+      "to": "gbat:1a",
+      "color": "#f97316",
+      "kind": "circuit",
+      "label": {
+        "en": "Cell + to BAT IN + (measure first)",
+        "ru": "+ ячейки на BAT IN + (сначала измерить)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-batn",
+      "from": "cell:-",
+      "to": "gbat:2a",
+      "color": "#111827",
+      "kind": "circuit",
+      "label": {
+        "en": "Cell - to BAT IN -",
+        "ru": "- ячейки на BAT IN -"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-cell-d",
+      "from": "cell:+",
+      "to": "d1:A",
+      "color": "#b91c1c",
+      "kind": "circuit",
+      "label": {
+        "en": "Cell + to the diode anode (the board runs from the cell)",
+        "ru": "+ ячейки на анод диода (плата питается от ячейки)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-sys",
+      "from": "d1:K",
+      "to": "esp:J1.13",
+      "color": "#b91c1c",
+      "kind": "circuit",
+      "label": {
+        "en": "Diode cathode to 5V",
+        "ru": "Катод диода на 5V"
+      },
+      "evidence": "unverified"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Remove power",
+        "ru": "Снимите питание"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Unplug USB, every supply and the cell. No pump is part of this setup.",
+        "ru": "Отключите USB, все источники и ячейку. Насоса в этой сборке нет."
+      },
+      "expected": {
+        "en": "No LED lit; 0 V on 3V3.",
+        "ru": "Светодиоды не горят; на 3V3 0 В."
+      },
+      "stop": {
+        "en": "Any voltage: find the remaining supply first.",
+        "ru": "Есть напряжение: сначала найдите оставшийся источник."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Check the cell",
+        "ru": "Проверьте ячейку"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Read the cell's label: 1S LiPo, 3.7 V, 4.2 V maximum, 5000 mAh, protection. Measure the plug: which pin is +. Compare with the + and - printed next to the module's battery socket. JST PH packs come in both wire orders.",
+        "ru": "Прочитайте маркировку: LiPo 1S, 3,7 В, максимум 4,2 В, 5000 мАч, защита. Измерьте штекер: какой контакт +. Сравните с + и - у гнезда батареи модуля. Аккумуляторы с JST PH бывают с обоими порядками проводов."
+      },
+      "expected": {
+        "en": "3.0-4.2 V; + of the plug meets + of the socket.",
+        "ru": "3,0-4,2 В; + штекера совпадает с + гнезда."
+      },
+      "stop": {
+        "en": "Reversed, below 3.0 V, above 4.25 V or swollen: do not connect it.",
+        "ru": "Перепутано, ниже 3,0 В, выше 4,25 В или вздута: не подключайте."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the I2C bus",
+        "ru": "Подключите шину I2C"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "GND first, then SDA and SCL: SDA GPIO3, SCL GPIO2 (DevKitM-1 profile); GPIO2 is a strapping pin, the pull-ups keep it high. 3V3 to the module's supply.",
+        "ru": "Сначала GND, затем SDA и SCL: SDA GPIO3, SCL GPIO2 (профиль DevKitM-1); GPIO2 это strapping-вывод, подтяжки держат его высоким. 3V3 на питание модуля."
+      },
+      "expected": {
+        "en": "Wires as drawn, one common ground.",
+        "ru": "Провода как на схеме, одна общая земля."
+      },
+      "stop": {
+        "en": "A wire on 5 V at a GPIO: stop.",
+        "ru": "Провод с 5 В на GPIO: остановитесь."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the supply path",
+        "ru": "Подключите путь питания"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "The 5V pin feeds the board's 3.3 V LDO. From one cell (3.0-4.2 V) the LDO keeps 3.3 V only while the cell is well above 3.3 V plus its dropout; measure 3V3 at 3.6 V before trusting it. A buck-boost converter (TPS63070 in the catalog) is the sound path for the whole cell range. The diode's band (cathode) faces the board.",
+        "ru": "Вывод 5V питает LDO 3,3 В платы. От одной ячейки (3,0-4,2 В) LDO держит 3,3 В только пока ячейка заметно выше 3,3 В плюс падение на нём; измерьте 3V3 при 3,6 В, прежде чем полагаться. Для всего диапазона ячейки правильный путь это повышающе-понижающий преобразователь (TPS63070 в каталоге). Полоска диода (катод) обращена к плате."
+      },
+      "expected": {
+        "en": "Path as drawn; diode band towards the board.",
+        "ru": "Путь как на схеме; полоска диода к плате."
+      },
+      "stop": {
+        "en": "No diode at hand: do not connect USB and the battery path at the same time.",
+        "ru": "Диода нет: не подключайте USB и батарейный путь одновременно."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Back-feed check with USB",
+        "ru": "Проверка обратного питания с USB"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Cell in, USB connected. Measure the diode: 5V side above the other side means the diode blocks and USB does not feed the battery path. Then unplug USB: the Node keeps running from the cell.",
+        "ru": "Ячейка вставлена, USB подключён. Измерьте диод: если со стороны 5V напряжение выше, диод заперт, и USB не питает батарейный путь. Затем отключите USB: Узел продолжает работать от ячейки."
+      },
+      "expected": {
+        "en": "Diode reverse biased with USB; no reset when USB is unplugged.",
+        "ru": "С USB диод заперт; при отключении USB нет перезапуска."
+      },
+      "stop": {
+        "en": "Current flows back, the board resets or anything gets warm: power off.",
+        "ru": "Течёт обратный ток, плата перезапускается или что-то греется: снимите питание."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Add the gauge in the Hub",
+        "ru": "Добавьте измеритель в Хабе"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Run the hardware status check, then power the Node. Devices, the Node, Components: add DFRobot DFR0563 (MAX17043), battery LaskaKit 6060100, apply. Energy page of the Node: source Battery, battery LaskaKit 6060100, fuel gauge gauge-0, save.",
+        "ru": "Выполните проверку состояния оборудования, затем включите Узел. Устройства, Узел, Компоненты: добавьте DFRobot DFR0563 (MAX17043), аккумулятор LaskaKit 6060100, примените. Страница энергии Узла: источник Аккумулятор, аккумулятор LaskaKit 6060100, измеритель gauge-0, сохраните."
+      },
+      "expected": {
+        "en": "Voltage and charge appear; current, power and capacity are shown as not measured by this gauge. The voltage is within 0.05 V of the meter.",
+        "ru": "Появляются напряжение и заряд; ток, мощность и ёмкость показаны как не измеряемые этим измерителем. Напряжение отличается от мультиметра не более чем на 0,05 В."
+      },
+      "stop": {
+        "en": "No reading or a fault: power off, check wiring and address.",
+        "ru": "Нет показаний или ошибка: снимите питание, проверьте проводку и адрес."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Finish",
+        "ru": "Завершение"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "A gauge is a monitoring input only and never a reason to water. Record on the bench what was really wired and measured; this walkthrough stays unverified until then.",
+        "ru": "Измеритель только наблюдает и никогда не является причиной для полива. Запишите на стенде, что реально подключено и измерено; до тех пор walkthrough остаётся непроверенным."
+      },
+      "expected": {
+        "en": "Results recorded.",
+        "ru": "Результаты записаны."
+      },
+      "stop": {
+        "en": "Anything differs from the drawing: update the walkthrough first.",
+        "ru": "Что-то отличается от схемы: сначала исправьте walkthrough."
+      },
+      "leads": []
+    }
+  ],
+  "warnings": [
+    {
+      "en": "Monitoring only: no gauge reading reaches a watering decision. No pump in this setup.",
+      "ru": "Только мониторинг: ни одно показание измерителя не влияет на полив. Насоса в этой сборке нет."
+    },
+    {
+      "en": "The cell is planned, not bought: every figure is the maker's. Check polarity, voltage and protection on the delivered cell.",
+      "ru": "Ячейка запланирована, не куплена: все цифры от производителя. Проверьте полярность, напряжение и защиту на полученной ячейке."
+    },
+    {
+      "en": "Drivers tested on a register-level simulation only; nothing here is hardware verified.",
+      "ru": "Драйверы проверены только на имитации регистров; ничего здесь не проверено на оборудовании."
+    },
+    {
+      "en": "The DFR0563 does not charge: charge the cell with a LiPo charger (on the FireBeetle, its own).",
+      "ru": "DFR0563 не заряжает: заряжайте ячейку зарядником LiPo (на FireBeetle её собственным)."
+    }
+  ],
+  "requiredNets": [],
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-27T00:00:00.000Z",
+  "updatedAt": "2026-12-27T17:21:51.000Z"
+}

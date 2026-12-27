@@ -375,6 +375,7 @@ pub async fn suggest(
             channel: None,
             role: None,
             scale: None,
+            gauge: None,
             enabled: true,
         });
     }
@@ -522,7 +523,8 @@ fn target(to: &str, pins: &[Value]) -> Value {
         Some(p) => json!({"kind": "board_pin", "pin": p["pin"], "role": to, "notes": p["notes"]}),
         None => match to {
             "3v3" | "gnd" => json!({"kind": "board_rail", "rail": to}),
-            "supply" | "supply_gnd" | "load_supply" | "load" | "motor" => {
+            "supply" | "supply_gnd" | "load_supply" | "load" | "motor" | "battery"
+            | "battery_gnd" | "vsys" => {
                 json!({"kind": "supply", "rail": to})
             }
             t if t.starts_with("via:") => json!({"kind": "via", "pin": &t[4..]}),

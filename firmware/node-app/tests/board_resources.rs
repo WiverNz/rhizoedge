@@ -284,7 +284,7 @@ fn the_shared_model_table_has_the_driver_addresses() {
 /// addresses, and the simulator declares what the firmware publishes.
 #[test]
 fn gauges_have_driver_addresses_and_the_simulator_declares_the_same_kinds() {
-    use rhizo_node_app::gauge::{bq27441, dfr0528, kinds, max17043, GAUGES};
+    use rhizo_node_app::gauge::{GAUGES, bq27441, dfr0528, kinds, max17043};
     for g in GAUGES {
         let address = match g.driver {
             "max17043" => max17043::ADDRESS,

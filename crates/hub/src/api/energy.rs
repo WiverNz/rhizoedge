@@ -112,6 +112,8 @@ async fn summary(
         "source": source,
         "energy_state": stored.map_or(e::EnergyState::Unknown, |s| s.energy_state),
         "power": latest_power(state, view, source).await,
+        "gauge": hub::gauge::view(state.db.pool(), view, source, est.usable_wh.map(|r| r.typical), now).await?,
+        "remaining_basis": if est.assumptions.contains(&hub::GAUGE_SHARE) { "gauge" } else if percent.is_some() { "accounting" } else { "none" },
         "today": today,
         "estimate": est,
         "remaining_percent": percent,
@@ -154,6 +156,12 @@ pub async fn overview(State(state): State<ApiState>) -> Response {
         Err(_) => return storage_error(),
     };
     Json(json!({"nodes": out, "problems": problems})).into_response()
+}
+
+/// `GET /energy/batteries`: the battery profiles of the catalog, the gauge
+/// modules and the findings of each pairing (ADR-036).
+pub async fn batteries() -> Response {
+    Json(hub::gauge::batteries()).into_response()
 }
 
 /// `GET /energy/profiles`.
@@ -492,7 +500,7 @@ pub async fn put_source(
     Path(id): Path<String>,
     Json(body): Json<Value>,
 ) -> Response {
-    let source: Source = match serde_json::from_value(body) {
+    let mut source: Source = match serde_json::from_value(body) {
         Ok(s) => s,
         Err(e) => {
             return error(
@@ -502,6 +510,33 @@ pub async fn put_source(
             );
         }
     };
+    // A battery profile fills what the owner left empty: capacity, cell
+    // voltage, energy and the protection's cut-off as the lowest voltage.
+    if let Some(id) = source.battery.clone() {
+        let Some(b) = super::components::battery_profile(&id) else {
+            return error(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "unknown_battery",
+                "no such battery profile in the catalog",
+            );
+        };
+        if source.capacity_mah.is_none() {
+            source.capacity_mah = b.capacity_mah;
+        }
+        if source.cell_voltage.is_none() {
+            source.cell_voltage = Some(b.nominal_v);
+        }
+        // The rated energy belongs to the rated capacity only.
+        if source.energy_wh.is_none() && source.capacity_mah == b.capacity_mah {
+            source.energy_wh = b.energy_wh;
+        }
+        if source.min_voltage.is_none() {
+            source.min_voltage = b.protection_cutoff_v.map(|v| v + 0.2);
+        }
+        if source.max_voltage.is_none() {
+            source.max_voltage = Some(b.max_charge_v + 0.05);
+        }
+    }
     if let Err(field) = source.validate() {
         return error_with(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -991,3 +1026,7 @@ mod tests {
         assert_eq!(severity, "critical");
     }
 }
+
+#[cfg(test)]
+#[path = "energy_gauge_tests.rs"]
+mod gauge_tests;

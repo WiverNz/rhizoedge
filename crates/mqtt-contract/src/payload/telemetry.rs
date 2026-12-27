@@ -80,11 +80,12 @@ pub enum MeasurementKind {
     BatteryTemperature,
     /** State of health a fuel gauge reports, percent of design capacity. */
     BatteryHealth,
-    /** What a fuel gauge did since the last reading (ADR-036): 0 nothing,
-    1 configuration restored after the gauge lost it, 2 configuration
-    written, 3 sealed with a key the Node does not have, 4 another chemistry
-    variant than configured, 5 configuration update failed, 6 low-charge
-    alert flag seen and cleared, 7 still initialising. */
+    /** What a fuel gauge did or is in (ADR-036): 0 nothing, 1 configuration
+    restored after the gauge lost it, 2 configuration written, 3 sealed with
+    a key the Node does not have, 4 another chemistry variant than
+    configured, 5 configuration update given up, 6 low-charge alert flag seen
+    and cleared, 7 still initialising. 1, 2 and 6 are reported once; 3, 4, 5
+    and 7 at every reading while they last. */
     BatteryGaugeEvent,
     Unknown(String),
 }

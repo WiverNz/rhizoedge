@@ -157,9 +157,14 @@ enum Rule {
     /// Supply voltage outside the owner's range on the source's monitor.
     #[serde(rename = "power.supply_range")]
     SupplyRange,
+    /// A fuel gauge watches the battery with the wrong parameters: sealed
+    /// with an unknown key, another chemistry variant, or an update given up
+    /// (ADR-036). Its readings may be off; nothing else depends on them.
+    #[serde(rename = "power.gauge")]
+    Gauge,
 }
 
-const RULES: [Rule; 40] = [
+const RULES: [Rule; 41] = [
     Rule::Offline,
     Rule::Leak,
     Rule::Lockout,
@@ -200,6 +205,7 @@ const RULES: [Rule; 40] = [
     Rule::WakeFailures,
     Rule::Budget,
     Rule::SupplyRange,
+    Rule::Gauge,
 ];
 
 #[derive(Default, Serialize)]
@@ -400,6 +406,40 @@ async fn energy(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
             .get::<Option<&str>, _>("source")
             .and_then(|t| serde_json::from_str(t).ok());
         let Some(src) = source else { continue };
+        let max_gap = r.get::<i64, _>("telemetry_interval_seconds").max(10) * 3_000;
+        if let Some(gauge) = src.gauge.clone() {
+            let node_id: &str = r.get("node_id");
+            let on_gauge = || Object {
+                component: Some(gauge.clone()),
+                ..node()
+            };
+            let latest = |kind: &'static str| {
+                sqlx::query_as::<_, (f64, i64)>("SELECT value_num,received_at FROM measurements WHERE node_id=? AND sensor_id=? AND kind=? AND value_num IS NOT NULL AND quality IN ('ok','suspect') ORDER BY received_at DESC LIMIT 1")
+                    .bind(node_id)
+                    .bind(gauge.clone())
+                    .bind(kind)
+                    .fetch_optional(pool)
+            };
+            // 3 sealed, 4 another variant, 5 update given up: reported at
+            // every reading while they last, so the latest one is the state.
+            if let Some((code, _)) = latest("battery_gauge_event")
+                .await?
+                .filter(|(_, at)| now - at < max_gap * 2)
+            {
+                let wrong = matches!(code as i64, 3..=5);
+                observe(pool, s, Rule::Gauge, on_gauge(), wrong, false, now).await?;
+            }
+            if src.monitor.is_none()
+                && (src.min_voltage.is_some() || src.max_voltage.is_some())
+                && let Some((v, _)) = latest("battery_voltage")
+                    .await?
+                    .filter(|(_, at)| now - at < max_gap * 2)
+            {
+                let out = src.min_voltage.is_some_and(|lo| v < lo)
+                    || src.max_voltage.is_some_and(|hi| v > hi);
+                observe(pool, s, Rule::SupplyRange, on_gauge(), out, false, now).await?;
+            }
+        }
         let Some(monitor) = src.monitor.clone() else {
             continue;
         };
@@ -407,7 +447,6 @@ async fn energy(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
             component: Some(monitor.clone()),
             ..node()
         };
-        let max_gap = r.get::<i64, _>("telemetry_interval_seconds").max(10) * 3_000;
         if let Some(budget) = src.daily_budget_wh {
             let samples: Vec<(i64, f64)> = sqlx::query_as("SELECT received_at,value_num FROM measurements WHERE node_id=? AND sensor_id=? AND kind='load_power' AND quality='ok' AND value_num IS NOT NULL AND received_at>=? ORDER BY received_at").bind(r.get::<&str, _>("node_id")).bind(&monitor).bind(now - 86_400_000).fetch_all(pool).await?;
             let sum = rhizo_domain::energy::integrate(&samples, max_gap);

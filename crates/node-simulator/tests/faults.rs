@@ -824,7 +824,8 @@ fn an_unplugged_probe_is_absent_in_status_and_null_in_telemetry() {
             "calibrate",
             "tare",
             "config.peripherals",
-            "config.hardware"
+            "config.hardware",
+            "config.gauge"
         ]
     );
 }

@@ -89,7 +89,11 @@ impl BatteryGauge for Dfr0528 {
         self.version.is_some()
     }
 
-    fn sample(&mut self, bus: &mut dyn I2cBus, _now_ms: u64) -> Result<(Reading, Event), SensorError> {
+    fn sample(
+        &mut self,
+        bus: &mut dyn I2cBus,
+        _now_ms: u64,
+    ) -> Result<(Reading, Event), SensorError> {
         if byte(bus, self.address, PID)? != PRODUCT {
             // Something else answers here (a VEML7700 shares 0x10).
             self.version = None;
@@ -135,7 +139,10 @@ mod tests {
         assert_eq!(e, Event::None);
         assert_eq!(g.firmware(), Some(0x11));
         assert!(g.identified());
-        assert!(hat.writes.is_empty(), "no control command, no address change");
+        assert!(
+            hat.writes.is_empty(),
+            "no control command, no address change"
+        );
     }
 
     #[test]

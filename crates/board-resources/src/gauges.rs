@@ -144,7 +144,10 @@ pub const GAUGES: &[Gauge] = &[
         sleep: Sleep::Commanded,
         charge_mv: 0,
         active_ua: (50.0, "DFRobot DFR0563 wiki, operating current"),
-        sleep_ua: (f32::NAN, "not read: the MAX17043 datasheet was not reachable"),
+        sleep_ua: (
+            f32::NAN,
+            "not read: the MAX17043 datasheet was not reachable",
+        ),
         defaults: None,
         cutoffs: &[],
     },
@@ -275,8 +278,14 @@ mod tests {
 
     #[test]
     fn the_chemistry_variant_follows_the_chem_id() {
-        assert_eq!(by_identity("bq27441", 0x0128).map(|g| g.key), Some("bq27441-g1a"));
-        assert_eq!(by_identity("bq27441", 0x0312).map(|g| g.key), Some("bq27441-g1b"));
+        assert_eq!(
+            by_identity("bq27441", 0x0128).map(|g| g.key),
+            Some("bq27441-g1a")
+        );
+        assert_eq!(
+            by_identity("bq27441", 0x0312).map(|g| g.key),
+            Some("bq27441-g1b")
+        );
         assert!(by_identity("bq27441", 0x1234).is_none());
     }
 
@@ -290,7 +299,10 @@ mod tests {
         );
         // Unknown version: assume the 10 % of V1.0, which cuts off earliest.
         assert_eq!(hat.cutoff(None).map(|c| c.off_below_percent), Some(10));
-        assert_eq!(hat.cutoff(Some(0x99)).map(|c| c.off_below_percent), Some(10));
+        assert_eq!(
+            hat.cutoff(Some(0x99)).map(|c| c.off_below_percent),
+            Some(10)
+        );
         assert!(gauge("max17043").and_then(|g| g.cutoff(None)).is_none());
     }
 }

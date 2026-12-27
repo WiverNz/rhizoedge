@@ -1727,6 +1727,14 @@ fn how_badge(how: &str) -> impl IntoView + use<> {
 fn issue_text(i: &Value) -> String {
     let d = &i["detail"];
     let mut out = coded("o_issue", i["code"].as_str().unwrap_or("unknown"));
+    // A battery and gauge finding names its own check (ADR-036).
+    if i["code"] == "gauge_battery" {
+        out.push_str(&format!(
+            ": {}",
+            coded("bt_chk", d["code"].as_str().unwrap_or(""))
+        ));
+        return out;
+    }
     let extra: Vec<String> = [
         "model", "bus", "address", "pin", "note", "with", "max", "supply", "group", "board",
     ]
@@ -1858,6 +1866,8 @@ pub fn NodeConfigPage(
             },
         );
     };
+    // Battery profiles and the gauge modules among the catalog's models.
+    let batteries = Live::<Value>::new(ctx, Signal::derive(|| "/energy/batteries".to_owned()));
     let model_options = move || {
         let mut out: Vec<(String, String)> = catalog.with(|c| {
             c.as_ref()
@@ -1948,6 +1958,24 @@ pub fn NodeConfigPage(
             let scale = nau || model == "kit0176";
             let nau_a = nau && c["channel"].as_u64() != Some(2);
             let sc = c["scale"].clone();
+            // A fuel gauge module (ADR-036): its battery and charge current.
+            let gauge = batteries.data.with(|b| b.as_ref().and_then(|b| b["modules"].as_array().cloned()).unwrap_or_default())
+                .into_iter().find(|m| m["model"] == model.as_str());
+            let gc = c["gauge"].clone();
+            let gauge_field = move |key: &'static str| move |e: leptos::ev::Event| {
+                let raw = event_target_value(&e);
+                edit.with_value(|f| f(Box::new(move |list: &mut Vec<Value>| {
+                    let v = match key {
+                        "battery" if !raw.is_empty() => json!(raw),
+                        "low_power" => match raw.as_str() { "on" => json!(true), "off" => json!(false), _ => Value::Null },
+                        "capacity_mah" | "charge_ma" => raw.trim().replace(',', ".").parse::<f64>().ok().filter(|x| *x > 0.0).map_or(Value::Null, |x| json!(x)),
+                        _ => Value::Null,
+                    };
+                    if !list[i]["gauge"].is_object() { list[i]["gauge"] = json!({}); }
+                    if v.is_null() { if let Some(o) = list[i]["gauge"].as_object_mut() { o.remove(key); } } else { list[i]["gauge"][key] = v; }
+                    if list[i]["gauge"].as_object().is_some_and(serde_json::Map::is_empty) { if let Some(o) = list[i].as_object_mut() { o.remove("gauge"); } }
+                })));
+            };
             let scale_field = move |key: &'static str| move |e: leptos::ev::Event| {
                 let raw = event_target_value(&e);
                 edit.with_value(|f| f(Box::new(move |list: &mut Vec<Value>| {
@@ -2020,7 +2048,36 @@ pub fn NodeConfigPage(
                                     <option value="off" selected=sc["low_power"] == false>{t("sc_off")}</option>
                                 </select></label>
                             </span>
-                        })}{(model == "kit0176").then(|| view! { <small class="muted">{t("sc_kit_note")}</small> })}</td>
+                        })}{(model == "kit0176").then(|| view! { <small class="muted">{t("sc_kit_note")}</small> })}
+                        {gauge.map(|m| {
+                            let now = text(&gc["battery"]);
+                            let list = batteries.data.with(|b| b.as_ref().and_then(|b| b["batteries"].as_array().cloned()).unwrap_or_default());
+                            let charges = m["facts"]["charge_ma"].as_array().cloned().unwrap_or_default();
+                            let configurable = m["configurable"] == true;
+                            let sleeps = m["gauge"] == "max17043";
+                            view! { <span class="controls">
+                                <label>{t("bt_battery")}" "<select on:change=gauge_field("battery")>
+                                    <option value="" selected=now.is_empty()>{t("bt_no_battery")}</option>
+                                    {list.into_iter().map(|b| { let id = text(&b["id"]); let on = id == now; view! { <option value=id selected=on>{bounded(b["name"].as_str().unwrap_or(""))}</option> } }).collect_view()}
+                                </select></label>
+                                {configurable.then(|| view! {
+                                    <label>{t("bt_capacity")}" "<input type="number" step="any" min="1" size="6" value=gc["capacity_mah"].as_f64().map(|x| x.to_string()).unwrap_or_default() on:change=gauge_field("capacity_mah")/></label>
+                                })}
+                                {(!charges.is_empty()).then(|| { let ch = gc["charge_ma"].as_f64(); view! {
+                                    <label>{t("bt_charge")}" "<select on:change=gauge_field("charge_ma")>
+                                        <option value="" selected=ch.is_none()>{t("sc_default")}</option>
+                                        {charges.iter().filter_map(Value::as_f64).map(|x| view! { <option value=x.to_string() selected=ch == Some(x)>{format!("{x} mA")}</option> }).collect_view()}
+                                    </select></label>
+                                } })}
+                                {sleeps.then(|| view! {
+                                    <label>{t("bt_low_power")}" "<select on:change=gauge_field("low_power")>
+                                        <option value="" selected=gc["low_power"].is_null()>{t("sc_default")}</option>
+                                        <option value="on" selected=gc["low_power"] == true>{t("sc_on")}</option>
+                                        <option value="off" selected=gc["low_power"] == false>{t("sc_off")}</option>
+                                    </select></label>
+                                })}
+                            </span> }
+                        })}</td>
                     })}
                     {(scale && !adv).then(|| view! { <td><small class="muted">{t("sc_plan_note")}</small></td> })}
                     <td data-label=t("o_in_service")><input type="checkbox" checked=c["enabled"] != false aria-label=t("o_in_service")

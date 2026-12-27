@@ -101,7 +101,11 @@ pub trait BatteryGauge {
     /// Whether the chip's identity was checked, not only its acknowledgement.
     fn identified(&self) -> bool;
     /// One reading, with any configuration it needs first.
-    fn sample(&mut self, bus: &mut dyn I2cBus, now_ms: u64) -> Result<(Reading, Event), SensorError>;
+    fn sample(
+        &mut self,
+        bus: &mut dyn I2cBus,
+        now_ms: u64,
+    ) -> Result<(Reading, Event), SensorError>;
 }
 
 /// The family table row of a driver-level key.
@@ -149,7 +153,10 @@ pub fn kinds(key: &str) -> Vec<MeasurementKind> {
         (Measures::CHARGE, MeasurementKind::BatteryPercent),
         (Measures::CURRENT, MeasurementKind::BatteryCurrent),
         (Measures::POWER, MeasurementKind::BatteryPower),
-        (Measures::REMAINING, MeasurementKind::BatteryRemainingCapacity),
+        (
+            Measures::REMAINING,
+            MeasurementKind::BatteryRemainingCapacity,
+        ),
         (Measures::FULL, MeasurementKind::BatteryFullCapacity),
         (Measures::TEMPERATURE, MeasurementKind::BatteryTemperature),
         (Measures::HEALTH, MeasurementKind::BatteryHealth),
@@ -171,7 +178,10 @@ impl Reading {
             (MeasurementKind::BatteryPercent, self.charge_percent),
             (MeasurementKind::BatteryCurrent, self.current_a),
             (MeasurementKind::BatteryPower, self.power_w),
-            (MeasurementKind::BatteryRemainingCapacity, self.remaining_mah),
+            (
+                MeasurementKind::BatteryRemainingCapacity,
+                self.remaining_mah,
+            ),
             (MeasurementKind::BatteryFullCapacity, self.full_mah),
             (MeasurementKind::BatteryTemperature, self.temperature_c),
             (MeasurementKind::BatteryHealth, self.health_percent),
@@ -240,11 +250,11 @@ mod tests {
 
 #[cfg(test)]
 mod through_the_node {
-    #[allow(unused_imports)]
-    use crate::prelude::*;
     use super::mock::{Bq27441Chip, Dfr0528Chip, Max17043Chip};
     use crate::env::{EnvSensors, Peripherals};
     use crate::persist::Provisioning;
+    #[allow(unused_imports)]
+    use crate::prelude::*;
     use rhizo_mqtt_contract::payload::{
         Evidence, GaugeConfig, GaugeDriver, MeasurementKind, PeripheralConfig, Quality,
         TelemetryBatch,
@@ -292,7 +302,10 @@ mod through_the_node {
         env.sample(5_000, Some(&mut chip), None, &mut b);
         let v = values(&b);
         let kinds: Vec<&str> = v.iter().map(|x| x.0).collect();
-        assert_eq!(kinds, ["battery_voltage", "battery_percent", "battery_gauge_event"]);
+        assert_eq!(
+            kinds,
+            ["battery_voltage", "battery_percent", "battery_gauge_event"]
+        );
         assert!(v.iter().all(|x| x.2 == Quality::Ok));
         assert!(
             !kinds.contains(&"battery_current"),

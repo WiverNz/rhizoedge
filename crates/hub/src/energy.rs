@@ -19,6 +19,8 @@ use sqlx::Row as _;
 use crate::control::command::Commander;
 use crate::node::connectivity::{self, State};
 
+pub mod gauge;
+
 type Result<T> = std::result::Result<T, sqlx::Error>;
 
 /// Longest a maintenance request waits for its Node, beyond two wake intervals.
@@ -332,6 +334,41 @@ pub async fn power_samples(
     .await
 }
 
+/// Power drawn from the source over a window: the INA260 monitor's load
+/// power where there is one, else the fuel gauge's battery power (discharge
+/// only), with the quality word the pages show. `None` without either.
+///
+/// # Errors
+/// Storage only.
+pub async fn energy_samples(
+    pool: &sqlx::SqlitePool,
+    view: &NodeView,
+    source: Option<&Source>,
+    from_ms: i64,
+    to_ms: i64,
+) -> Result<Option<(Vec<(i64, f64)>, &'static str)>> {
+    if let Some(monitor) = source.and_then(|s| s.monitor.as_deref()) {
+        return Ok(Some((
+            power_samples(pool, &view.node_id, monitor, from_ms, to_ms).await?,
+            "measured",
+        )));
+    }
+    match gauge::component(view, source) {
+        Some((sensor, model, _))
+            if rhizo_board_resources::gauges::gauge(&model).is_some_and(|g| {
+                g.measures
+                    .has(rhizo_board_resources::gauges::Measures::POWER)
+            }) =>
+        {
+            Ok(Some((
+                gauge::drawn_samples(pool, &view.node_id, &sensor, from_ms, to_ms).await?,
+                "gauge",
+            )))
+        }
+        _ => Ok(None),
+    }
+}
+
 /// The longest pair of power samples still integrated: three readings.
 #[must_use]
 pub fn max_gap_ms(view: &NodeView) -> i64 {
@@ -355,10 +392,9 @@ pub async fn used_since_full(
     };
     let span = (now_ms - full) as f64;
     let estimated = |ms: f64| typical_daily_wh * ms / 86_400_000.0;
-    let Some(monitor) = source.monitor.as_deref() else {
+    let Some((samples, _)) = energy_samples(pool, view, Some(source), full, now_ms).await? else {
         return Ok(Some((estimated(span), Quality::Estimated)));
     };
-    let samples = power_samples(pool, &view.node_id, monitor, full, now_ms).await?;
     let sum = e::integrate(&samples, max_gap_ms(view));
     let missing = (span - sum.covered_ms as f64).max(0.0);
     let quality = if missing <= span * 0.05 {
@@ -390,12 +426,21 @@ pub async fn node_estimate(
     if let Some((_, q)) = used {
         est.confidence = est.confidence.max(q);
     }
-    let percent = match (est.remaining_wh, est.usable_wh) {
+    let mut percent = match (est.remaining_wh, est.usable_wh) {
         (Some(left), Some(all)) if all.typical > 0.0 => Some(left.typical / all.typical * 100.0),
         _ => None,
     };
+    // A fuel gauge's own state of charge wins over accounting since "full":
+    // it follows the battery itself. Still an estimate, labelled `gauge`.
+    if let Some(p) = gauge::charge_percent(pool, view, Some(src), now_ms).await? {
+        percent = Some(p);
+        est.assumptions.push(GAUGE_SHARE);
+    }
     Ok((est, percent))
 }
+
+/// The assumption code of a remaining share taken from a fuel gauge.
+pub const GAUGE_SHARE: &str = "remaining_share_from_gauge";
 
 /// Publishes settings to a Node and records the interval.
 ///
@@ -479,6 +524,47 @@ pub async fn record_profile(pool: &sqlx::SqlitePool, node: &str, profile: Profil
     .await;
 }
 
+/// Journal entries for what a fuel gauge did once (ADR-036): configured,
+/// configuration restored after it lost it, low-charge alert. Keyed by the
+/// reading's own time, so a reading is recorded once however often this runs.
+async fn gauge_journal(
+    pool: &sqlx::SqlitePool,
+    view: &NodeView,
+    source: Option<&Source>,
+    now_ms: i64,
+) -> Result<()> {
+    let Some((sensor, model, firmware)) = gauge::component(view, source) else {
+        return Ok(());
+    };
+    let rows: Vec<(f64, i64)> = sqlx::query_as(
+        "SELECT value_num,received_at FROM measurements WHERE node_id=? AND sensor_id=? AND kind='battery_gauge_event'
+         AND value_num IN (1,2,6) AND received_at>=? ORDER BY received_at",
+    )
+    .bind(&view.node_id)
+    .bind(&sensor)
+    .bind(now_ms - 2 * 3_600_000)
+    .fetch_all(pool)
+    .await?;
+    for (code, at) in rows {
+        let (kind, severity) = match code as i64 {
+            1 => ("power.gauge_restored", "warning"),
+            2 => ("power.gauge_configured", "info"),
+            _ => ("power.gauge_low_alert", "warning"),
+        };
+        let fact = crate::notify::Fact::Power {
+            kind,
+            node: &view.node_id,
+            severity,
+            data: json!({"component_id": sensor, "model": model, "firmware": firmware}),
+            key: format!("{kind}:{}:{at}", view.node_id),
+        };
+        if let Err(error) = crate::notify::record(pool, fact, at).await {
+            tracing::warn!(%error, kind, "gauge event not recorded");
+        }
+    }
+    Ok(())
+}
+
 /// Records a maintenance transition in the journal.
 pub async fn record_maintenance(
     pool: &sqlx::SqlitePool,
@@ -535,13 +621,30 @@ pub async fn pass(commander: &Commander, now: chrono::DateTime<chrono::Utc>) -> 
             node_estimate(pool, &view, &settings, stored.source.as_ref(), now_ms).await?;
         let src = stored.source.as_ref();
         let stores = src.is_some_and(|s| s.kind.stores_energy());
+        let from_gauge = est.assumptions.contains(&GAUGE_SHARE);
+        // A UPS HAT cuts its output at a low charge: critical comes 5 points
+        // before that, whatever the owner set lower.
+        let cut = gauge::component(&view, src)
+            .and_then(|(_, model, fw)| rhizo_domain::battery::ups_cutoff(&model, fw.as_deref()));
+        let critical = src
+            .and_then(|s| s.critical_percent)
+            .unwrap_or(10.0)
+            .max(cut.as_ref().map_or(0.0, |c| c.critical_at_least));
+        let warn = src
+            .and_then(|s| s.warn_percent)
+            .unwrap_or(25.0)
+            .max(critical + 5.0);
         let next = if stores {
             e::next_state(
                 stored.energy_state,
                 percent,
-                est.confidence,
-                src.and_then(|s| s.warn_percent).unwrap_or(25.0),
-                src.and_then(|s| s.critical_percent).unwrap_or(10.0),
+                if from_gauge {
+                    Quality::Gauge
+                } else {
+                    est.confidence
+                },
+                warn,
+                critical,
             )
         } else {
             EnergyState::Unknown
@@ -567,6 +670,7 @@ pub async fn pass(commander: &Commander, now: chrono::DateTime<chrono::Utc>) -> 
             )
             .await;
         }
+        gauge_journal(pool, &view, src, now_ms).await?;
         if let Some(bounds) = stored.settings.adaptive {
             let interval =
                 e::adaptive_interval(stored.settings.measure_interval_seconds, bounds, next);
@@ -715,11 +819,10 @@ pub async fn day_energy(
     source: Option<&Source>,
     now_ms: i64,
 ) -> Result<serde_json::Value> {
-    let Some(monitor) = source.and_then(|s| s.monitor.as_deref()) else {
+    let from = now_ms - 86_400_000;
+    let Some((samples, quality)) = energy_samples(pool, view, source, from, now_ms).await? else {
         return Ok(serde_json::Value::Null);
     };
-    let from = now_ms - 86_400_000;
-    let samples = power_samples(pool, &view.node_id, monitor, from, now_ms).await?;
     let sum = e::integrate(&samples, max_gap_ms(view));
     let (min, max) = samples
         .iter()
@@ -735,7 +838,7 @@ pub async fn day_energy(
         "samples": sum.samples, "gaps": sum.gaps,
         "min_w": min, "max_w": max,
         "average_w": (sum.covered_ms > 0).then_some(sum.wh * 3_600_000.0 / sum.covered_ms.max(1) as f64),
-        "quality": "measured",
+        "quality": quality,
     }))
 }
 
@@ -750,19 +853,13 @@ pub async fn daily_energy(
     now_ms: i64,
     days: i64,
 ) -> Result<Vec<serde_json::Value>> {
-    let Some(monitor) = source.and_then(|s| s.monitor.as_deref()) else {
-        return Ok(vec![]);
-    };
     let day = 86_400_000;
     let today = now_ms - now_ms.rem_euclid(day);
-    let samples = power_samples(
-        pool,
-        &view.node_id,
-        monitor,
-        today - (days - 1) * day,
-        now_ms,
-    )
-    .await?;
+    let Some((samples, quality)) =
+        energy_samples(pool, view, source, today - (days - 1) * day, now_ms).await?
+    else {
+        return Ok(vec![]);
+    };
     let mut out = Vec::new();
     for d in 0..days {
         let start = today - (days - 1 - d) * day;
@@ -777,6 +874,7 @@ pub async fn daily_energy(
             "date": chrono::DateTime::from_timestamp_millis(start).map(|t| t.format("%Y-%m-%d").to_string()),
             "measured_wh": (sum.samples > 1).then_some(sum.wh),
             "coverage": if end > start { sum.covered_ms as f64 / (end - start) as f64 } else { 0.0 },
+            "quality": quality,
         }));
     }
     Ok(out)
