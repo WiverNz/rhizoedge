@@ -98,8 +98,11 @@ fn read_reason(note: Option<u32>) -> &'static str {
         // image (measured: the same latch). Only a timeout while this image
         // ran, with its marker still set, is a watchdog reset.
         if ours { "watchdog" } else { "software" }
-    } else if chip.had_swcore_pd() {
+    } else if chip.had_swcore_pd() && crate::sleep::retained_pending() {
         // POWMAN powered the core down and the AON timer woke it (sleep.rs).
+        // The latch stays set through later resets that do not reset POWMAN
+        // (measured: an OTA restart after a wake read as deep_sleep), so the
+        // sealed scratch words decide; a wake clears them when it reads them.
         "deep_sleep"
     } else if chip.had_watchdog_reset_rsm()
         || chip.had_watchdog_reset_swcore()

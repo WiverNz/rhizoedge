@@ -355,6 +355,18 @@ impl Updater {
             r.state = UpdateState::Failed;
             r.reason = Some("interrupted".to_string());
         }
+        // A requested rollback that came back on the same image did not take:
+        // the bootloader refused it or put the image back. Report that, never
+        // a return that did not happen.
+        if let Some(r) = record.report.as_mut()
+            && r.action == ManageAction::Rollback
+            && r.state == UpdateState::RolledBack
+            && r.target_release.is_some_and(|t| t != running.release)
+            && r.from_version.as_deref() == Some(running.version)
+        {
+            r.state = UpdateState::Failed;
+            r.reason = Some("rollback_did_not_start".to_string());
+        }
         // A requested restart is complete once this start reads its record.
         if let Some(r) = record.report.as_mut()
             && r.action == ManageAction::Restart

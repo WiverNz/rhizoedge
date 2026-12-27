@@ -150,6 +150,13 @@ fn scratch(n: usize) -> *mut u32 {
     ptr(pac::POWMAN.scratch(n))
 }
 
+/// The scratch words still hold what a sleep sealed: no wake has read them
+/// yet. Power-on resets POWMAN and so clears them.
+#[must_use]
+pub fn retained_pending() -> bool {
+    (0..8).any(|i| read(scratch(i)) != 0)
+}
+
 /// Reads and then clears the scratch words, so a later reset that is not a
 /// wake never finds them.
 #[must_use]

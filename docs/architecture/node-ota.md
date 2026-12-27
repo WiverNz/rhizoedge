@@ -82,18 +82,43 @@ OTA, Ed25519 and SLH-DSA-SHA2-128s, the update state machine, diagnostics):
 
 ### Raspberry Pi Pico 2 W
 
-The image is about 700 KB, so two slots fit easily. The state region at the end
-of flash stays outside both slots.
+**Decided and running since 2026-12-27 (M13-028):** [`embassy-boot-rp`][eboot]
+0.10 with embassy-boot 0.7, in the workspace `firmware/rp2350-boot`. The boot
+ROM's A/B "try before you buy" ([official example][pico-ota]) was not chosen: the image must buy within
+16.7 s, and Wi-Fi, MQTT and a Hub answer took 9 to 19 s on the board; under its
+address translation the state store would also see only its own partition.
+embassy-boot confirms (`mark_booted`) when the shared `Updater` says so, after
+the same self-test as on ESP32, with no ROM deadline.
 
-| Variant | For | Against |
+| Region | Offset | Size |
 | --- | --- | --- |
-| Boot ROM A/B with "try before you buy" | No extra bootloader. Same method as the [official example][pico-ota] | The new image must confirm within 16.7 s. Wi-Fi, MQTT and a Hub answer may take longer. The example also uses two partitions for the radio firmware |
-| [`embassy-boot-rp`][eboot] | Rust. Supports Ed25519 checks and `mark_booted` at a time we choose | An additional bootloader of our own |
+| bootloader (about 8 KiB used) | `0x000000` | 64 KiB |
+| `BOOTLOADER_STATE` (magic and swap progress) | `0x010000` | 8 KiB |
+| `ACTIVE`, the image links here | `0x012000` | 1536 KiB |
+| `DFU` (`ACTIVE` plus one 4 KiB page) | `0x192000` | 1540 KiB |
+| free | `0x313000` | 876 KiB |
+| update record (`OtaRecord`) | `0x3ee000` | 8 KiB |
+| Node state (provisioning, configuration, calibrations) | `0x3f0000` | 64 KiB |
 
-First choice to try: `embassy-boot-rp`, because the Node then confirms after the
-same checks as on ESP32. M13-028 tests both on the board before a decision. Open
-questions: behaviour on power loss during the slot change, and its use together
-with RP2350 signed boot.
+The image is about 1.05 MB, so `ACTIVE` leaves about 470 KiB to grow. The
+download goes into `DFU`; the swap magic is set only after the size, SHA-256,
+both signatures, board, chip, slot size, release and security epoch are checked
+and `DFU` is read back. The bootloader then swaps page by page and records each
+step in `BOOTLOADER_STATE`, so a reset resumes it. A start that ends before
+`mark_booted` makes the bootloader revert.
+
+embassy-boot's swap leaves the replaced image one page up in `DFU` (page `k`
+in `DFU` page `k + 1`). A requested rollback therefore asks the bootloader to
+**revert**: the swap magic with every swap step marked done. A plain swap from
+`DFU` page 0 would assemble a mixed image (seen on the board before the fix).
+The rollback is offered only when `DFU` page 0 equals `ACTIVE` page 0 and the
+next page holds a vector table, which is that layout; after a failed or
+cancelled download it is refused (`no_previous_image`).
+
+Recovery stays BOOTSEL and picotool, which write the bootloader, an erased
+`BOOTLOADER_STATE` and the image (`firmware/README.md`). Not done: signed boot
+through OTP, and a power cut in each phase (procedure in
+[firmware updates](../operations/firmware-updates.md#pico-2-w-power-cut-check)).
 
 ## Common design
 

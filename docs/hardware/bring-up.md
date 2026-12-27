@@ -143,20 +143,28 @@ the board's TX (resolved: T to TX, R to RX).
   (<http://localhost:8765/diagrams/pico2w-first-start>).
 - Flash: a new board starts in BOOTSEL by itself (USB `2e8a:000f`, drive with
   `INFO_UF2.TXT`). Later: `bootsel` on the console, or hold BOOTSEL while
-  plugging in. Then `picotool load -u -v -x -t elf <elf>` (picotool 2.3.1 from
+  plugging in. Since 2026-12-27 the board has the bootloader and two slots:
+  a first flash writes bootloader, erased boot state and image (the commands
+  in the firmware README, full backup first with `picotool save -a`); after
+  that, updates go over Wi-Fi from the dashboard (picotool 2.3.1 from
   `raspberrypi/pico-sdk-tools`).
 - Console: the USB serial port (`2e8a:0009`, COM8 on the development PC);
   `provision node-id`, `provision wifi`, `provision mqtt`, `provision commit`,
   plus `log`, `reboot`, `bootsel` and `watchdog-test`. The Node needs its own
-  broker account first (`NODE_IDS` and `RHIZO_<ID>_PASSWORD` in `.env`,
-  `gen-mosquitto-passwd.sh`, then start the broker again: see
-  [local bench](../operations/local-bench.md)).
+  broker account first (`NODE_IDS` and `RHIZO_<ID>_PASSWORD` in `.env`, then
+  `python3 scripts/broker-accounts.py apply --reload` in WSL, which checks the new password file
+  on a throwaway broker before the running one reloads it: see
+  [local bench](../operations/local-bench.md#broker-accounts)).
 - Checked on the board: Hub registration as a separate Node, model and chip
   revision (A2), configuration applied and kept across restarts and reflashes,
   Hub restart, diagnostics and log level, broker session taken over and
   recovered in 2 s, last will, the watchdog resets a stalled loop, reset
-  reasons. Not yet: power cut during a flash write, Wi-Fi outage, OTA
-  (M13-028), sleep.
+  reasons, IP address in diagnostics, five signed updates over Wi-Fi with
+  requested and automatic rollback, cancel and a reset during the download
+  ([results](../operations/firmware-updates.md#results-on-the-pico-2-w-2026-12-27)),
+  deep sleep with timer wakes after a power-on reset. Not yet: power cut during
+  a flash write and per update phase, Wi-Fi outage, 20 sleep cycles, a wake
+  after a boot ROM restart (the chip does not wake then; replug USB).
 - Pins: pump GP15, lights GP16/GP17, contacts GP10/11/12, I2C GP4/GP5, UART0
   GP0/GP1 (datasheet-derived; not yet checked against the board, nothing is
   wired).

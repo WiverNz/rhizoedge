@@ -110,12 +110,12 @@
       },
       "power": "on",
       "instruction": {
-        "en": "cargo build --release --features board-pico2w in firmware/rp2350-node, then picotool load -u -v -x -t elf <elf>.",
-        "ru": "cargo build --release --features board-pico2w в firmware/rp2350-node, затем picotool load -u -v -x -t elf <elf>."
+        "en": "Back up first: picotool save -a backup.bin. Build firmware/rp2350-boot (cargo build --release) and firmware/rp2350-node (--features board-pico2w). Load the bootloader ELF, then 8 KiB of 0xff at 0x10010000 (boot state erased), then the image ELF, without -x; then picotool reboot. Commands in firmware/README.md.",
+        "ru": "Сначала резервная копия: picotool save -a backup.bin. Соберите firmware/rp2350-boot (cargo build --release) и firmware/rp2350-node (--features board-pico2w). Загрузите ELF загрузчика, затем 8 КиБ 0xff по адресу 0x10010000 (стёртое состояние загрузчика), затем ELF образа, без -x; затем picotool reboot. Команды в firmware/README.md."
       },
       "expected": {
-        "en": "Verify OK; the board restarts and shows USB serial 2e8a:0009 (a COM port).",
-        "ru": "Verify OK; плата перезапускается и появляется USB serial 2e8a:0009 (COM-порт)."
+        "en": "Verify OK for each part; after the reboot USB serial 2e8a:0009 (a COM port) and the log line \"firmware release ... in active\". Later images come over Wi-Fi from the dashboard.",
+        "ru": "Verify OK для каждой части; после перезагрузки USB serial 2e8a:0009 (COM-порт) и строка лога \"firmware release ... in active\". Следующие образы приходят по Wi-Fi из панели."
       },
       "stop": {
         "en": "Verify fails: do not retry blindly; read the picotool error.",
@@ -130,8 +130,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "The Node's own broker account in .env (NODE_IDS and its RHIZO_<ID>_PASSWORD), broker passwd regenerated; then provision node-id, wifi, mqtt and commit on the console. Input is not echoed; nothing secret is printed.",
-        "ru": "Собственная учётная запись Узла в брокере в .env (NODE_IDS и RHIZO_<ID>_PASSWORD), passwd брокера пересоздан; затем provision node-id, wifi, mqtt и commit в консоли. Ввод не отображается, секреты не выводятся."
+        "en": "The Node's own broker account in .env (NODE_IDS and its RHIZO_<ID>_PASSWORD), then python3 scripts/broker-accounts.py apply --reload in WSL (checks the new passwd on a throwaway broker, rolls back on failure); then provision node-id, wifi, mqtt and commit on the console. Input is not echoed; nothing secret is printed.",
+        "ru": "Собственная учётная запись Узла в брокере в .env (NODE_IDS и RHIZO_<ID>_PASSWORD), затем python3 scripts/broker-accounts.py apply --reload в WSL (проверяет новый passwd на временном брокере, при ошибке откатывает); затем provision node-id, wifi, mqtt и commit в консоли. Ввод не отображается, секреты не выводятся."
       },
       "expected": {
         "en": "After the restart: wifi up, mqtt session up, clock synchronised from the Hub.",
@@ -165,5 +165,5 @@
     }
   ],
   "createdAt": "2026-12-27T00:46:39.000Z",
-  "updatedAt": "2026-12-27T00:46:39.000Z"
+  "updatedAt": "2026-12-27T11:04:17.000Z"
 }

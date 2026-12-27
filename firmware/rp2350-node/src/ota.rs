@@ -144,11 +144,15 @@ impl TwoSlot {
     /// ACTIVE: a stack pointer in RAM and a reset handler in ACTIVE.
     #[must_use]
     pub fn dfu_has_image(&self) -> bool {
+        self.vector_table_at(DFU_BASE)
+    }
+
+    fn vector_table_at(&self, at: u32) -> bool {
         let mut head = [0u8; 8];
         if self
             .flash
             .borrow_mut()
-            .blocking_read(DFU_BASE, &mut head)
+            .blocking_read(at, &mut head)
             .is_err()
         {
             return false;
@@ -159,6 +163,62 @@ impl TwoSlot {
         (0x2000_0000..=0x2008_2000).contains(&sp)
             && active.contains(&(reset & !1))
             && reset & 1 == 1
+    }
+
+    /// Whether DFU holds the image this one replaced, as embassy-boot's swap
+    /// leaves it: page `k` of the old image in DFU page `k + 1`, and DFU page
+    /// 0 still the first page of the running image (measured on the board
+    /// after two updates). A downloaded image, or one the bootloader put back
+    /// after a failed trial, starts at DFU page 0 and is not a previous image.
+    #[must_use]
+    pub fn previous_in_dfu(&self) -> bool {
+        if !self.vector_table_at(DFU_BASE + PAGE) {
+            return false;
+        }
+        let mut a = [0u8; 256];
+        let mut b = [0u8; 256];
+        let mut at = 0u32;
+        while at < PAGE {
+            let mut flash = self.flash.borrow_mut();
+            if flash.blocking_read(ACTIVE_BASE + at, &mut a).is_err()
+                || flash.blocking_read(DFU_BASE + at, &mut b).is_err()
+                || a != b
+            {
+                return false;
+            }
+            at += 256;
+        }
+        true
+    }
+
+    /// Asks the bootloader to revert instead of swap: the swap magic with
+    /// every swap step marked done, which is how embassy-boot finds an image
+    /// that never confirmed. Its revert moves DFU page `k + 1` to ACTIVE page
+    /// `k`, the exact inverse of the swap, and records each step, so a power
+    /// cut resumes it. The steps go in before the magic: cut in between, the
+    /// state reads `Boot` and nothing moves.
+    fn request_revert(&self) -> Result<(), SlotError> {
+        const SWAP_MAGIC: u8 = 0xF0;
+        const STEP_DONE: u8 = 0x00;
+        let steps = (2 * ACTIVE_SIZE / PAGE) as usize;
+        let mut flash = self.flash.borrow_mut();
+        flash
+            .blocking_erase(BOOT_STATE_BASE, BOOT_STATE_BASE + BOOT_STATE_SIZE)
+            .map_err(|_| SlotError("boot_state_write"))?;
+        // Byte 0 the magic, byte 1 the progress validity (left erased:
+        // valid), steps from byte 2 on.
+        let done = [STEP_DONE; 256];
+        let mut at = 0usize;
+        while at < steps {
+            let n = (steps - at).min(done.len());
+            flash
+                .blocking_write(BOOT_STATE_BASE + 2 + at as u32, &done[..n])
+                .map_err(|_| SlotError("boot_state_write"))?;
+            at += n;
+        }
+        flash
+            .blocking_write(BOOT_STATE_BASE, &[SWAP_MAGIC])
+            .map_err(|_| SlotError("boot_state_write"))
     }
 }
 
@@ -263,16 +323,18 @@ impl FirmwareSlot for TwoSlot {
     }
 
     fn other_valid(&self) -> bool {
-        self.dfu_has_image()
+        self.previous_in_dfu()
     }
 
-    /// A requested rollback: the previous image in DFU is swapped in again,
-    /// and confirms itself as any new one.
+    /// A requested rollback: the bootloader reverts the last swap at the next
+    /// restart. A plain swap would assemble the shifted old image one page
+    /// out (seen on the board: the mix never confirmed and the bootloader's
+    /// own revert saved it).
     fn select_other(&mut self) -> Result<(), SlotError> {
-        if !self.dfu_has_image() {
+        if !self.previous_in_dfu() {
             return Err(SlotError("no_previous_image"));
         }
-        self.mark(true)
+        self.request_revert()
     }
 
     fn running_slot(&self) -> String {

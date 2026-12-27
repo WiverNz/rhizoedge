@@ -59,10 +59,26 @@ cargo build --release --features board-pico2w
 ```
 
 The ELF is `target/thumbv8m.main-none-eabihf/release/rp2350-node`, about
-940 KiB in flash (the radio firmware included) and 224 KiB of static RAM with
-the 160 KiB heap. Flash it with the board in BOOTSEL mode:
-`picotool load -u -v -x -t elf <elf>`, which `cargo run --release --features
-board-pico2w` also does. `picotool` 2.3.1 for Windows comes from the
+1.05 MB in flash (the radio firmware included) and 224 KiB of static RAM with
+the 160 KiB heap. Since 2026-12-27 it links at `0x10012000`, the `ACTIVE` slot
+behind the bootloader `firmware/rp2350-boot` (layout:
+[Node OTA](../docs/architecture/node-ota.md#raspberry-pi-pico-2-w)); updates
+then go over the air. A board without the bootloader, or after a full erase,
+gets the three parts once, in BOOTSEL mode:
+
+```bash
+cd firmware/rp2350-boot && cargo build --release
+picotool save -a backup.bin                       # full flash backup first
+picotool load -u -v -t elf target/thumbv8m.main-none-eabihf/release/rp2350-boot
+picotool load -u -v -t bin ff-8k.bin -o 0x10010000  # 8 KiB of 0xff: BOOTLOADER_STATE erased
+picotool load -u -v -t elf ../rp2350-node/target/thumbv8m.main-none-eabihf/release/rp2350-node
+picotool reboot
+```
+
+`load -x` refuses an image that does not start at the beginning of flash, so
+the last step is a separate `reboot`. Signed packages for the Hub:
+`python scripts/firmware-release.py build --board pico2w`, then `publish`.
+`picotool` 2.3.1 for Windows comes from the
 `raspberrypi/pico-sdk-tools` releases (on the development PC in
 `~/tools/picotool/picotool/`); it reaches the boot ROM's USB interface without
 an extra driver. With a debug probe on SWD: `probe-rs run --chip RP235x <elf>`
@@ -84,24 +100,36 @@ terminal raises DTR. State lives in the last 64 KiB of flash and the update
 record in the 8 KiB below it, so reflashing keeps provisioning and
 configuration.
 
-From the Hub: restart, diagnostics (reset reason, last panic, heap and its low
-mark, RSSI, broker connections, log lines) and a temporary log level, through
-the shared `rhizo-firmware` `Updater`. No update over the air yet (one slot,
-no update client; M13-028): the Hub offers none. The reset reason comes from
+From the Hub: signed updates over the air with trial, confirmation, automatic
+and requested rollback and cancel (verified on the board:
+[results](../docs/operations/firmware-updates.md#results-on-the-pico-2-w-2026-12-27)),
+restart, diagnostics (reset reason, last panic, heap and its low mark, RSSI, IP
+address, broker connections, log lines) and a temporary log level, all through
+the shared `rhizo-firmware` `Updater`. The reset reason comes from
 the RP2350 latches and a note the image leaves in RAM: `software` for a
 restart it made (a Hub request, a commit, the boot ROM after loading an
 image), `watchdog` only for a timeout while the image ran, `panic`, `brownout`,
-`external` (RUN pin) and `power_on` (the last three not yet seen on the
-board).
+`external` (RUN pin), `power_on` and `deep_sleep` (a timer wake; the latch
+alone is not trusted, the sealed POWMAN scratch words must still be there).
 
 Pins (profile `board-pico2w`, from the datasheet, not yet checked on the board):
 pump GP15, lights GP16 and GP17, reservoir minimum GP10, leak GP11, reservoir
 high GP12, I2C0 SDA GP4 and SCL GP5, RS485 UART0 TX GP0 and RX GP1. External
 pull-downs on GP15-GP17 are required (RP2350 erratum E9).
 
-Always-on only: the image does not execute offline policies and has no battery
-mode. Everything else on the MQTT v1 path, the watering gate included, is the
-shared `node-app` code.
+Battery mode (experimental): the shared `node-app` wake cycle, with POWMAN
+powering all four domains down and the AON timer waking the chip (P1, a reset
+with `CHIP_RESET.HAD_SWCORE_PD`). The radio is off (WL_ON low) while it
+sleeps; sleep accounting and wake counters stay in the POWMAN scratch
+registers. The low-power oscillator on this board runs at about 25.9 kHz, not
+32.768 kHz, so the image measures it against the system timer at each start.
+Verified on the board after a power-on reset: timer wakes, 30 162 ms slept for
+30 000 asked, Hub `sleeping` then `online` without alerts. **Open:** after a
+restart through the boot ROM (picotool, BOOTSEL) the chip powers down and never
+wakes, and needs a USB replug; until that is fixed use always-on after any
+picotool step. Never sleeps during an update. Offline policies are not
+executed. Everything else on the MQTT v1 path, the watering gate included, is
+the shared `node-app` code.
 
 ## The status display
 

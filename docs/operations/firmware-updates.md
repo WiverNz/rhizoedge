@@ -17,7 +17,7 @@ First physical test: the Bench Wiring walkthrough
 | ESP32-C3 adapter (`firmware/esp32-node/src/ota.rs`) | **Verified on board #1**: [results](#results-on-board-1-2026-12-24). 13.9 % of a slot free |
 | ESP32-C6 | Builds with the update client and is signed: 1,763,360 bytes, 10.3 % of a slot free (release 514596). No C6 board yet: not run |
 | ESP32-S3 | Two-slot layout (`partitions-8mb.csv`) and the generic adapter are ready; not built, the Xtensa toolchain is open (M13-046) |
-| RP2350 | Deferred to M13-028; the shared logic is ready for a second `FirmwareSlot` |
+| RP2350 / Pico 2 W (`firmware/rp2350-node/src/ota.rs`, bootloader `firmware/rp2350-boot`) | **Verified on `node-86d3d4`** (2026-12-27): [results](#results-on-the-pico-2-w-2026-12-27). Image about 1.05 MB, 31 % of a 1536 KiB slot free. Power cut not tested |
 
 ## Every day
 
@@ -211,6 +211,51 @@ Hub at `accepted`; a status sent during an update lacked `manage`, so the Hub
 refused the next command; a confirmed update showed the last progress
 percentage; two builds in one minute got the same release number; the update
 token was printed on the serial console.
+
+## Results on the Pico 2 W, 2026-12-27
+
+Pico 2 WH (RP2350 A2), Node `node-86d3d4`, nothing connected, powered from the
+computer's USB port, always-on mode during the tests. The two-slot layout and
+the bootloader were written once over USB with picotool after a full flash
+backup ([firmware README](../../firmware/README.md#the-raspberry-pi-pico-2-w-image-rp2350-node));
+everything after it went over Wi-Fi.
+
+| Test | Result |
+| --- | --- |
+| Consecutive updates | 5 confirmed (518677, 519031, 519039, 519048, 519050); 1.05 MB downloaded in 8 to 14 s, manifest checked in 127 to 144 ms, swap and trial about 60 s, confirmed about 20 s after the image started |
+| Requested rollback | 519039 back to 519031 through the bootloader's revert, then running and online |
+| Reset during the trial (console `bootsel`, then picotool reboot) | The bootloader reverted; `rolled_back (new_image_did_not_start)` |
+| Reset during the download | `failed (interrupted)`; the next rollback refused with `no_previous_image` |
+| Cancel during the download | `cancelled` at 258 KB; the image kept running |
+| Provisioning, identity, configuration | Kept through every update and rollback (boot generation counted on, config v9 kept) |
+| Not tested | A power cut in each phase (below), a Wi-Fi outage, signed boot |
+
+Found on the board and fixed: a requested rollback ran a plain swap and built a
+mixed image, which never confirmed, so the bootloader's own revert saved the
+board, while the Hub showed `rolled_back`. The rollback now asks for the revert,
+and the shared `Updater` reports a rollback that came back on the same image as
+`failed (rollback_did_not_start)`. A cancel during the download was not read
+until the end; the download now reads the broker every 500 ms. After an update
+following a deep sleep the reset reason read `deep_sleep`.
+
+### Pico 2 W power cut check
+
+Needs a person at the board, the USB cable as the supply, and the console
+`bootsel` plus picotool for recovery. For each phase start an update in the
+dashboard, pull the cable at the moment named, wait 5 s, plug it in, and note
+what the Hub shows after 2 minutes:
+
+1. During the download (progress below 50 %): expect `failed (interrupted)`,
+   the old image running.
+2. Within 30 s after "restarting" (the bootloader is swapping): expect the
+   swap to resume, then the trial and `confirmed`.
+3. During the trial, before `confirmed`: expect the revert and
+   `rolled_back (new_image_did_not_start)`.
+4. During a requested rollback, within 30 s after it: expect the revert to
+   resume and the previous image running.
+
+If the board does not come back, hold BOOTSEL while plugging in and reload the
+three parts as in the firmware README. Not yet run.
 
 ## Recovery
 

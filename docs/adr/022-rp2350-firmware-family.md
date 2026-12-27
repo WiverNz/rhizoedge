@@ -34,6 +34,25 @@ state), and a `watchdog-test` console line, which reset the chip on the board.
 Still open before acceptance: the pin map against the board, the pre-power
 checks, a power cut during a flash write, and updates (M13-028).
 
+### Updates and sleep on the board (2026-12-27, later)
+
+- **Updates:** `embassy-boot-rp` 0.10 as a second workspace,
+  `firmware/rp2350-boot`, in front of a 1536 KiB `ACTIVE` slot and a `DFU`
+  slot one page larger; layout and choice in
+  [Node OTA](../architecture/node-ota.md#raspberry-pi-pico-2-w). Five signed
+  updates over Wi-Fi, a requested rollback (through the bootloader's revert),
+  an automatic rollback after a reset on trial, a cancel and a reset during
+  the download, all on `node-86d3d4`
+  ([results](../operations/firmware-updates.md#results-on-the-pico-2-w-2026-12-27)).
+  A power cut in each phase is still open.
+- **Deep sleep:** POWMAN P1 with the AON timer, under the shared `node-app`
+  wake cycle. Wakes by timer after a power-on reset; after a restart through
+  the boot ROM the chip powers down and does not wake (open, carried into the
+  Power Management work). The LPOSC runs about 21 % slow on this board and is
+  calibrated at each start.
+- The reset reason `deep_sleep` needs the sealed POWMAN scratch words, because
+  `HAD_SWCORE_PD` stays set through later resets.
+
 ### What the implementation chose (2026-12-22)
 
 - **Versions:** `embassy-rp` 0.10, `embassy-executor` 0.10, `embassy-net` 0.9,
@@ -190,7 +209,7 @@ Until then, the board runs with the virtual actuator or with no pump connected.
    Linux and Windows.
 3. ~~Define the flash storage layout~~ Done. Endurance: one erase of a 32 KiB
    slot per changed state; measure the real write rate on the bench.
-4. Run the breadboard trial with no pump connected: flash, provisioning,
-   Wi-Fi, MQTT session, power cut during a state write.
+4. Run the breadboard trial with no pump connected: ~~flash, provisioning,
+   Wi-Fi, MQTT session~~ (2026-12-27), power cut during a state write.
 5. ~~Add the CI job that builds the image~~ Done (`rp2350-image`).
 6. The pre-power safety requirements above, on the delivered board.

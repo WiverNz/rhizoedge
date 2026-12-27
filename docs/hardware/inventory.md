@@ -35,7 +35,7 @@ A compilation, a simulator run or a diagram is **never** physical verification.
 | Item | Qty | Status | BW | Firmware support | Software | Physical |
 | --- | ---: | --- | --- | --- | --- | --- |
 | Espressif ESP32-C3-DevKitM-1-N4X (ESP32-C3-MINI-1, 4 MB) | 2 | owned | `esp` MCU-01 | Reference profile `board-devkitm1`: pump, 2 light channels (GPIO10, GPIO4), tank and leak contacts, I2C (SDA 3, SCL 2), RS485 UART1 (18/19), rails 6/7. No pin left for a high-level switch | build verified, tests passed | Board #1 flashed and running with SEN0601 (M10). Pump output boot behavior: **not verified** (M11-009) |
-| Raspberry Pi Pico 2 WH, SC1634 (RP2350, CYW43439, headers fitted) | 2 | 1 delivered 2026-12-27 (the other not reported yet) | `rp2350w` ORDER-16 | Image `firmware/rp2350-node`, profile `board-pico2w` (Embassy, [ADR-022](../adr/022-rp2350-firmware-family.md), Proposed): pump GP15, lights GP16/GP17, contacts GP10/11/12, I2C GP4/GP5, RS485 UART0 GP0/GP1, USB serial console, state in the last 64 KiB of flash. Always-on only: no offline policy, no deep sleep | runs on the delivered board as Node `node-86d3d4` (USB only): flash with picotool, provisioning, Wi-Fi, MQTT, Hub setup, restart, diagnostics, watchdog reset, session recovery ([bring-up](bring-up.md#raspberry-pi-pico-2-wh-rp2350w-one-running-since-2026-12-27)) | nothing on the headers. Pin map from the datasheet, not checked on the board. Pre-power checks in ADR-022 apply |
+| Raspberry Pi Pico 2 WH, SC1634 (RP2350, CYW43439, headers fitted) | 2 | 1 delivered 2026-12-27 (the other not reported yet) | `rp2350w` ORDER-16 | Image `firmware/rp2350-node`, profile `board-pico2w` (Embassy, [ADR-022](../adr/022-rp2350-firmware-family.md), Proposed): pump GP15, lights GP16/GP17, contacts GP10/11/12, I2C GP4/GP5, RS485 UART0 GP0/GP1, USB serial console, state in the last 64 KiB of flash. Two slots behind `firmware/rp2350-boot`; battery mode experimental; no offline policy | runs on the delivered board as Node `node-86d3d4` (USB only): flash with picotool, provisioning, Wi-Fi, MQTT, Hub setup, restart, diagnostics, watchdog reset, session recovery, signed updates over Wi-Fi with rollback, timer wake from deep sleep after a power-on reset ([bring-up](bring-up.md#raspberry-pi-pico-2-wh-rp2350w-one-running-since-2026-12-27)) | nothing on the headers. Pin map from the datasheet, not checked on the board. Pre-power checks in ADR-022 apply |
 | DFRobot FireBeetle 2 ESP32-C6, DFR1075 (4 MB) | 1 | ordered | `esp32c6firebeetle` ORDER-17 | Profile `board-firebeetle2-esp32c6`, pin map from the vendor schematic | build verified (C6 image, clippy clean) | awaiting hardware |
 | Seeed Studio XIAO ESP32-C6, 113991254 | 1 | ordered | `esp32c6xiao` ORDER-19 | Profile `board-xiao-esp32c6`, RF switch GPIO3/14 driven low | build verified | awaiting hardware; headers must be soldered |
 | Olimex ESP32-C6-DevKit-Lipo (rev B) | 1 | ordered | `esp32c6devkitlipo` ORDER-18 | Profile `board-olimex-esp32c6-devkit-lipo` | build verified | awaiting hardware |
@@ -143,9 +143,9 @@ No firmware involved. For the soldered carrier described in the
 
 - **Pico 2 WH image** (`firmware/rp2350-node`): runs on one board since
   2026-12-27 (`node-86d3d4`, USB only). Still open: flash-state survival across
-  a power cut, a Wi-Fi outage, the pin map against the board, the ADR-022
-  pre-power checks before any pump power, OTA (M13-028). Deliberately absent:
-  offline-policy execution and battery mode.
+  a power cut and per update phase, a Wi-Fi outage, the pin map against the
+  board, the ADR-022 pre-power checks before any pump power, a sleep wake after
+  a boot ROM restart. Deliberately absent: offline-policy execution.
 - **OLED status display**: verify the image's display path on one module, at
   the address the probe found.
 - **Physical verification** of every item marked so, in the order in

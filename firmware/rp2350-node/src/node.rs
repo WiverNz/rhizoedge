@@ -389,6 +389,13 @@ static ACKED: embassy_sync::blocking_mutex::Mutex<
     core::cell::RefCell<Vec<u16>>,
 > = embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(Vec::new()));
 
+/// Messages that arrived while an update streamed, for the session loop to
+/// handle after it: only a cancel is acted on during the download.
+static DEFERRED: embassy_sync::blocking_mutex::Mutex<
+    embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
+    core::cell::RefCell<Vec<Inbound>>,
+> = embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(Vec::new()));
+
 fn take_acked() -> Vec<u16> {
     ACKED.lock(|a| core::mem::take(&mut *a.borrow_mut()))
 }
@@ -587,6 +594,7 @@ pub async fn session(
             node.wake.acknowledged(u32::from(id), now_mono);
         }
 
+        inbox.extend(DEFERRED.lock(|d| core::mem::take(&mut *d.borrow_mut())));
         for message in core::mem::take(&mut inbox) {
             node.wake.activity(now_mono);
             dispatch(node, &mut client, &message, now_mono).await?;
@@ -1185,6 +1193,7 @@ async fn update(
     };
     let mut buf = alloc::vec![0u8; 2048];
     let mut last_ping = monotonic_ms();
+    let mut last_look = monotonic_ms();
     loop {
         let n = match response.next(&mut buf).await {
             Ok(n) => n,
@@ -1211,6 +1220,14 @@ async fn update(
             last_ping = monotonic_ms();
             client.ping().await.map_err(|_| SessionError::Mqtt)?;
         }
+        if monotonic_ms().saturating_sub(last_look) >= LOOK_MS {
+            last_look = monotonic_ms();
+            if cancel_requested(node, client).await? {
+                log::warn!("update cancelled by the Hub during the download");
+                publish_status(node, client, monotonic_ms()).await?;
+                return Ok(false);
+            }
+        }
     }
     drop(response);
     let done = node.manage.image_done();
@@ -1220,6 +1237,46 @@ async fn update(
     }
     publish_status(node, client, monotonic_ms()).await?;
     Ok(done.is_ok())
+}
+
+/// How often the download looks at the broker for a cancel.
+const LOOK_MS: u64 = 500;
+
+/// Reads what the broker has sent, briefly. A cancel goes to the `Updater`
+/// at once (it aborts the slot and reports `cancelled`); everything else
+/// waits in `DEFERRED` for the session loop.
+async fn cancel_requested(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+) -> Result<bool, SessionError> {
+    let mut arrived = Vec::new();
+    if let Ok(Ok(header)) = with_timeout(Duration::from_millis(20), client.poll_header()).await {
+        let event = client
+            .poll_body(header)
+            .await
+            .map_err(|_| SessionError::Mqtt)?;
+        take_publish(event, &mut arrived)?;
+    }
+    let mut cancelled = false;
+    for message in arrived {
+        let cancel = matches!(Topic::parse(&message.topic), Ok(Topic::CommandManage(id)) if id == node.node_id)
+            .then(|| Envelope::<ManageCommand>::from_json(&message.payload).ok())
+            .flatten()
+            .filter(|e| e.data.action == rhizo_mqtt_contract::payload::ManageAction::CancelUpdate);
+        if let Some(envelope) = cancel {
+            let now = node.clock.now_ms_at(monotonic_ms()).map(UtcMillis);
+            let activity = rhizo_firmware::update::Activity {
+                pump_on: false,
+                dose_open: node.state.in_flight_dose.is_some(),
+            };
+            let decision = node.manage.command(&envelope.data, now, activity);
+            log::info!("manage CancelUpdate: {decision:?}");
+            cancelled |= decision == Decision::Cancelled;
+        } else {
+            DEFERRED.lock(|d| d.borrow_mut().push(message));
+        }
+    }
+    Ok(cancelled)
 }
 
 /// Readings while the broker is out of reach, buffered with their age.

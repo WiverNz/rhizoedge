@@ -1,6 +1,6 @@
 # Issue M13-028 - Update a Pico 2 W Node
 
-> **Execution scope, 2026-12-22:** **NEEDS HARDWARE.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **NEEDS HARDWARE.** 2026-12-27: implemented and verified on one board except the power cut. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-027
 
@@ -26,30 +26,28 @@ The Pico 2 W follows the same update rules as the ESP32 boards.
 
 - M13-027
 
-## State on the first board (2026-12-27)
+## State on the board (2026-12-27)
 
-The image runs on one Pico 2 WH (`node-86d3d4`). `command.manage` restart,
-diagnostics and log level work through the shared `Updater` with a one-slot
-`FirmwareSlot` (`firmware/rp2350-node/src/manage.rs`); the status reports
-`update: none` and no update client, so the Hub refuses updates
-(`no_update_client`). BOOTSEL recovery is tested: a console `bootsel` and the
-button both reach the boot ROM, and picotool loads a new image.
+Decided: `embassy-boot-rp` (`firmware/rp2350-boot`), two slots, layout and
+reasons in [Node OTA](../../architecture/node-ota.md#raspberry-pi-pico-2-w);
+the `FirmwareSlot` is `TwoSlot` in `firmware/rp2350-node/src/ota.rs`, the
+download `src/download.rs`. The confirmation comes from the shared `Updater`
+after the self-test with the Hub, without a ROM deadline. The full flash was
+saved before the layout change (`local/backups/pico2w/`, verified with
+`picotool verify`).
 
-Not started, and the concrete blockers:
+Verified on `node-86d3d4`: five signed updates over Wi-Fi, a requested
+rollback, an automatic rollback after a reset on trial, a reset and a cancel
+during the download, provisioning and configuration kept
+([results](../../operations/firmware-updates.md#results-on-the-pico-2-w-2026-12-27)).
+Fixed on the board: the rollback swap, a rollback reported although the image
+stayed (now `failed (rollback_did_not_start)`, shared code, with a test), the
+cancel during the download, and the reset reason after an update that
+followed a sleep.
 
-- **Slot layout.** Neither a boot ROM partition table nor `embassy-boot-rp` is
-  on the board. Both change the flash layout: the image moves from
-  `0x10000000` into a partition, and the state (last 64 KiB) and update record
-  (the 8 KiB below) must stay outside every partition.
-- **Reads under address translation.** With boot ROM A/B partitions the
-  running image sees only its own partition through XIP, while the state store
-  reads its region through XIP (`embassy-rp` `blocking_read`). The store would
-  need flash reads that bypass the translation, or `embassy-boot-rp`.
-- **Confirmation time.** "Try before you buy" must be bought within 16.7 s;
-  Wi-Fi, MQTT and a Hub answer took 9 to 19 s on this board, so confirming
-  after the Hub answered needs our own trial on top of an early buy.
-- A power cut in each phase needs a controllable supply cut, which the bench
-  does not have yet for this board.
+Open: a power cut in each phase (procedure in
+[firmware updates](../../operations/firmware-updates.md#pico-2-w-power-cut-check));
+it needs a person at the board.
 
 ## Implementation notes
 
@@ -58,8 +56,8 @@ Two variants and open questions: [Node OTA](../../architecture/node-ota.md#raspb
 ## Acceptance criteria
 
 - [ ] A power cut in each phase leaves a working image.
-- [ ] The confirmation comes after the Hub answered.
-- [ ] BOOTSEL recovery is tested.
+- [x] The confirmation comes after the Hub answered (2026-12-27, on the board).
+- [x] BOOTSEL recovery is tested (2026-12-27, console `bootsel` and the button).
 
 ## Verification
 

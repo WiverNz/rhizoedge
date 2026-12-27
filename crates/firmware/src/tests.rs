@@ -900,6 +900,39 @@ mod update_flow {
     }
 
     #[test]
+    fn a_rollback_that_comes_back_on_the_same_image_is_failed() {
+        let (mut store, mut slot) = (Store::default(), Slot::default());
+        install(&mut store, &mut slot, good()).unwrap();
+        slot.restart();
+        let mut u = updater(&mut store, &slot, NEW);
+        u.tick(Some(NOW), 1, HEALTHY, &mut store, &mut slot);
+        slot.restart();
+        let mut u = updater(&mut store, &slot, NEW);
+        let d = u.command(
+            &command(9, ManageAction::Rollback, &[], 0),
+            Some(NOW),
+            0,
+            IDLE,
+            NEW,
+            &mut store,
+            &mut slot,
+        );
+        assert_eq!(d, Decision::Restart);
+        // Measured on a Pico 2 W: the restart came back on the new image.
+        let u = updater(&mut store, &slot, NEW);
+        assert_eq!(
+            state(&u),
+            (UpdateState::Failed, Some("rollback_did_not_start".into()))
+        );
+        // And it stays failed on later starts.
+        let u = updater(&mut store, &slot, NEW);
+        assert_eq!(
+            state(&u),
+            (UpdateState::Failed, Some("rollback_did_not_start".into()))
+        );
+    }
+
+    #[test]
     fn no_rollback_into_a_slot_a_failed_download_overwrote() {
         let (mut store, mut slot) = (Store::default(), Slot::default());
         install(&mut store, &mut slot, good()).unwrap();
