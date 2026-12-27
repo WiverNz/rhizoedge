@@ -806,7 +806,10 @@ mod tests {
         console.handle("provision commit", &mut state);
         assert_eq!(
             state.provisioning.indicator,
-            Some(IndicatorConfig { mode: Mode::Quiet, brightness: 40 })
+            Some(IndicatorConfig {
+                mode: Mode::Quiet,
+                brightness: 40
+            })
         );
     }
 

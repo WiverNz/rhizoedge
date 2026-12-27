@@ -154,16 +154,36 @@
         "ru": "Устройства, Узлы: новый Узел, Raspberry Pi Pico 2 W, rp2350 rev A2, без компонентов, конфигурация применена. Запросите диагностику один раз."
       },
       "expected": {
-        "en": "Online, no sensors claimed, update 'one slot, cable only'.",
-        "ru": "Online, датчиков не заявлено, обновление 'один слот, только кабель'."
+        "en": "Online, no sensors claimed, update 'two slots, over Wi-Fi'.",
+        "ru": "Online, датчиков не заявлено, обновление 'два слота, по Wi-Fi'."
       },
       "stop": {
         "en": "A second Node with another id for the same board: stop and check the provisioning.",
         "ru": "Второй Узел с другим id для той же платы: остановитесь и проверьте provisioning."
       },
       "leads": []
+    },
+    {
+      "title": {
+        "en": "Watch the status LED",
+        "ru": "Посмотрите на светодиод состояния"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "The LED next to the USB socket is driven by the radio chip. In the USB console send reboot and watch it; ledshow <name> shows one pattern, ledtest all of them (docs/hardware/status-led.md). In the Hub, Identify flashes it for 15 s.",
+        "ru": "Светодиод возле разъёма USB управляется радиочипом. В USB-консоли отправьте reboot и смотрите на него; ledshow <имя> показывает один сигнал, ledtest все (docs/hardware/status-led.md). В Хабе кнопка Identify заставляет его мигать 15 с."
+      },
+      "expected": {
+        "en": "Dark while Wi-Fi connects, then 3 short, a pause, 1 long (1.5 s), then one short flash every 10 s.",
+        "ru": "Не горит, пока подключается Wi-Fi, затем 3 коротких, пауза, 1 длинная (1,5 с), затем одна короткая вспышка каждые 10 с."
+      },
+      "stop": {
+        "en": "5 fast flashes every 2 s mean critical (a detected leak or a pump fault): stop and read the Node's status before going on.",
+        "ru": "5 быстрых вспышек каждые 2 с означают критическое состояние (протечка или неисправность насоса): остановитесь и проверьте статус Узла."
+      },
+      "leads": []
     }
   ],
   "createdAt": "2026-12-27T00:46:39.000Z",
-  "updatedAt": "2026-12-27T11:04:17.000Z"
+  "updatedAt": "2026-12-27T15:22:14.000Z"
 }

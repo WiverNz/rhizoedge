@@ -528,6 +528,10 @@ impl Ota {
                 hooks.diagnostics(self, cmd);
                 false
             }
+            Decision::Identify => {
+                crate::hal::status_led::identify();
+                false
+            }
             Decision::LogLevel(request) => {
                 self.level.set(request, mono);
                 log::set_max_level(filter(self.level.level(mono)));

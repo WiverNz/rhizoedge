@@ -46,10 +46,19 @@ checks, a power cut during a flash write, and updates (M13-028).
   ([results](../operations/firmware-updates.md#results-on-the-pico-2-w-2026-12-27)).
   A power cut in each phase is still open.
 - **Deep sleep:** POWMAN P1 with the AON timer, under the shared `node-app`
-  wake cycle. Wakes by timer after a power-on reset; after a restart through
-  the boot ROM the chip powers down and does not wake (open, carried into the
-  Power Management work). The LPOSC runs about 21 % slow on this board and is
-  calibrated at each start.
+  wake cycle. 21 consecutive timer wakes through the Hub without a missed
+  wake or an alert (2026-12-27). After a restart through the watchdog that
+  keeps POWMAN (the boot ROM's restarts) the first power-down never completed
+  (eight times on the board): POWMAN, clocks, oscillators and PSM read the same
+  as after a power-on, and the Pico SDK's sleep fix, parking core 1, a
+  software reset and a switched-core watchdog reset did not cure it; a
+  watchdog reset with POWMAN reset did. Decision: such a start restarts once
+  more with `POWMAN.WDSEL.RESET_POWMAN_ASYNC`, told apart from a timeout by
+  its latch. The LPOSC runs about 21 % slow on this board and is calibrated at
+  each start.
+- `embassy-rp` 0.10 writes the RP2040 layout of `PSM.WDSEL`, which on the
+  RP2350 leaves both processors out of a watchdog reset; the image writes the
+  RP2350 mask after starting the watchdog.
 - The reset reason `deep_sleep` needs the sealed POWMAN scratch words, because
   `HAD_SWCORE_PD` stays set through later resets.
 

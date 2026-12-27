@@ -275,7 +275,13 @@ fn main() {
     // The status LED, when its pin is free (hal::status_led).
     if let Some(pin) = outputs.status_led.take() {
         hal::status_led::start(pin, state.provisioning.indicator.unwrap_or_default());
-        hal::status_led::event(rhizo_node_app::indicator::Event::ColdBoot);
+        hal::status_led::event(match wake_reason {
+            rhizo_node_app::power::WakeReason::Timer => rhizo_node_app::indicator::Event::Wake,
+            rhizo_node_app::power::WakeReason::Watchdog => {
+                rhizo_node_app::indicator::Event::WatchdogReset
+            }
+            _ => rhizo_node_app::indicator::Event::ColdBoot,
+        });
     }
     rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
     let soil_needs_bus = transport == rhizo_node_app::sensors::SoilTransport::SerialBus;
@@ -420,6 +426,9 @@ fn main() {
                 Ok(()) => {
                     attempt = 0;
                     log::info!("wifi up, rssi {:?}", net::wifi::rssi_dbm());
+                    if wake_reason != rhizo_node_app::power::WakeReason::Timer {
+                        hal::status_led::ready_once();
+                    }
                     None
                 }
             }

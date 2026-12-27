@@ -89,10 +89,10 @@ fn now() -> u64 {
 }
 
 fn with(f: impl FnOnce(&mut Indicator, u64)) {
-    if let Ok(mut state) = STATE.lock()
-        && let Some(indicator) = state.as_mut()
-    {
-        f(indicator, now());
+    if let Ok(mut state) = STATE.lock() {
+        if let Some(indicator) = state.as_mut() {
+            f(indicator, now());
+        }
     }
 }
 
@@ -131,15 +131,28 @@ fn run() {
                 i.poll(now()).rgb(brightness)
             })
         });
-        if let Some(rgb) = rgb
-            && last != Some(rgb)
-            && let Ok(mut led) = LED.lock()
-            && let Some(led) = led.as_mut()
-            && led.write(rgb).is_ok()
-        {
-            last = Some(rgb);
+        if let Some(rgb) = rgb.filter(|c| last != Some(*c)) {
+            if let Ok(mut led) = LED.lock() {
+                if led.as_mut().is_some_and(|l| l.write(rgb).is_ok()) {
+                    last = Some(rgb);
+                }
+            }
         }
         std::thread::sleep(TICK);
+    }
+}
+
+/// The LED runs (its pin was free and the driver started).
+#[must_use]
+pub fn running() -> bool {
+    LED.lock().is_ok_and(|l| l.is_some())
+}
+
+/// Initialisation complete, the first time Wi-Fi is up.
+pub fn ready_once() {
+    static SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !SHOWN.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        event(Event::Ready);
     }
 }
 
@@ -153,6 +166,21 @@ pub fn health(health: Health) {
     with(|i, now| i.health(health, now));
 }
 
+/// A dose starts (`true`) or ends: steady while it runs. The loop's next
+/// snapshot decides again after it.
+pub fn dose(running: bool) {
+    with(|i, now| {
+        i.health(
+            Health {
+                connected: true,
+                pump_active: running,
+                ..Health::default()
+            },
+            now,
+        );
+    });
+}
+
 /// Flash so a person finds the board.
 pub fn identify() {
     with(|i, now| i.identify(now));
@@ -162,9 +190,9 @@ pub fn identify() {
 /// through the sleep.
 pub fn sleeping() {
     with(|i, _| i.sleeping());
-    if let Ok(mut led) = LED.lock()
-        && let Some(led) = led.as_mut()
-    {
-        let _ = led.write((0, 0, 0));
+    if let Ok(mut led) = LED.lock() {
+        if let Some(led) = led.as_mut() {
+            let _ = led.write((0, 0, 0));
+        }
     }
 }

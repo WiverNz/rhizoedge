@@ -108,7 +108,8 @@ address, broker connections, log lines) and a temporary log level, all through
 the shared `rhizo-firmware` `Updater`. The reset reason comes from
 the RP2350 latches and a note the image leaves in RAM: `software` for a
 restart it made (a Hub request, a commit, the boot ROM after loading an
-image), `watchdog` only for a timeout while the image ran, `panic`, `brownout`,
+image, the clean start below), `watchdog` only for a timeout while the image
+ran, `panic`, `brownout`,
 `external` (RUN pin), `power_on` and `deep_sleep` (a timer wake; the latch
 alone is not trusted, the sealed POWMAN scratch words must still be there).
 
@@ -123,11 +124,31 @@ with `CHIP_RESET.HAD_SWCORE_PD`). The radio is off (WL_ON low) while it
 sleeps; sleep accounting and wake counters stay in the POWMAN scratch
 registers. The low-power oscillator on this board runs at about 25.9 kHz, not
 32.768 kHz, so the image measures it against the system timer at each start.
-Verified on the board after a power-on reset: timer wakes, 30 162 ms slept for
-30 000 asked, Hub `sleeping` then `online` without alerts. **Open:** after a
-restart through the boot ROM (picotool, BOOTSEL) the chip powers down and never
-wakes, and needs a USB replug; until that is fixed use always-on after any
-picotool step. Never sleeps during an update. Offline policies are not
+Verified on the board: 21 consecutive timer wakes through the Hub with no
+missed wake and no alert, 30 162 ms slept for 30 000 asked, Hub `sleeping`
+then `online`; wakes after a power-on, a software reset, a watchdog timeout, a
+boot ROM restart and an update. A wake of a Node with nothing to measure ends
+once the Hub has answered, 6.4 s on the board: it used to wait for a telemetry
+acknowledgement that cannot come, ran its whole 60 s budget and counted as a
+failed wake (`publish`).
+
+A restart through the watchdog that does not reset POWMAN (the boot ROM's
+restarts after picotool or BOOTSEL) leaves POWMAN in a state no register
+shows, after which the first power-down never completes and the chip needs a
+USB replug. Neither the Pico SDK's sleep fix, nor a software reset, nor a
+watchdog reset of the switched core cures it; a POWMAN reset does. So such a
+start restarts once more at once, through the watchdog with POWMAN reset
+asynchronously (`sleep::clean_start`); `CHIP_RESET` then reads
+`HAD_WATCHDOG_RESET_POWMAN_ASYNC` and the reason `software`. While the image
+runs a watchdog timeout resets POWMAN too (`HAD_WATCHDOG_RESET_POWMAN`,
+reason `watchdog`). Core 1 is parked in the boot ROM before every power-down,
+and the watchdog's reset mask is set for the RP2350 (embassy-rp 0.10 writes
+the RP2040 one). Never sleeps during an update.
+
+Console diagnostics: `powman` prints the POWMAN, clock, oscillator, PSM,
+watchdog and ticks registers; `sleeptest <s>` powers the core down at once
+(the Hub sees an unannounced disconnect); `identify`, `ledtest` and `ledshow
+<pattern>` show the status LED ([status LED](../docs/hardware/status-led.md)). Offline policies are not
 executed. Everything else on the MQTT v1 path, the watering gate included, is
 the shared `node-app` code.
 

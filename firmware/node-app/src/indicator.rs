@@ -457,11 +457,7 @@ impl Indicator {
         let fresh = self
             .health_at
             .is_some_and(|at| now.saturating_sub(at) <= HEALTH_FRESH_MS);
-        if fresh {
-            Shown::Healthy
-        } else {
-            Shown::Dark
-        }
+        if fresh { Shown::Healthy } else { Shown::Dark }
     }
 
     /// What the LED does at `now` milliseconds. Call often (every 20 to
@@ -555,7 +551,11 @@ mod tests {
 
     #[test]
     fn the_patterns_count_as_specified() {
-        let count = |p: &Pattern| (0..p.length()).filter(|t| p.lit(*t) && (*t == 0 || !p.lit(t - 1))).count();
+        let count = |p: &Pattern| {
+            (0..p.length())
+                .filter(|t| p.lit(*t) && (*t == 0 || !p.lit(t - 1)))
+                .count()
+        };
         assert_eq!(count(&COLD_BOOT), 3);
         assert_eq!(count(&READY), 1);
         assert_eq!(count(&ENTERING_SLEEP), 2);
@@ -604,20 +604,40 @@ mod tests {
         ind.health(Health::default(), 0);
         ind.poll(0);
         assert_eq!(ind.shown(), Shown::Connecting);
-        ind.health(Health { recoverable: true, ..Health::default() }, 0);
+        ind.health(
+            Health {
+                recoverable: true,
+                ..Health::default()
+            },
+            0,
+        );
         ind.poll(1);
         assert_eq!(ind.shown(), Shown::Recoverable);
         ind.event(Event::Wake, 2);
         ind.poll(3);
         assert_eq!(ind.shown(), Shown::Event(Event::Wake));
-        ind.health(Health { pump_active: true, recoverable: true, ..Health::default() }, 4);
+        ind.health(
+            Health {
+                pump_active: true,
+                recoverable: true,
+                ..Health::default()
+            },
+            4,
+        );
         ind.poll(5);
         assert_eq!(ind.shown(), Shown::Pump);
         assert!(ind.poll(6).on, "the pump is steady");
         ind.identify(7);
         ind.poll(8);
         assert_eq!(ind.shown(), Shown::Identify);
-        ind.health(Health { critical: true, pump_active: true, ..Health::default() }, 9);
+        ind.health(
+            Health {
+                critical: true,
+                pump_active: true,
+                ..Health::default()
+            },
+            9,
+        );
         ind.poll(10);
         assert_eq!(ind.shown(), Shown::Critical);
         ind.sleeping();
@@ -640,7 +660,10 @@ mod tests {
     #[test]
     fn debug_flashes_every_two_seconds() {
         let mut ind = Indicator::new(
-            IndicatorConfig { mode: Mode::Debug, ..IndicatorConfig::default() },
+            IndicatorConfig {
+                mode: Mode::Debug,
+                ..IndicatorConfig::default()
+            },
             0,
         );
         ind.health(healthy(), 0);
@@ -650,7 +673,10 @@ mod tests {
     #[test]
     fn quiet_shows_only_what_matters() {
         let mut ind = Indicator::new(
-            IndicatorConfig { mode: Mode::Quiet, ..IndicatorConfig::default() },
+            IndicatorConfig {
+                mode: Mode::Quiet,
+                ..IndicatorConfig::default()
+            },
             0,
         );
         ind.event(Event::ColdBoot, 0);
@@ -662,18 +688,34 @@ mod tests {
         ind.event(Event::WatchdogReset, 25_000);
         assert_eq!(flashes(&mut ind, 25_000, WATCHDOG_RESET.length()), 3);
         let after = 25_000 + WATCHDOG_RESET.length();
-        ind.health(Health { critical: true, ..healthy() }, after);
+        ind.health(
+            Health {
+                critical: true,
+                ..healthy()
+            },
+            after,
+        );
         assert_eq!(flashes(&mut ind, after, 2_000), 5);
     }
 
     #[test]
     fn off_is_dark_except_for_identify() {
         let mut ind = Indicator::new(
-            IndicatorConfig { mode: Mode::Off, ..IndicatorConfig::default() },
+            IndicatorConfig {
+                mode: Mode::Off,
+                ..IndicatorConfig::default()
+            },
             0,
         );
         ind.event(Event::ColdBoot, 0);
-        ind.health(Health { critical: true, pump_active: true, ..Health::default() }, 0);
+        ind.health(
+            Health {
+                critical: true,
+                pump_active: true,
+                ..Health::default()
+            },
+            0,
+        );
         assert_eq!(flashes(&mut ind, 0, 5_000), 0);
         assert_eq!(ind.shown(), Shown::Disabled);
         ind.identify(5_000);
@@ -716,18 +758,34 @@ mod tests {
 
     #[test]
     fn brightness_scales_and_never_hides_a_channel() {
-        let red = Light { on: true, color: Color::Red };
+        let red = Light {
+            on: true,
+            color: Color::Red,
+        };
         assert_eq!(red.rgb(255), (255, 0, 0));
         assert_eq!(red.rgb(16), (16, 0, 0));
         assert_eq!(red.rgb(0), (0, 0, 0));
-        assert_eq!(Light { on: true, color: Color::Orange }.rgb(1), (1, 1, 0));
+        assert_eq!(
+            Light {
+                on: true,
+                color: Color::Orange
+            }
+            .rgb(1),
+            (1, 1, 0)
+        );
         assert_eq!(Light::OFF.rgb(255), (0, 0, 0));
     }
 
     #[test]
     fn the_config_reads_old_and_partial_records() {
         let c: IndicatorConfig = serde_json::from_str(r#"{"mode":"quiet"}"#).unwrap();
-        assert_eq!(c, IndicatorConfig { mode: Mode::Quiet, brightness: DEFAULT_BRIGHTNESS });
+        assert_eq!(
+            c,
+            IndicatorConfig {
+                mode: Mode::Quiet,
+                brightness: DEFAULT_BRIGHTNESS
+            }
+        );
         assert_eq!(Mode::parse("debug"), Some(Mode::Debug));
         assert_eq!(Mode::parse("loud"), None);
     }

@@ -14,9 +14,9 @@
 
 use core::cell::RefCell;
 
+use embassy_futures::select::select;
 use embassy_sync::blocking_mutex::Mutex as BlockingMutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
-use embassy_futures::select::select;
 use embassy_sync::mutex::Mutex;
 use embassy_sync::signal::Signal;
 use embassy_time::{Duration, Timer, with_timeout};
@@ -76,9 +76,18 @@ pub async fn show_one(name: &str) {
     let state = match name {
         "connecting" => Some(Health::default()),
         "healthy" => Some(up),
-        "recoverable" => Some(Health { recoverable: true, ..up }),
-        "critical" => Some(Health { critical: true, ..up }),
-        "pump" => Some(Health { pump_active: true, ..up }),
+        "recoverable" => Some(Health {
+            recoverable: true,
+            ..up
+        }),
+        "critical" => Some(Health {
+            critical: true,
+            ..up
+        }),
+        "pump" => Some(Health {
+            pump_active: true,
+            ..up
+        }),
         _ => None,
     };
     let once = match name {
@@ -137,7 +146,11 @@ pub async fn demo() {
     dark();
     for (name, e, ms) in [
         ("cold boot: 3 short", Event::ColdBoot, 1_400),
-        ("watchdog reset: 1 long, 2 short", Event::WatchdogReset, 3_050),
+        (
+            "watchdog reset: 1 long, 2 short",
+            Event::WatchdogReset,
+            3_050,
+        ),
         ("ready: 1 long", Event::Ready, 2_000),
         ("entering sleep: 2 long", Event::EnteringSleep, 3_800),
         ("wake: 2 short", Event::Wake, 650),
@@ -153,9 +166,30 @@ pub async fn demo() {
     for (name, h, secs) in [
         ("connecting: even, once a second", Health::default(), 6),
         ("healthy: short flash every 10 s", up, 21),
-        ("recoverable error: 3 slower, every 3 s", Health { recoverable: true, ..up }, 9),
-        ("critical: 5 fast, every 2 s", Health { critical: true, ..up }, 8),
-        ("pump: steady", Health { pump_active: true, ..up }, 4),
+        (
+            "recoverable error: 3 slower, every 3 s",
+            Health {
+                recoverable: true,
+                ..up
+            },
+            9,
+        ),
+        (
+            "critical: 5 fast, every 2 s",
+            Health {
+                critical: true,
+                ..up
+            },
+            8,
+        ),
+        (
+            "pump: steady",
+            Health {
+                pump_active: true,
+                ..up
+            },
+            4,
+        ),
     ] {
         log::info!("ledtest: {name}");
         show(h);
@@ -202,7 +236,15 @@ pub async fn dose_starts() {
 
 /// After a dose: the loop's next snapshot decides again.
 pub fn dose_ended() {
-    with(|i, now| i.health(Health { connected: true, ..Health::default() }, now));
+    with(|i, now| {
+        i.health(
+            Health {
+                connected: true,
+                ..Health::default()
+            },
+            now,
+        )
+    });
 }
 
 static KICK: Signal<CriticalSectionRawMutex, ()> = Signal::new();

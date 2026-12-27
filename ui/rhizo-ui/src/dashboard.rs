@@ -828,10 +828,10 @@ fn address() -> Route {
 #[component]
 fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
     let menu = Memo::new(move |_| route.get().menu());
+    let current = move |target: Route| move || menu.with(|m| m.0 == target).then_some("true");
     let tab = move |target: Route, name: &'static str| {
         let href = target.href();
-        let current = move || menu.with(|m| m.0 == target).then_some("true");
-        view! { <a href=href aria-current=current>{t(name)}</a> }
+        view! { <a href=href aria-current=current(target)>{t(name)}</a> }
     };
     let below = move |target: Route, name: &'static str| {
         let href = target.href();
@@ -858,7 +858,7 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
                 {tab(Route::Plants, "h_plants")}
                 {tab(Route::Hub, "h_devices")}
                 {tab(Route::Activity, "a_title")}
-                <crate::notices::Bell ctx/>
+                <crate::notices::Bell ctx attr:aria-current=current(Route::Notifications)/>
                 {tab(Route::Settings, "h_settings")}
             </nav>
             <crate::manage::StopPumps/>

@@ -157,7 +157,11 @@ fn local_command(line: &str) -> Option<Local> {
         ))),
         other => {
             let mut words = other.strip_prefix("sleeptest ")?.split_whitespace();
-            let seconds: u32 = words.next()?.parse().ok().filter(|n| (1..=600).contains(n))?;
+            let seconds: u32 = words
+                .next()?
+                .parse()
+                .ok()
+                .filter(|n| (1..=600).contains(n))?;
             if words.next().is_some() {
                 return None;
             }

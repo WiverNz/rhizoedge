@@ -196,6 +196,7 @@ One PRD per milestone, and one more for Node management.
 | [cheap-cameras-and-gpio-expanders.md](hardware/cheap-cameras-and-gpio-expanders.md) | Investigation: cameras under EUR 15, licence-clean OV2640 tables, I2C GPIO expanders for non-safety parts, image size, the Windows test executable |
 | [esp32-s3-universal-node.md](hardware/esp32-s3-universal-node.md) | ESP32-S3 boards (XIAO S3, XIAO S3 Sense, DFR0975): pins, resources, power, example configurations. Documentation-derived |
 | [bring-up.md](hardware/bring-up.md) | Per-component physical bring-up checklists, address plan and recommended order |
+| [status-led.md](hardware/status-led.md) | The boards' own status LEDs: pins, the signal table, settings, power and the visual check |
 | [dfr0523-signal-loss-test.md](hardware/dfr0523-signal-loss-test.md) | Test plan: does the pump driver stop without a control signal. Gate for motor power |
 | [home-node-hardware-guide.md](hardware/home-node-hardware-guide.md) | Milestone-organized BOM, wiring, measurement, and installation guide - bench bring-up on the official Espressif ESP32-C3-DEVKITM-1-N4X through battery and optional solar deployment |
 | [rigol-dho814.md](hardware/rigol-dho814.md) | Primary oscilloscope runbook: RIGOL DHO814 over USBTMC from WSL, setup, capture/export, GPIO5 boot/reset workflow |

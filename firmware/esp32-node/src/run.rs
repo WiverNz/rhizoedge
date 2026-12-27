@@ -374,6 +374,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         refresh_display(context, connected, clock.is_synced(now_mono), now_mono);
         cycle.sync_holds();
         keep_awake(context, cycle, now_mono);
+        indicate(context, clock, connected, now_mono);
         if ota_tick(context, clock, connected, now_mono) && connected {
             publish_online_status(context, session, clock, cycle, now_mono);
         }
@@ -556,6 +557,7 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
         context.lights.tick(now_mono);
         camera_offline(context, clock, now_mono);
         refresh_display(context, false, clock.is_synced(now_mono), now_mono);
+        indicate(context, clock, false, now_mono);
         if now_mono.saturating_sub(started) >= for_ms {
             return;
         }
@@ -926,7 +928,10 @@ fn run_water<N: NvsStore, P: Pump>(
     if let Some(link) = context.camera {
         link.dose(true);
     }
+    // The LED's own thread shows the dose; nothing here waits for it.
+    crate::hal::status_led::dose(true);
     let handled = handle_water(context.state, context.nvs, context.pump, command, &inputs);
+    crate::hal::status_led::dose(false);
     #[cfg(feature = "spi-camera")]
     if let Some(link) = context.camera {
         link.dose(false);
@@ -977,6 +982,23 @@ pub fn keep_awake<N: NvsStore, P: Pump>(
 }
 
 /// The gate inputs, read once so every check in one pass sees the same instant.
+/// The one snapshot the status LED gets (hal::status_led), on every pass.
+fn indicate<N: NvsStore, P: Pump>(
+    context: &Context<'_, N, P>,
+    clock: &HubClock,
+    connected: bool,
+    now_mono: u64,
+) {
+    let inputs = gate_inputs(context, clock, now_mono);
+    crate::hal::status_led::health(rhizo_node_app::indicator::Health {
+        connected,
+        recoverable: context.wake.report().failed_streak >= 2,
+        critical: inputs.pump_faulted
+            || inputs.leak == rhizo_mqtt_contract::safety::LeakState::Detected,
+        pump_active: false,
+    });
+}
+
 fn gate_inputs<N: NvsStore, P: Pump>(
     context: &Context<'_, N, P>,
     clock: &HubClock,
@@ -1176,6 +1198,9 @@ fn status_for<N: NvsStore, P: Pump>(
             commands.push(rhizo_mqtt_contract::payload::HARDWARE_FEATURE.to_owned());
             if context.ota.is_some() {
                 commands.push("manage".to_owned());
+            }
+            if crate::hal::status_led::running() {
+                commands.push("identify".to_owned());
             }
             if camera_snapshot(context).is_some() {
                 commands.push("camera".to_owned());
@@ -1462,6 +1487,7 @@ fn announce_sleep<N: NvsStore, P: Pump>(
     cycle: &mut WakeCycle,
     now_mono: u64,
 ) -> bool {
+    crate::hal::status_led::event(rhizo_node_app::indicator::Event::EnteringSleep);
     let status = status_for(
         context,
         clock,
@@ -1554,6 +1580,7 @@ pub fn sleep<N: NvsStore, P: Pump>(
     }
     context.lights.all_off();
     context.pump.park();
+    crate::hal::status_led::sleeping();
     stop_radio();
     let report = context.wake.report();
     log::info!(

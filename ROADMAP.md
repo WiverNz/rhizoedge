@@ -263,8 +263,10 @@ until bring-up evidence exists:
   Linux and Windows and in CI; runs on one board since 2026-12-27 as a second,
   separate Node (`node-86d3d4`, USB only). Hub restart, diagnostics and log
   level; signed updates over the air with rollback (M13-028, 2026-12-27);
-  battery mode with POWMAN deep sleep experimental (wakes after a power-on
-  reset, not yet after a boot ROM restart).
+  battery mode with POWMAN deep sleep (21 consecutive timer wakes through the
+  Hub without a missed wake or an alert, wakes after power-on, software,
+  watchdog and boot ROM restarts and after OTA, 2026-12-27); the board's
+  status LED through the radio chip.
 
 ### Additional boards and hardware prototyping
 
@@ -283,8 +285,8 @@ unchanged `node-app` logic:
    ([ADR-022](docs/adr/022-rp2350-firmware-family.md#first-run-on-a-board-2026-12-27)).
    OTA over Wi-Fi verified on the board (M13-028). Remaining: the pin map
    against the board, the first sensor, a power cut during a flash write and
-   per update phase, deep sleep after a boot ROM restart, the pre-power
-   checks, then accept or amend ADR-022.
+   per update phase, power use on a power bank, the pre-power checks, then
+   accept or amend ADR-022.
 2. **ESP32-C6 profiles:** FireBeetle 2 ESP32-C6, XIAO ESP32-C6 or Olimex
    ESP32-C6-DevKit-Lipo, as equal alternatives in whatever order they become
    available. Done: per-chip target selection and three profiles with

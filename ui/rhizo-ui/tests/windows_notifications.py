@@ -9,7 +9,7 @@ import subprocess as sp
 import tempfile
 import time
 from urllib.request import urlopen, Request
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "local/evidence/notifications"
@@ -277,6 +277,12 @@ def check(start, env, work, postgres, broker):
         page.route("**/*", isolated)
         page.goto(UI + "#/notifications")
         page.set_default_timeout(12000)
+        current = page.locator("header .tabs a[aria-current]")
+        expect(current).to_have_attribute("href", "#/notifications")
+        page.locator('header a[href="#/hardware"]').click()
+        expect(current).to_have_attribute("href", "#/hardware")
+        page.locator('header a[href="#/notifications"]').click()
+        expect(current).to_have_attribute("href", "#/notifications")
         page.locator("article.notice-row").first.wait_for()
         page.screenshot(path=OUT / "alerts.png")
         page.get_by_text("Подтвердить просмотр", exact=True).first.click()

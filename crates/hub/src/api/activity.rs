@@ -184,9 +184,7 @@ fn group(operation: &str) -> &'static str {
         "wiring" => "wiring",
         "firmware_import" | "firmware_delete" | "firmware_update" | "firmware_rollback"
         | "firmware_cancel" | "restart" | "identify" | "diagnostics" | "log_level"
-        | "experimental" => {
-            "firmware"
-        }
+        | "experimental" => "firmware",
         "online"
         | "offline"
         | "stale"

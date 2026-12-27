@@ -187,10 +187,18 @@ impl WakeWork {
     }
 
     /// Records one telemetry publication: a packet id for each batch, `None`
-    /// for one the client refused.
+    /// for one the client refused. No batch at all is a Node with nothing to
+    /// measure (no sensor fitted): it owes the Hub no reading, so the wake is
+    /// not failed for it, and it is not kept awake waiting for an
+    /// acknowledgement that cannot come (seen on the Pico 2 W without
+    /// sensors, 2026-12-27: every wake ran its whole budget as `publish`).
     pub fn published(&mut self, packets: &[Option<u32>], now_ms: u64) {
         self.sent = true;
         self.last_activity_ms = now_ms;
+        if packets.is_empty() {
+            self.acked |= self.unacked.is_empty();
+            return;
+        }
         if packets.iter().all(Option::is_some) {
             self.unacked.extend(packets.iter().flatten());
         }
@@ -306,6 +314,23 @@ mod tests {
         work.acknowledged(2, 4_300);
         assert!(work.report().telemetry_acked);
         assert_eq!(work.report().mqtt_ms, Some(1_000), "the first connection");
+    }
+
+    #[test]
+    fn a_node_with_nothing_to_measure_finishes_its_wake() {
+        let mut work = WakeWork::new(WakeLog::default(), None);
+        work.wifi_up(1);
+        work.session_up(2);
+        work.published(&[], 3);
+        assert!(!work.needs_reading());
+        assert_eq!(work.failure(), None);
+        assert!(work.finished(3 + SETTLE_MS, true, false));
+        // A failed read is still a failed wake.
+        let mut failed = WakeWork::new(WakeLog::default(), None);
+        failed.wifi_up(1);
+        failed.session_up(2);
+        failed.published(&[None], 3);
+        assert_eq!(failed.failure(), Some(WakeFailure::Publish));
     }
 
     #[test]
