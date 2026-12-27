@@ -1,0 +1,422 @@
+{
+  "bt_title": {
+    "en": "Battery and fuel gauge",
+    "ru": "Аккумулятор и измеритель заряда",
+    "de": "Akku und Akkumesser",
+    "es": "Batería y medidor de carga"
+  },
+  "bt_none": {
+    "en": "No fuel gauge is chosen for this source.",
+    "ru": "Для этого источника не выбран измеритель заряда.",
+    "de": "Für diese Quelle ist kein Akkumesser gewählt.",
+    "es": "No se ha elegido medidor para esta fuente."
+  },
+  "bt_battery": {
+    "en": "Battery",
+    "ru": "Аккумулятор",
+    "de": "Akku",
+    "es": "Batería"
+  },
+  "bt_no_battery": {
+    "en": "not chosen",
+    "ru": "не выбран",
+    "de": "nicht gewählt",
+    "es": "sin elegir"
+  },
+  "bt_gauge": {
+    "en": "Fuel gauge",
+    "ru": "Измеритель заряда",
+    "de": "Akkumesser",
+    "es": "Medidor de carga"
+  },
+  "bt_no_gauge": {
+    "en": "none",
+    "ru": "нет",
+    "de": "keiner",
+    "es": "ninguno"
+  },
+  "bt_gauge_component": {
+    "en": "gauge-0, this Node's gauge",
+    "ru": "gauge-0, измеритель этого Узла",
+    "de": "gauge-0, der Messer dieses Nodes",
+    "es": "gauge-0, el medidor de este Node"
+  },
+  "bt_profile_filled": {
+    "en": "Capacity, cell voltage and energy come from the battery profile unless you enter your own.",
+    "ru": "Ёмкость, напряжение ячейки и энергия берутся из профиля аккумулятора, если вы не указали свои.",
+    "de": "Kapazität, Zellspannung und Energie kommen aus dem Akkuprofil, wenn Sie keine eigenen eintragen.",
+    "es": "Capacidad, tensión de celda y energía vienen del perfil de la batería salvo que indique las suyas."
+  },
+  "bt_model": {
+    "en": "Model",
+    "ru": "Модель",
+    "de": "Modell",
+    "es": "Modelo"
+  },
+  "bt_firmware": {
+    "en": "Module firmware",
+    "ru": "Прошивка модуля",
+    "de": "Firmware des Moduls",
+    "es": "Firmware del módulo"
+  },
+  "bt_unavailable": {
+    "en": "not measured by this gauge",
+    "ru": "этот измеритель не измеряет",
+    "de": "misst dieser Messer nicht",
+    "es": "este medidor no lo mide"
+  },
+  "bt_missing": {
+    "en": "no recent reading",
+    "ru": "нет свежего показания",
+    "de": "keine aktuelle Messung",
+    "es": "sin lectura reciente"
+  },
+  "bt_event": {
+    "en": "Gauge state",
+    "ru": "Состояние измерителя",
+    "de": "Zustand des Messers",
+    "es": "Estado del medidor"
+  },
+  "bt_ev_0": {
+    "en": "normal",
+    "ru": "норма",
+    "de": "normal",
+    "es": "normal"
+  },
+  "bt_ev_1": {
+    "en": "configuration restored after a gauge reset",
+    "ru": "конфигурация восстановлена после сброса измерителя",
+    "de": "Einstellung nach einem Reset des Messers wiederhergestellt",
+    "es": "configuración restaurada tras un reinicio del medidor"
+  },
+  "bt_ev_2": {
+    "en": "battery parameters written",
+    "ru": "параметры аккумулятора записаны",
+    "de": "Akkuparameter geschrieben",
+    "es": "parámetros de la batería escritos"
+  },
+  "bt_ev_3": {
+    "en": "sealed with an unknown key: its own parameters are in use",
+    "ru": "запечатан неизвестным ключом: действуют его собственные параметры",
+    "de": "mit unbekanntem Schlüssel versiegelt: eigene Parameter gelten",
+    "es": "sellado con una clave desconocida: usa sus propios parámetros"
+  },
+  "bt_ev_4": {
+    "en": "another chemistry variant than configured: never configured",
+    "ru": "другой вариант химии, чем задано: не настраивается",
+    "de": "andere Chemievariante als eingestellt: nie eingestellt",
+    "es": "otra variante química que la configurada: nunca se configura"
+  },
+  "bt_ev_5": {
+    "en": "configuration update given up after three attempts",
+    "ru": "обновление конфигурации прекращено после трёх попыток",
+    "de": "Einstellung nach drei Versuchen aufgegeben",
+    "es": "actualización abandonada tras tres intentos"
+  },
+  "bt_ev_6": {
+    "en": "low-charge alert flag seen and cleared",
+    "ru": "флаг низкого заряда обнаружен и сброшен",
+    "de": "Warnflag niedrige Ladung gesehen und gelöscht",
+    "es": "aviso de carga baja visto y borrado"
+  },
+  "bt_ev_7": {
+    "en": "initialising",
+    "ru": "инициализация",
+    "de": "initialisiert",
+    "es": "inicializando"
+  },
+  "bt_remaining": {
+    "en": "Energy left (estimate)",
+    "ru": "Остаток энергии (оценка)",
+    "de": "Restenergie (Schätzung)",
+    "es": "Energía restante (estimación)"
+  },
+  "bt_basis_gauge_remaining_capacity": {
+    "en": "gauge's remaining capacity times the nominal voltage",
+    "ru": "остаточная ёмкость измерителя, умноженная на номинальное напряжение",
+    "de": "Restkapazität des Messers mal Nennspannung",
+    "es": "capacidad restante del medidor por la tensión nominal"
+  },
+  "bt_basis_gauge_charge_of_usable_energy": {
+    "en": "gauge's state of charge of the usable energy",
+    "ru": "оценка заряда измерителем от полезной энергии",
+    "de": "Ladezustand des Messers von der nutzbaren Energie",
+    "es": "carga del medidor sobre la energía útil"
+  },
+  "bt_runtime_now": {
+    "en": "Runtime at the present current",
+    "ru": "Время работы при текущем токе",
+    "de": "Laufzeit beim jetzigen Strom",
+    "es": "Autonomía con la corriente actual"
+  },
+  "bt_cutoff": {
+    "en": "UPS output cut-off",
+    "ru": "Отключение выхода UPS",
+    "de": "Abschaltung des USV-Ausgangs",
+    "es": "Corte de la salida del SAI"
+  },
+  "bt_cutoff_text": {
+    "en": "Output off below {} % ({}); restart: {}. The Hub treats {} % as critical.",
+    "ru": "Выход отключается ниже {} % ({}); перезапуск: {}. Хаб считает критическим {} %.",
+    "de": "Ausgang aus unter {} % ({}); Neustart: {}. Der Hub wertet {} % als kritisch.",
+    "es": "Salida apagada por debajo del {} % ({}); reinicio: {}. El Hub considera crítico el {} %."
+  },
+  "bt_restart_undocumented": {
+    "en": "not documented, assume a person must restart it",
+    "ru": "не описан, считайте, что нужен человек",
+    "de": "nicht beschrieben, eine Person muss ihn wohl neu starten",
+    "es": "no documentado, suponga que hace falta una persona"
+  },
+  "bt_restart_manual": {
+    "en": "by its button once the charge is back at the restart level",
+    "ru": "кнопкой, когда заряд вернётся к уровню перезапуска",
+    "de": "per Taste, sobald die Ladung wieder die Startschwelle erreicht",
+    "es": "con su botón cuando la carga vuelva al nivel de reinicio"
+  },
+  "bt_restart_auto_with_charger": {
+    "en": "by itself with a charger connected",
+    "ru": "сам при подключённой зарядке",
+    "de": "selbst bei angeschlossenem Ladegerät",
+    "es": "sola con un cargador conectado"
+  },
+  "bt_version_unknown": {
+    "en": "version unknown: the earliest documented cut-off is assumed",
+    "ru": "версия неизвестна: принято самое раннее документированное отключение",
+    "de": "Version unbekannt: die früheste dokumentierte Abschaltung gilt",
+    "es": "versión desconocida: se supone el corte documentado más temprano"
+  },
+  "bt_version_inferred": {
+    "en": "version value not documented by DFRobot, inferred",
+    "ru": "значение версии не документировано DFRobot, выведено",
+    "de": "Versionswert von DFRobot nicht dokumentiert, abgeleitet",
+    "es": "valor de versión no documentado por DFRobot, deducido"
+  },
+  "bt_self": {
+    "en": "Gauge chip current (maker's figure)",
+    "ru": "Ток микросхемы измерителя (данные производителя)",
+    "de": "Strom des Messerchips (Herstellerangabe)",
+    "es": "Corriente del chip medidor (dato del fabricante)"
+  },
+  "bt_self_value": {
+    "en": "{} µA working, {} µA in its low-power mode; the module's own parts add to it",
+    "ru": "{} мкА в работе, {} мкА в экономичном режиме; детали модуля добавляют своё",
+    "de": "{} µA im Betrieb, {} µA im Sparmodus; die Bauteile des Moduls kommen hinzu",
+    "es": "{} µA en marcha, {} µA en bajo consumo; los componentes del módulo suman"
+  },
+  "bt_batteries": {
+    "en": "Batteries and gauges",
+    "ru": "Аккумуляторы и измерители",
+    "de": "Akkus und Messer",
+    "es": "Baterías y medidores"
+  },
+  "bt_batteries_note": {
+    "en": "Battery profiles and gauge modules from the hardware catalog, and what each pairing means. Profiles state the maker's figures; nothing here is checked on the bench.",
+    "ru": "Профили аккумуляторов и модули измерителей из каталога оборудования и что означает каждое сочетание. Профили содержат данные производителя; ничего здесь не проверено на стенде.",
+    "de": "Akkuprofile und Messmodule aus dem Hardwarekatalog und was jede Kombination bedeutet. Die Profile nennen Herstellerangaben; nichts davon ist am Prüfstand geprüft.",
+    "es": "Perfiles de baterías y módulos medidores del catálogo y qué significa cada combinación. Los perfiles dan cifras del fabricante; nada está comprobado en el banco."
+  },
+  "bt_rated": {
+    "en": "Rated",
+    "ru": "Номинал",
+    "de": "Nennwert",
+    "es": "Nominal"
+  },
+  "bt_terminate": {
+    "en": "Terminate voltage for a BQ27441",
+    "ru": "Напряжение окончания для BQ27441",
+    "de": "Abschaltspannung für einen BQ27441",
+    "es": "Tensión de fin para un BQ27441"
+  },
+  "bt_module": {
+    "en": "Module",
+    "ru": "Модуль",
+    "de": "Modul",
+    "es": "Módulo"
+  },
+  "bt_pairing": {
+    "en": "Pairing",
+    "ru": "Сочетание",
+    "de": "Kombination",
+    "es": "Combinación"
+  },
+  "bt_allowed": {
+    "en": "possible after bench checks",
+    "ru": "возможно после проверок на стенде",
+    "de": "möglich nach Prüfstandsprüfungen",
+    "es": "posible tras comprobar en el banco"
+  },
+  "bt_refused": {
+    "en": "not suitable",
+    "ru": "не подходит",
+    "de": "ungeeignet",
+    "es": "no apto"
+  },
+  "bt_capacity": {
+    "en": "Capacity, mAh",
+    "ru": "Ёмкость, мАч",
+    "de": "Kapazität, mAh",
+    "es": "Capacidad, mAh"
+  },
+  "bt_charge": {
+    "en": "Charge current set on the module, mA",
+    "ru": "Ток заряда, заданный на модуле, мА",
+    "de": "Am Modul eingestellter Ladestrom, mA",
+    "es": "Corriente de carga fijada en el módulo, mA"
+  },
+  "bt_low_power": {
+    "en": "Sleep between readings",
+    "ru": "Сон между измерениями",
+    "de": "Zwischen Messungen schlafen",
+    "es": "Dormir entre lecturas"
+  },
+  "bt_planned": {
+    "en": "planned, not bought",
+    "ru": "запланирован, не куплен",
+    "de": "geplant, nicht gekauft",
+    "es": "prevista, no comprada"
+  },
+  "bt_chk_unknown_gauge": {
+    "en": "The gauge is not in the gauge table",
+    "ru": "Измерителя нет в таблице измерителей",
+    "de": "Der Messer steht nicht in der Tabelle",
+    "es": "El medidor no está en la tabla"
+  },
+  "bt_chk_single_cell_gauge": {
+    "en": "These gauges watch one cell; this battery has more",
+    "ru": "Эти измерители следят за одной ячейкой, а у аккумулятора их больше",
+    "de": "Diese Messer überwachen eine Zelle; dieser Akku hat mehr",
+    "es": "Estos medidores vigilan una celda; esta batería tiene más"
+  },
+  "bt_chk_gauge_chemistry_mismatch": {
+    "en": "The gauge's built-in cell model is for another charge voltage (G1A 4.2 V, G1B 4.3-4.35 V)",
+    "ru": "Встроенная модель ячейки измерителя рассчитана на другое напряжение заряда (G1A 4,2 В, G1B 4,3-4,35 В)",
+    "de": "Das Zellmodell des Messers gilt für eine andere Ladespannung (G1A 4,2 V, G1B 4,3-4,35 V)",
+    "es": "El modelo de celda del medidor es para otra tensión de carga (G1A 4,2 V, G1B 4,3-4,35 V)"
+  },
+  "bt_chk_charger_voltage_above_cell": {
+    "en": "The module's charger ends above the cell's highest voltage",
+    "ru": "Зарядное устройство модуля заряжает выше максимума ячейки",
+    "de": "Der Lader des Moduls lädt über die Höchstspannung der Zelle",
+    "es": "El cargador del módulo carga por encima del máximo de la celda"
+  },
+  "bt_chk_charge_current_above_battery": {
+    "en": "A charge current of the module is above the battery's limit",
+    "ru": "Ток заряда модуля выше предела аккумулятора",
+    "de": "Ein Ladestrom des Moduls liegt über der Grenze des Akkus",
+    "es": "Una corriente de carga del módulo supera el límite de la batería"
+  },
+  "bt_chk_battery_charge_limit_unknown": {
+    "en": "The battery's charge limit is not stated",
+    "ru": "Предел тока заряда аккумулятора не указан",
+    "de": "Die Ladegrenze des Akkus ist nicht angegeben",
+    "es": "No se indica el límite de carga de la batería"
+  },
+  "bt_chk_charge_above_1c": {
+    "en": "The highest charge current is above 1C for this capacity",
+    "ru": "Наибольший ток заряда выше 1C для этой ёмкости",
+    "de": "Der höchste Ladestrom liegt über 1C für diese Kapazität",
+    "es": "La mayor corriente de carga supera 1C para esta capacidad"
+  },
+  "bt_chk_design_capacity_above_gauge": {
+    "en": "Capacity above the BQ27441's 8000 mAh",
+    "ru": "Ёмкость больше 8000 мАч, предела BQ27441",
+    "de": "Kapazität über den 8000 mAh des BQ27441",
+    "es": "Capacidad superior a los 8000 mAh del BQ27441"
+  },
+  "bt_chk_design_energy_above_gauge": {
+    "en": "Energy above the BQ27441's 32767 mWh",
+    "ru": "Энергия больше 32767 мВт·ч, предела BQ27441",
+    "de": "Energie über den 32767 mWh des BQ27441",
+    "es": "Energía superior a los 32767 mWh del BQ27441"
+  },
+  "bt_chk_capacity_needed": {
+    "en": "The BQ27441 needs the battery's capacity",
+    "ru": "BQ27441 нужна ёмкость аккумулятора",
+    "de": "Der BQ27441 braucht die Kapazität des Akkus",
+    "es": "El BQ27441 necesita la capacidad de la batería"
+  },
+  "bt_chk_battery_outside_module_range": {
+    "en": "The battery's voltage range goes beyond the module's stated range",
+    "ru": "Диапазон напряжения аккумулятора выходит за указанный диапазон модуля",
+    "de": "Der Spannungsbereich des Akkus reicht über den des Moduls hinaus",
+    "es": "El rango de tensión de la batería sale del rango del módulo"
+  },
+  "bt_chk_cell_protection": {
+    "en": "The cell has its own protection; the gauge reaches 0 % before it cuts off",
+    "ru": "У ячейки своя защита; измеритель покажет 0 % раньше её срабатывания",
+    "de": "Die Zelle hat eine eigene Schutzschaltung; der Messer erreicht 0 % vorher",
+    "es": "La celda tiene protección propia; el medidor llega al 0 % antes del corte"
+  },
+  "bt_chk_no_cell_protection": {
+    "en": "No cell protection stated: add one before use",
+    "ru": "Защита ячейки не указана: добавьте её перед использованием",
+    "de": "Keine Zellschutzschaltung angegeben: vor Gebrauch ergänzen",
+    "es": "No consta protección de la celda: añádala antes de usarla"
+  },
+  "bt_chk_connector_polarity_check": {
+    "en": "Same connector, but LiPo wire order is not standard: check + and - with a meter",
+    "ru": "Разъём тот же, но порядок проводов LiPo не стандартизован: проверьте + и - мультиметром",
+    "de": "Gleicher Stecker, aber die LiPo-Aderfolge ist nicht genormt: + und - messen",
+    "es": "Mismo conector, pero el orden de cables LiPo no es estándar: compruebe + y -"
+  },
+  "bt_chk_connector_differs": {
+    "en": "The connectors differ: an adapter is needed, check its polarity",
+    "ru": "Разъёмы разные: нужен переходник, проверьте полярность",
+    "de": "Die Stecker unterscheiden sich: Adapter nötig, Polarität prüfen",
+    "es": "Los conectores difieren: hace falta un adaptador, compruebe la polaridad"
+  },
+  "bt_chk_ups_cutoff": {
+    "en": "The module switches its output off at low charge",
+    "ru": "Модуль отключает выход при низком заряде",
+    "de": "Das Modul schaltet den Ausgang bei niedriger Ladung ab",
+    "es": "El módulo apaga su salida con carga baja"
+  },
+  "bt_chk_no_current_measurement": {
+    "en": "No current measurement: current, power and capacity stay unavailable",
+    "ru": "Нет измерения тока: ток, мощность и ёмкость недоступны",
+    "de": "Keine Strommessung: Strom, Leistung und Kapazität bleiben nicht verfügbar",
+    "es": "Sin medida de corriente: corriente, potencia y capacidad no disponibles"
+  },
+  "bt_chk_not_physically_verified": {
+    "en": "Not checked on the bench",
+    "ru": "Не проверено на стенде",
+    "de": "Nicht am Prüfstand geprüft",
+    "es": "No comprobado en el banco"
+  },
+  "bt_share": {
+    "en": "Charge left",
+    "ru": "Остаток заряда",
+    "de": "Restladung",
+    "es": "Carga restante"
+  },
+  "bt_self_unknown": {
+    "en": "not stated by the maker",
+    "ru": "производитель не указывает",
+    "de": "vom Hersteller nicht angegeben",
+    "es": "no indicado por el fabricante"
+  },
+  "bt_preferred": {
+    "en": "preferred for this battery: {} mA",
+    "ru": "предпочтительно для этого аккумулятора: {} мА",
+    "de": "bevorzugt für diesen Akku: {} mA",
+    "es": "preferida para esta batería: {} mA"
+  },
+  "bt_preferred_short": {
+    "en": "preferred",
+    "ru": "предпочтительно",
+    "de": "bevorzugt",
+    "es": "preferida"
+  },
+  "bt_chk_charge_above_recommended": {
+    "en": "Above the maker's recommended charge current for a long life (LaskaKit: 0.2C, 1 A)",
+    "ru": "Выше рекомендованного производителем тока заряда для долгого срока службы (LaskaKit: 0,2C, 1 А)",
+    "de": "Über dem vom Hersteller für lange Lebensdauer empfohlenen Ladestrom (LaskaKit: 0,2C, 1 A)",
+    "es": "Por encima de la corriente de carga recomendada para una larga vida (LaskaKit: 0,2C, 1 A)"
+  },
+  "bt_chk_preferred_charge": {
+    "en": "Preferred charge setting for this battery",
+    "ru": "Предпочтительная настройка заряда для этого аккумулятора",
+    "de": "Bevorzugte Ladeeinstellung für diesen Akku",
+    "es": "Ajuste de carga preferido para esta batería"
+  }
+}

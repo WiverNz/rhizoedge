@@ -1,0 +1,680 @@
+{
+  "fw_registry": {
+    "en": "Firmware registry",
+    "ru": "Реестр прошивок",
+    "de": "Firmware-Verzeichnis",
+    "es": "Registro de firmware"
+  },
+  "fw_registry_note": {
+    "en": "Signed releases kept on this Hub. Build and publish with scripts/firmware-release.py; private signing keys never come here.",
+    "ru": "Подписанные версии на этом Hub. Сборка и публикация: scripts/firmware-release.py; закрытые ключи подписи сюда никогда не попадают.",
+    "de": "Signierte Versionen auf diesem Hub. Bauen und veröffentlichen mit scripts/firmware-release.py; private Signaturschlüssel kommen nie hierher.",
+    "es": "Versiones firmadas guardadas en este Hub. Compilar y publicar con scripts/firmware-release.py; las claves privadas de firma nunca llegan aquí."
+  },
+  "fw_import": {
+    "en": "Import package",
+    "ru": "Импортировать пакет",
+    "de": "Paket importieren",
+    "es": "Importar paquete"
+  },
+  "fw_imported": {
+    "en": "Imported {} release {}",
+    "ru": "Импортировано: {}, версия {}",
+    "de": "{} Version {} importiert",
+    "es": "Importado {} versión {}"
+  },
+  "fw_none": {
+    "en": "No release imported yet.",
+    "ru": "Версий пока нет.",
+    "de": "Noch keine Version importiert.",
+    "es": "Aún no hay versiones importadas."
+  },
+  "fw_keys": {
+    "en": "Trusted keys",
+    "ru": "Доверенные ключи",
+    "de": "Vertraute Schlüssel",
+    "es": "Claves de confianza"
+  },
+  "fw_version": {
+    "en": "Version",
+    "ru": "Версия",
+    "de": "Version",
+    "es": "Versión"
+  },
+  "fw_release": {
+    "en": "Release",
+    "ru": "Релиз",
+    "de": "Release",
+    "es": "Release"
+  },
+  "fw_size": {
+    "en": "Size",
+    "ru": "Размер",
+    "de": "Größe",
+    "es": "Tamaño"
+  },
+  "fw_built": {
+    "en": "Built",
+    "ru": "Собрано",
+    "de": "Gebaut",
+    "es": "Compilado"
+  },
+  "fw_sha": {
+    "en": "SHA-256",
+    "ru": "SHA-256",
+    "de": "SHA-256",
+    "es": "SHA-256"
+  },
+  "fw_notes": {
+    "en": "Notes",
+    "ru": "Заметки",
+    "de": "Notizen",
+    "es": "Notas"
+  },
+  "fw_running_on": {
+    "en": "Running on",
+    "ru": "Работает на",
+    "de": "Läuft auf",
+    "es": "Funciona en"
+  },
+  "fw_delete": {
+    "en": "Delete",
+    "ru": "Удалить",
+    "de": "Löschen",
+    "es": "Borrar"
+  },
+  "fw_delete_confirm": {
+    "en": "Delete this release from the Hub?",
+    "ru": "Удалить эту версию с Hub?",
+    "de": "Diese Version vom Hub löschen?",
+    "es": "¿Borrar esta versión del Hub?"
+  },
+  "fw_experimental": {
+    "en": "experimental",
+    "ru": "экспериментальная",
+    "de": "experimentell",
+    "es": "experimental"
+  },
+  "fw_sent": {
+    "en": "Sent. The Node reports its progress.",
+    "ru": "Отправлено. Node сообщает о ходе обновления.",
+    "de": "Gesendet. Der Node meldet den Fortschritt.",
+    "es": "Enviado. El Node informa de su progreso."
+  },
+  "fw_client_ready": {
+    "en": "Ready for signed updates",
+    "ru": "Готов к подписанным обновлениям",
+    "de": "Bereit für signierte Updates",
+    "es": "Listo para actualizaciones firmadas"
+  },
+  "fw_client_no_keys": {
+    "en": "This image holds no trusted keys: no update possible",
+    "ru": "В образе нет доверенных ключей: обновление невозможно",
+    "de": "Dieses Image enthält keine vertrauten Schlüssel: kein Update möglich",
+    "es": "Esta imagen no tiene claves de confianza: no se puede actualizar"
+  },
+  "fw_client_missing": {
+    "en": "This image cannot update over the air; flash it once over USB",
+    "ru": "Этот образ не обновляется по воздуху; прошейте один раз по USB",
+    "de": "Dieses Image kann nicht über Funk aktualisiert werden; einmal per USB flashen",
+    "es": "Esta imagen no se actualiza de forma inalámbrica; grábala una vez por USB"
+  },
+  "fw_cancel": {
+    "en": "Cancel download",
+    "ru": "Отменить загрузку",
+    "de": "Download abbrechen",
+    "es": "Cancelar descarga"
+  },
+  "fw_experimental_node": {
+    "en": "Experimental Node",
+    "ru": "Экспериментальный Node",
+    "de": "Experimenteller Node",
+    "es": "Node experimental"
+  },
+  "fw_operational_node": {
+    "en": "Operational Node",
+    "ru": "Рабочий Node",
+    "de": "Betriebs-Node",
+    "es": "Node operativo"
+  },
+  "fw_mark_operational": {
+    "en": "Mark as operational",
+    "ru": "Отметить как рабочий",
+    "de": "Als Betriebs-Node markieren",
+    "es": "Marcar como operativo"
+  },
+  "fw_mark_experimental": {
+    "en": "Mark as experimental",
+    "ru": "Отметить как экспериментальный",
+    "de": "Als experimentell markieren",
+    "es": "Marcar como experimental"
+  },
+  "fw_pending": {
+    "en": "New image on trial",
+    "ru": "Новый образ на проверке",
+    "de": "Neues Image in Probe",
+    "es": "Imagen nueva en prueba"
+  },
+  "fw_pending_yes": {
+    "en": "yes",
+    "ru": "да",
+    "de": "ja",
+    "es": "sí"
+  },
+  "fw_pending_no": {
+    "en": "no",
+    "ru": "нет",
+    "de": "nein",
+    "es": "no"
+  },
+  "fw_no_download": {
+    "en": "The Node-facing download listener (ingest) is off: no update can be fetched.",
+    "ru": "Приёмник загрузок для Node (ingest) выключен: обновление скачать нельзя.",
+    "de": "Der Download-Listener für Nodes (ingest) ist aus: kein Update kann geladen werden.",
+    "es": "El receptor de descargas para Nodes (ingest) está apagado: no se puede descargar ninguna actualización."
+  },
+  "fw_offline": {
+    "en": "The Node is not online. Updates are sent only to a Node that is awake and connected.",
+    "ru": "Node не в сети. Обновления отправляются только бодрствующему подключённому Node.",
+    "de": "Der Node ist nicht online. Updates gehen nur an einen wachen, verbundenen Node.",
+    "es": "El Node no está en línea. Las actualizaciones solo se envían a un Node despierto y conectado."
+  },
+  "fw_choose": {
+    "en": "Choose a release",
+    "ru": "Выберите версию",
+    "de": "Version wählen",
+    "es": "Elige una versión"
+  },
+  "fw_start": {
+    "en": "Start update",
+    "ru": "Начать обновление",
+    "de": "Update starten",
+    "es": "Iniciar actualización"
+  },
+  "fw_update_confirm": {
+    "en": "Update this Node now? Its pump stays off until the new firmware has confirmed itself.",
+    "ru": "Обновить этот Node сейчас? Насос остаётся выключенным, пока новая прошивка не подтвердит себя.",
+    "de": "Diesen Node jetzt aktualisieren? Seine Pumpe bleibt aus, bis sich die neue Firmware bestätigt hat.",
+    "es": "¿Actualizar este Node ahora? Su bomba sigue apagada hasta que el firmware nuevo se confirme."
+  },
+  "fw_rollback": {
+    "en": "Roll back",
+    "ru": "Откатить",
+    "de": "Zur vorigen Firmware",
+    "es": "Revertir"
+  },
+  "fw_rollback_confirm": {
+    "en": "Return this Node to its previous firmware?",
+    "ru": "Вернуть этот Node к предыдущей прошивке?",
+    "de": "Diesen Node zu seiner vorigen Firmware zurückkehren lassen?",
+    "es": "¿Volver este Node a su firmware anterior?"
+  },
+  "fw_safety_note": {
+    "en": "The pump is off and watering is refused from the start of an update until the new firmware has passed its self-test. A failed self-test or a restart before it returns to the previous firmware.",
+    "ru": "С начала обновления и до прохождения самопроверки новой прошивкой насос выключен, а полив отклоняется. Неудачная самопроверка или перезапуск до неё возвращают предыдущую прошивку.",
+    "de": "Vom Beginn eines Updates bis zum bestandenen Selbsttest der neuen Firmware ist die Pumpe aus und Gießen wird abgelehnt. Ein misslungener Selbsttest oder ein Neustart davor führt zur vorigen Firmware zurück.",
+    "es": "Desde el inicio de una actualización hasta que el firmware nuevo pasa su autoprueba, la bomba está apagada y se rechaza el riego. Una autoprueba fallida o un reinicio antes vuelven al firmware anterior."
+  },
+  "fw_history": {
+    "en": "Update history",
+    "ru": "История обновлений",
+    "de": "Update-Verlauf",
+    "es": "Historial de actualizaciones"
+  },
+  "fw_finished": {
+    "en": "Finished",
+    "ru": "Завершено",
+    "de": "Beendet",
+    "es": "Terminado"
+  },
+  "fw_none_running": {
+    "en": "none running",
+    "ru": "не выполняется",
+    "de": "keines läuft",
+    "es": "ninguna en curso"
+  },
+  "fw_action_update": {
+    "en": "update",
+    "ru": "обновление",
+    "de": "Update",
+    "es": "actualización"
+  },
+  "fw_action_rollback": {
+    "en": "rollback",
+    "ru": "откат",
+    "de": "Rückkehr",
+    "es": "reversión"
+  },
+  "fw_state_published": {
+    "en": "sent",
+    "ru": "отправлено",
+    "de": "gesendet",
+    "es": "enviada"
+  },
+  "fw_state_accepted": {
+    "en": "accepted",
+    "ru": "принято",
+    "de": "angenommen",
+    "es": "aceptada"
+  },
+  "fw_state_downloading": {
+    "en": "downloading",
+    "ru": "загружается",
+    "de": "lädt",
+    "es": "descargando"
+  },
+  "fw_state_verified": {
+    "en": "verified",
+    "ru": "проверено",
+    "de": "geprüft",
+    "es": "verificada"
+  },
+  "fw_state_restarting": {
+    "en": "restarting",
+    "ru": "перезапуск",
+    "de": "startet neu",
+    "es": "reiniciando"
+  },
+  "fw_state_trial": {
+    "en": "on trial",
+    "ru": "на проверке",
+    "de": "in Probe",
+    "es": "en prueba"
+  },
+  "fw_state_confirmed": {
+    "en": "confirmed",
+    "ru": "подтверждено",
+    "de": "bestätigt",
+    "es": "confirmada"
+  },
+  "fw_state_rolled_back": {
+    "en": "rolled back",
+    "ru": "откат выполнен",
+    "de": "zurückgekehrt",
+    "es": "revertida"
+  },
+  "fw_state_refused": {
+    "en": "refused",
+    "ru": "отклонено",
+    "de": "abgelehnt",
+    "es": "rechazada"
+  },
+  "fw_state_failed": {
+    "en": "failed",
+    "ru": "ошибка",
+    "de": "fehlgeschlagen",
+    "es": "fallida"
+  },
+  "fw_state_cancelled": {
+    "en": "cancelled",
+    "ru": "отменено",
+    "de": "abgebrochen",
+    "es": "cancelada"
+  },
+  "fw_state_expired": {
+    "en": "expired",
+    "ru": "истекло",
+    "de": "abgelaufen",
+    "es": "caducada"
+  },
+  "fw_state_unknown": {
+    "en": "outcome unknown",
+    "ru": "исход неизвестен",
+    "de": "Ausgang unbekannt",
+    "es": "resultado desconocido"
+  },
+  "fw_state_publish_failed": {
+    "en": "not sent",
+    "ru": "не отправлено",
+    "de": "nicht gesendet",
+    "es": "no enviada"
+  },
+  "fw_why_not_newer": {
+    "en": "not newer than the running release",
+    "ru": "не новее работающей версии",
+    "de": "nicht neuer als die laufende Version",
+    "es": "no es más nueva que la versión actual"
+  },
+  "fw_why_wrong_board": {
+    "en": "another board",
+    "ru": "другая плата",
+    "de": "anderes Board",
+    "es": "otra placa"
+  },
+  "fw_why_wrong_chip": {
+    "en": "another chip",
+    "ru": "другой чип",
+    "de": "anderer Chip",
+    "es": "otro chip"
+  },
+  "fw_why_image_too_large": {
+    "en": "does not fit the slot",
+    "ru": "не помещается в слот",
+    "de": "passt nicht in den Slot",
+    "es": "no cabe en la ranura"
+  },
+  "fw_why_experimental_release": {
+    "en": "experimental release for an operational Node",
+    "ru": "экспериментальная версия для рабочего Node",
+    "de": "experimentelle Version für einen Betriebs-Node",
+    "es": "versión experimental para un Node operativo"
+  },
+  "fw_why_update_client_missing": {
+    "en": "the Node has no update client",
+    "ru": "у Node нет клиента обновлений",
+    "de": "der Node hat keinen Update-Client",
+    "es": "el Node no tiene cliente de actualización"
+  },
+  "fw_why_signature_invalid": {
+    "en": "signature invalid",
+    "ru": "подпись недействительна",
+    "de": "Signatur ungültig",
+    "es": "firma no válida"
+  },
+  "fw_why_signature_missing": {
+    "en": "a required signature is missing",
+    "ru": "нет обязательной подписи",
+    "de": "eine nötige Signatur fehlt",
+    "es": "falta una firma necesaria"
+  },
+  "fw_why_image_hash_mismatch": {
+    "en": "image does not match its hash",
+    "ru": "образ не совпадает с хешем",
+    "de": "Image passt nicht zum Hash",
+    "es": "la imagen no coincide con su hash"
+  },
+  "fw_why_trial_timeout": {
+    "en": "self-test not passed within 5 minutes",
+    "ru": "самопроверка не пройдена за 5 минут",
+    "de": "Selbsttest nicht in 5 Minuten bestanden",
+    "es": "autoprueba no superada en 5 minutos"
+  },
+  "fw_why_new_image_did_not_start": {
+    "en": "new image did not start",
+    "ru": "новый образ не запустился",
+    "de": "neues Image startete nicht",
+    "es": "la imagen nueva no arrancó"
+  },
+  "fw_why_state_unreadable": {
+    "en": "stored settings unreadable",
+    "ru": "сохранённые настройки не читаются",
+    "de": "gespeicherte Einstellungen unlesbar",
+    "es": "ajustes guardados ilegibles"
+  },
+  "fw_why_requested": {
+    "en": "requested",
+    "ru": "по запросу",
+    "de": "angefordert",
+    "es": "solicitado"
+  },
+  "fw_why_pump_running": {
+    "en": "pump running",
+    "ru": "насос работает",
+    "de": "Pumpe läuft",
+    "es": "bomba en marcha"
+  },
+  "fw_why_dose_open": {
+    "en": "dose open",
+    "ru": "доза не завершена",
+    "de": "Dosis offen",
+    "es": "dosis abierta"
+  },
+  "fw_why_connection_lost": {
+    "en": "connection lost",
+    "ru": "соединение потеряно",
+    "de": "Verbindung verloren",
+    "es": "conexión perdida"
+  },
+  "fw_why_no_answer": {
+    "en": "no answer",
+    "ru": "нет ответа",
+    "de": "keine Antwort",
+    "es": "sin respuesta"
+  },
+  "fw_why_no_news": {
+    "en": "no news from the Node",
+    "ru": "нет вестей от Node",
+    "de": "keine Nachricht vom Node",
+    "es": "sin noticias del Node"
+  },
+  "fw_why_download_timeout": {
+    "en": "download took too long",
+    "ru": "загрузка заняла слишком долго",
+    "de": "Download dauerte zu lange",
+    "es": "la descarga tardó demasiado"
+  },
+  "fw_why_trust_store_empty": {
+    "en": "no trusted keys in the image",
+    "ru": "в образе нет доверенных ключей",
+    "de": "keine vertrauten Schlüssel im Image",
+    "es": "sin claves de confianza en la imagen"
+  },
+  "fw_why_security_epoch_lower": {
+    "en": "older security epoch",
+    "ru": "более старая эпоха безопасности",
+    "de": "ältere Sicherheitsepoche",
+    "es": "época de seguridad anterior"
+  },
+  "fw_restart": {
+    "en": "Restart",
+    "ru": "Перезапустить",
+    "de": "Neu starten",
+    "es": "Reiniciar"
+  },
+  "fw_identify": {
+    "en": "Identify",
+    "ru": "Найти по светодиоду",
+    "de": "Identifizieren",
+    "es": "Identificar"
+  },
+  "fw_identify_sent": {
+    "en": "Sent. The status LED flashes fast for 15 s.",
+    "ru": "Отправлено. Светодиод часто мигает 15 с.",
+    "de": "Gesendet. Die Status-LED blinkt 15 s schnell.",
+    "es": "Enviado. El LED de estado parpadea rápido 15 s."
+  },
+  "fw_restart_confirm": {
+    "en": "Restart this Node now? The pump stays off; the Node refuses during a dose and within two minutes of the last restart.",
+    "ru": "Перезапустить этот Node сейчас? Насос остаётся выключенным; Node отказывает во время дозы и в течение двух минут после последнего перезапуска.",
+    "de": "Diesen Node jetzt neu starten? Die Pumpe bleibt aus; der Node lehnt während einer Dosis und innerhalb von zwei Minuten nach dem letzten Neustart ab.",
+    "es": "¿Reiniciar este Node ahora? La bomba sigue apagada; el Node lo rechaza durante una dosis y en los dos minutos siguientes al último reinicio."
+  },
+  "fw_action_restart": {
+    "en": "restart",
+    "ru": "перезапуск",
+    "de": "Neustart",
+    "es": "reinicio"
+  },
+  "fw_state_completed": {
+    "en": "done",
+    "ru": "выполнено",
+    "de": "erledigt",
+    "es": "hecho"
+  },
+  "fw_why_restart_too_soon": {
+    "en": "less than two minutes since the last restart",
+    "ru": "меньше двух минут после последнего перезапуска",
+    "de": "weniger als zwei Minuten seit dem letzten Neustart",
+    "es": "menos de dos minutos desde el último reinicio"
+  },
+  "fw_why_update_running": {
+    "en": "another update runs",
+    "ru": "идёт другое обновление",
+    "de": "ein anderes Update läuft",
+    "es": "hay otra actualización en curso"
+  },
+  "fw_why_clock_unsynced": {
+    "en": "clock not synchronised",
+    "ru": "часы не синхронизированы",
+    "de": "Uhr nicht synchronisiert",
+    "es": "reloj no sincronizado"
+  },
+  "fw_why_expired": {
+    "en": "command too late",
+    "ru": "команда опоздала",
+    "de": "Befehl zu spät",
+    "es": "orden demasiado tarde"
+  },
+  "fw_why_unsupported": {
+    "en": "not supported by this firmware",
+    "ru": "эта прошивка не поддерживает",
+    "de": "von dieser Firmware nicht unterstützt",
+    "es": "este firmware no lo admite"
+  },
+  "fw_why_interrupted": {
+    "en": "interrupted by a reset or power loss",
+    "ru": "прервано сбросом или потерей питания",
+    "de": "durch Reset oder Stromausfall unterbrochen",
+    "es": "interrumpida por un reinicio o un corte de corriente"
+  },
+  "fw_why_hub_unreachable": {
+    "en": "the Node cannot reach the Hub download port",
+    "ru": "Node не может связаться с портом загрузки Hub",
+    "de": "der Node erreicht den Download-Port des Hubs nicht",
+    "es": "el Node no alcanza el puerto de descarga del Hub"
+  },
+  "fw_why_no_previous_image": {
+    "en": "no previous image to return to",
+    "ru": "нет предыдущего образа для отката",
+    "de": "kein voriges Image zum Zurückkehren",
+    "es": "no hay imagen anterior a la que volver"
+  },
+  "fw_why_download_refused": {
+    "en": "the Hub refused the download",
+    "ru": "Hub отказал в загрузке",
+    "de": "der Hub hat den Download verweigert",
+    "es": "el Hub rechazó la descarga"
+  },
+  "fw_why_download_token_refused": {
+    "en": "download token refused or expired",
+    "ru": "токен загрузки отклонён или истёк",
+    "de": "Download-Token abgelehnt oder abgelaufen",
+    "es": "token de descarga rechazado o caducado"
+  },
+  "fw_why_image_size_mismatch": {
+    "en": "image size differs from the manifest",
+    "ru": "размер образа не совпадает с манифестом",
+    "de": "Image-Größe weicht vom Manifest ab",
+    "es": "el tamaño de la imagen no coincide con el manifiesto"
+  },
+  "fw_why_image_too_long": {
+    "en": "image longer than announced",
+    "ru": "образ длиннее заявленного",
+    "de": "Image länger als angekündigt",
+    "es": "imagen más larga de lo anunciado"
+  },
+  "fw_why_image_check_failed": {
+    "en": "the chip rejected the image",
+    "ru": "чип отклонил образ",
+    "de": "der Chip hat das Image abgelehnt",
+    "es": "el chip rechazó la imagen"
+  },
+  "fw_why_manifest_hash_mismatch": {
+    "en": "manifest does not match its hash",
+    "ru": "манифест не совпадает со своим хешем",
+    "de": "Manifest passt nicht zu seinem Hash",
+    "es": "el manifiesto no coincide con su hash"
+  },
+  "fw_why_manifest_invalid": {
+    "en": "manifest invalid",
+    "ru": "манифест недействителен",
+    "de": "Manifest ungültig",
+    "es": "manifiesto no válido"
+  },
+  "fw_why_manifest_does_not_match_command": {
+    "en": "manifest is not the one the Hub named",
+    "ru": "манифест не тот, что указал Hub",
+    "de": "Manifest ist nicht das vom Hub genannte",
+    "es": "el manifiesto no es el que indicó el Hub"
+  },
+  "fw_why_no_inactive_slot": {
+    "en": "no free slot",
+    "ru": "нет свободного слота",
+    "de": "kein freier Slot",
+    "es": "no hay ranura libre"
+  },
+  "fw_why_slot_begin_failed": {
+    "en": "slot could not be opened",
+    "ru": "не удалось открыть слот",
+    "de": "Slot konnte nicht geöffnet werden",
+    "es": "no se pudo abrir la ranura"
+  },
+  "fw_why_slot_write_failed": {
+    "en": "writing the slot failed",
+    "ru": "ошибка записи в слот",
+    "de": "Schreiben in den Slot fehlgeschlagen",
+    "es": "falló la escritura de la ranura"
+  },
+  "fw_why_slot_select_failed": {
+    "en": "the new slot could not be selected",
+    "ru": "не удалось выбрать новый слот",
+    "de": "der neue Slot ließ sich nicht wählen",
+    "es": "no se pudo seleccionar la ranura nueva"
+  },
+  "fw_why_record_not_stored": {
+    "en": "update record could not be stored",
+    "ru": "не удалось сохранить запись об обновлении",
+    "de": "Update-Eintrag konnte nicht gespeichert werden",
+    "es": "no se pudo guardar el registro de la actualización"
+  },
+  "fw_why_verify_thread_failed": {
+    "en": "the signature check could not start",
+    "ru": "проверка подписи не смогла запуститься",
+    "de": "die Signaturprüfung konnte nicht starten",
+    "es": "la comprobación de firmas no pudo empezar"
+  },
+  "fw_why_confirm_failed": {
+    "en": "the new image could not be confirmed",
+    "ru": "не удалось подтвердить новый образ",
+    "de": "das neue Image ließ sich nicht bestätigen",
+    "es": "no se pudo confirmar la imagen nueva"
+  },
+  "fw_why_state_schema_older": {
+    "en": "older settings format than the running image",
+    "ru": "формат настроек старше, чем у работающего образа",
+    "de": "älteres Einstellungsformat als das laufende Image",
+    "es": "formato de ajustes más antiguo que la imagen actual"
+  },
+  "fw_why_hub_protocol_too_old": {
+    "en": "needs a newer Hub",
+    "ru": "нужен более новый Hub",
+    "de": "braucht einen neueren Hub",
+    "es": "necesita un Hub más reciente"
+  },
+  "fw_why_wrong_layout": {
+    "en": "another slot layout",
+    "ru": "другая разметка слотов",
+    "de": "andere Slot-Aufteilung",
+    "es": "otra disposición de ranuras"
+  },
+  "fw_why_wrong_board_revision": {
+    "en": "another board revision",
+    "ru": "другая ревизия платы",
+    "de": "andere Board-Revision",
+    "es": "otra revisión de placa"
+  },
+  "fw_why_chip_revision_too_old": {
+    "en": "chip revision too old",
+    "ru": "ревизия чипа слишком старая",
+    "de": "Chip-Revision zu alt",
+    "es": "revisión de chip demasiado antigua"
+  },
+  "fw_why_watering_in_progress": {
+    "en": "watering in progress",
+    "ru": "идёт полив",
+    "de": "Bewässerung läuft",
+    "es": "riego en curso"
+  },
+  "fw_why_http_client_failed": {
+    "en": "download could not start on the Node",
+    "ru": "загрузка не смогла начаться на Node",
+    "de": "Download konnte auf dem Node nicht starten",
+    "es": "la descarga no pudo empezar en el Node"
+  },
+  "fw_why_local_network_only": {
+    "en": "downloads only from the local network",
+    "ru": "загрузки только из локальной сети",
+    "de": "Downloads nur aus dem lokalen Netz",
+    "es": "descargas solo desde la red local"
+  }
+}

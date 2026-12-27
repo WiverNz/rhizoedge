@@ -96,11 +96,11 @@ pub fn next(
     let before = Hardware::of(current);
     let mut hw = before.clone();
     let p = &mut hw.peripherals;
-    if let Some(on) = remote.sht45 {
-        p.sht45 = on;
-    }
-    if let Some(on) = remote.veml7700 {
-        p.veml7700 = on;
+    // Every fixed-address I2C sensor, monitoring or not (MOD-10).
+    for d in crate::drivers::FIXED_I2C {
+        if let Some(on) = (d.remote)(remote) {
+            (d.set)(p, on);
+        }
     }
     if let Some(address) = remote.par {
         p.par = (address != 0).then_some(address);
@@ -110,9 +110,6 @@ pub fn next(
     }
     if let Some(on) = remote.tank_high {
         p.tank_high = on;
-    }
-    if let Some(on) = remote.husb238 {
-        p.husb238 = on;
     }
     if let Some(g) = remote.battery_gauge {
         p.gauge = (g.driver != rhizo_mqtt_contract::payload::GaugeDriver::None).then_some(g);

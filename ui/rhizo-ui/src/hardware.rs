@@ -61,6 +61,21 @@ pub enum Route {
 /// Every page's address, in the order addresses are matched (MOD-15): a
 /// specific address before a general one. `{}` is an id, a final `**` takes
 /// whatever follows. A page is one row here; its link comes from the same row.
+/// The sections of the devices menu, in menu order, with their title keys
+/// (MOD-15): the sub-navigation is built from this, and each section's pages
+/// name it in [`Route::menu`].
+pub const DEVICE_SECTIONS: [(Route, &str); 9] = [
+    (Route::Hub, "h_hub"),
+    (Route::Nodes, "h_nodes"),
+    (Route::Diagrams, "d_diagram"),
+    (Route::Equipment, "o_equipment"),
+    (Route::GrowLights, "g_lighting"),
+    (Route::Rain, "rain_title"),
+    (Route::Energy, "en_title"),
+    (Route::Catalog, "c_title"),
+    (Route::Firmware, "firmware"),
+];
+
 /// An address pattern and the page it makes from the ids in it.
 type Page = (&'static str, fn(&[String]) -> Route);
 
@@ -239,7 +254,10 @@ impl Route {
             | Self::Equipment
             | Self::GrowLights
             | Self::Rain
-            | Self::Energy => self.clone(),
+            | Self::Energy => {
+                debug_assert!(DEVICE_SECTIONS.iter().any(|(r, _)| r == self));
+                self.clone()
+            }
         };
         (Self::Hub, Some(below))
     }
@@ -810,6 +828,46 @@ mod tests {
             ("#/plants/species/a%2f", Route::Plants),
         ] {
             assert_eq!(Route::parse(hash), route, "{hash}");
+        }
+    }
+
+    /// Every section of the devices menu is its own entry there, every page
+    /// below the devices names one of the sections, and no section is listed
+    /// twice.
+    #[test]
+    fn device_sections_match_the_menu() {
+        for (route, _) in DEVICE_SECTIONS {
+            assert_eq!(route.menu(), (Route::Hub, Some(route.clone())));
+        }
+        let n = || "node-01".to_owned();
+        for page in [
+            Route::Node(n()),
+            Route::Component(n(), n()),
+            Route::NodeConfig(n()),
+            Route::AddNode,
+            Route::NodeSetup(n()),
+            Route::Wiring(n()),
+            Route::NodeDiagnostics(n()),
+            Route::Calibration(n(), n()),
+            Route::Hardware(n()),
+            Route::Model(n()),
+            Route::EquipmentItem(n()),
+            Route::GrowLight(n()),
+            Route::Cameras,
+            Route::Diagram(n()),
+            Route::NodeEnergy(n()),
+        ] {
+            let (top, below) = page.menu();
+            assert_eq!(top, Route::Hub);
+            assert!(
+                DEVICE_SECTIONS
+                    .iter()
+                    .any(|(r, _)| Some(r) == below.as_ref()),
+                "{page:?}"
+            );
+        }
+        for (i, (a, _)) in DEVICE_SECTIONS.iter().enumerate() {
+            assert!(DEVICE_SECTIONS[i + 1..].iter().all(|(b, _)| a != b));
         }
     }
 

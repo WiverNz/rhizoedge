@@ -16,14 +16,8 @@ pub fn wanted(
     for d in crate::drivers::FIXED_I2C.iter().filter(|d| (d.enabled)(p)) {
         i2c.push((d.model.into(), d.address));
     }
-    if p.veml7700 {
-        i2c.push(("veml7700".into(), crate::env::veml7700::ADDRESS));
-    }
     for m in &p.ina260 {
         i2c.push(("ina260".into(), m.address));
-    }
-    if p.husb238 {
-        i2c.push(("husb238".into(), crate::env::husb238::ADDRESS));
     }
     if let Some(address) = p.oled {
         i2c.push(("oled".into(), address));

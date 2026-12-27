@@ -1,0 +1,566 @@
+{
+  "sc_note": {
+    "en": "The Node sends raw counts; the Hub turns them into grams with the calibration of this physical scale. A scale is never a safety input and never a reason to water.",
+    "ru": "Узел передаёт сырые отсчёты; Хаб переводит их в граммы по калибровке этого экземпляра весов. Весы не являются safety-входом и не причиной для полива.",
+    "de": "Der Node sendet Rohwerte; der Hub rechnet sie mit der Kalibrierung dieser Waage in Gramm um. Eine Waage ist nie ein Sicherheitseingang und nie ein Grund zu gießen.",
+    "es": "El Node envía cuentas en bruto; el Hub las convierte en gramos con la calibración de esta balanza. Una balanza nunca es entrada de seguridad ni motivo para regar."
+  },
+  "sc_support": {
+    "en": "Implemented and tested with the simulator; not verified on hardware.",
+    "ru": "Реализовано и проверено на симуляторе; на оборудовании не проверено.",
+    "de": "Umgesetzt und mit dem Simulator getestet; nicht an Hardware geprüft.",
+    "es": "Implementado y probado con el simulador; no verificado en hardware."
+  },
+  "sc_q_ok": {
+    "en": "steady",
+    "ru": "стабильно",
+    "de": "ruhig",
+    "es": "estable"
+  },
+  "sc_q_unstable": {
+    "en": "unstable",
+    "ru": "нестабильно",
+    "de": "instabil",
+    "es": "inestable"
+  },
+  "sc_q_uncalibrated": {
+    "en": "not calibrated",
+    "ru": "не откалиброваны",
+    "de": "nicht kalibriert",
+    "es": "sin calibrar"
+  },
+  "sc_q_overload": {
+    "en": "overload",
+    "ru": "перегрузка",
+    "de": "Überlast",
+    "es": "sobrecarga"
+  },
+  "sc_q_fault": {
+    "en": "not answering",
+    "ru": "не отвечают",
+    "de": "antwortet nicht",
+    "es": "no responde"
+  },
+  "sc_q_no_data": {
+    "en": "no readings yet",
+    "ru": "показаний пока нет",
+    "de": "noch keine Werte",
+    "es": "sin lecturas aún"
+  },
+  "sc_net": {
+    "en": "Net",
+    "ru": "Нетто",
+    "de": "Netto",
+    "es": "Neto"
+  },
+  "sc_gross": {
+    "en": "Gross",
+    "ru": "Брутто",
+    "de": "Brutto",
+    "es": "Bruto"
+  },
+  "sc_tare": {
+    "en": "Tare",
+    "ru": "Tare",
+    "de": "Tara",
+    "es": "Tara"
+  },
+  "sc_raw": {
+    "en": "Raw counts",
+    "ru": "Сырые отсчёты",
+    "de": "Rohwerte",
+    "es": "Cuentas en bruto"
+  },
+  "sc_history": {
+    "en": "Recent (net)",
+    "ru": "Последние (нетто)",
+    "de": "Zuletzt (netto)",
+    "es": "Recientes (neto)"
+  },
+  "sc_calibrate": {
+    "en": "Calibration",
+    "ru": "Калибровка",
+    "de": "Kalibrierung",
+    "es": "Calibración"
+  },
+  "sc_step_raw": {
+    "en": "Check the raw readings above: they should change when you press the platform.",
+    "ru": "Проверьте сырые отсчёты выше: они меняются при нажатии на платформу.",
+    "de": "Rohwerte oben prüfen: Sie ändern sich, wenn man auf die Plattform drückt.",
+    "es": "Compruebe las cuentas arriba: cambian al presionar la plataforma."
+  },
+  "sc_step_zero": {
+    "en": "Empty the platform and wait for still readings, then set the zero.",
+    "ru": "Освободите платформу, дождитесь стабильных показаний и установите ноль.",
+    "de": "Plattform leeren, auf ruhige Werte warten, dann Null setzen.",
+    "es": "Vacíe la plataforma, espere lecturas estables y fije el cero."
+  },
+  "sc_zero": {
+    "en": "Set zero",
+    "ru": "Установить ноль",
+    "de": "Null setzen",
+    "es": "Fijar cero"
+  },
+  "sc_done": {
+    "en": "done",
+    "ru": "готово",
+    "de": "erledigt",
+    "es": "hecho"
+  },
+  "sc_step_reference": {
+    "en": "Put a known reference mass on the platform:",
+    "ru": "Положите известную эталонную массу:",
+    "de": "Bekannte Referenzmasse auflegen:",
+    "es": "Coloque una masa de referencia conocida:"
+  },
+  "sc_capture": {
+    "en": "Capture",
+    "ru": "Записать",
+    "de": "Erfassen",
+    "es": "Capturar"
+  },
+  "sc_step_series": {
+    "en": "The Hub takes the latest still series of readings, at least three.",
+    "ru": "Хаб берёт последнюю стабильную серию показаний, не меньше трёх.",
+    "de": "Der Hub nimmt die letzte ruhige Messreihe, mindestens drei Werte.",
+    "es": "El Hub toma la última serie estable, al menos tres lecturas."
+  },
+  "sc_step_compute": {
+    "en": "It computes counts per gram from the zero and the reference.",
+    "ru": "Он вычисляет отсчёты на грамм по нулю и эталону.",
+    "de": "Er berechnet Zählwerte pro Gramm aus Null und Referenz.",
+    "es": "Calcula cuentas por gramo a partir del cero y la referencia."
+  },
+  "sc_step_preview": {
+    "en": "Preview:",
+    "ru": "Предпросмотр:",
+    "de": "Vorschau:",
+    "es": "Vista previa:"
+  },
+  "sc_preview": {
+    "en": "{} counts/g, resolution {} g, smallest detectable change {} g",
+    "ru": "{} отсчётов/г, разрешение {} г, наименьшее различимое изменение {} г",
+    "de": "{} Zählwerte/g, Auflösung {} g, kleinste erkennbare Änderung {} g",
+    "es": "{} cuentas/g, resolución {} g, cambio detectable mínimo {} g"
+  },
+  "sc_problem_too_small": {
+    "en": "The reference barely moves the reading: use a heavier mass.",
+    "ru": "Эталон почти не меняет показание: возьмите массу тяжелее.",
+    "de": "Die Referenz ändert den Wert kaum: schwerere Masse nehmen.",
+    "es": "La referencia apenas cambia la lectura: use una masa mayor."
+  },
+  "sc_problem_noisy": {
+    "en": "The readings were not still enough for this reference.",
+    "ru": "Показания недостаточно стабильны для этого эталона.",
+    "de": "Die Werte waren für diese Referenz nicht ruhig genug.",
+    "es": "Las lecturas no fueron lo bastante estables."
+  },
+  "sc_problem_invalid_reference": {
+    "en": "Enter a reference mass above 0.",
+    "ru": "Введите эталонную массу больше 0.",
+    "de": "Referenzmasse über 0 eingeben.",
+    "es": "Introduzca una masa de referencia mayor que 0."
+  },
+  "sc_step_accept": {
+    "en": "Confirm and save for this physical scale:",
+    "ru": "Подтвердите и сохраните для этого экземпляра весов:",
+    "de": "Für diese Waage bestätigen und speichern:",
+    "es": "Confirme y guarde para esta balanza:"
+  },
+  "sc_step_verify": {
+    "en": "Check again with a known mass:",
+    "ru": "Проверьте повторно известной массой:",
+    "de": "Mit bekannter Masse erneut prüfen:",
+    "es": "Compruebe de nuevo con una masa conocida:"
+  },
+  "sc_verify": {
+    "en": "Check",
+    "ru": "Проверить",
+    "de": "Prüfen",
+    "es": "Comprobar"
+  },
+  "sc_verify_pass": {
+    "en": "passed",
+    "ru": "пройдена",
+    "de": "bestanden",
+    "es": "superada"
+  },
+  "sc_verify_fail": {
+    "en": "failed",
+    "ru": "не пройдена",
+    "de": "nicht bestanden",
+    "es": "no superada"
+  },
+  "sc_tare_title": {
+    "en": "Tare",
+    "ru": "Tare",
+    "de": "Tara",
+    "es": "Tara"
+  },
+  "sc_tare_note": {
+    "en": "Tare only moves the zero of net readings, for example to leave out an empty container. It does not calibrate the scale.",
+    "ru": "Tare только сдвигает ноль нетто, например чтобы исключить пустую ёмкость. Это не калибровка весов.",
+    "de": "Tara verschiebt nur die Null der Nettowerte, etwa für einen leeren Behälter. Sie kalibriert die Waage nicht.",
+    "es": "La tara solo desplaza el cero del neto, por ejemplo para un recipiente vacío. No calibra la balanza."
+  },
+  "sc_tare_now": {
+    "en": "Tare now",
+    "ru": "Tare сейчас",
+    "de": "Jetzt tarieren",
+    "es": "Tarar ahora"
+  },
+  "sc_tare_clear": {
+    "en": "Clear tare",
+    "ru": "Сбросить tare",
+    "de": "Tara löschen",
+    "es": "Quitar tara"
+  },
+  "sc_doses": {
+    "en": "Dose checks",
+    "ru": "Проверки доз",
+    "de": "Mengenprüfungen",
+    "es": "Comprobaciones de dosis"
+  },
+  "sc_dose_confirmed": {
+    "en": "water confirmed",
+    "ru": "вода подтверждена",
+    "de": "Wasser bestätigt",
+    "es": "agua confirmada"
+  },
+  "sc_dose_not_detected": {
+    "en": "expected water not detected",
+    "ru": "ожидаемая вода не обнаружена",
+    "de": "erwartetes Wasser nicht festgestellt",
+    "es": "agua esperada no detectada"
+  },
+  "sc_dose_inconclusive": {
+    "en": "inconclusive",
+    "ru": "недостоверно",
+    "de": "nicht eindeutig",
+    "es": "no concluyente"
+  },
+  "sc_dose_unavailable": {
+    "en": "no calibrated scale",
+    "ru": "нет откалиброванных весов",
+    "de": "keine kalibrierte Waage",
+    "es": "sin balanza calibrada"
+  },
+  "sc_mismatch": {
+    "en": "differs from the estimate",
+    "ru": "отличается от расчёта",
+    "de": "weicht von der Schätzung ab",
+    "es": "difiere de la estimación"
+  },
+  "sc_settings": {
+    "en": "Role and settings",
+    "ru": "Роль и настройки",
+    "de": "Rolle und Einstellungen",
+    "es": "Función y ajustes"
+  },
+  "sc_role": {
+    "en": "Role",
+    "ru": "Роль",
+    "de": "Rolle",
+    "es": "Función"
+  },
+  "sc_role_reservoir": {
+    "en": "reservoir",
+    "ru": "резервуар",
+    "de": "Vorratsbehälter",
+    "es": "depósito"
+  },
+  "sc_role_plant": {
+    "en": "plant",
+    "ru": "растение",
+    "de": "Pflanze",
+    "es": "planta"
+  },
+  "sc_role_calibration": {
+    "en": "calibration",
+    "ru": "калибровка",
+    "de": "Kalibrierung",
+    "es": "calibración"
+  },
+  "sc_role_dose": {
+    "en": "dose check",
+    "ru": "проверка дозы",
+    "de": "Mengenprüfung",
+    "es": "comprobación de dosis"
+  },
+  "sc_role_generic": {
+    "en": "generic",
+    "ru": "общая",
+    "de": "allgemein",
+    "es": "general"
+  },
+  "sc_plant": {
+    "en": "Plant ID",
+    "ru": "ID растения",
+    "de": "Pflanzen-ID",
+    "es": "ID de planta"
+  },
+  "sc_set_container_g": {
+    "en": "Empty container, g",
+    "ru": "Пустая ёмкость, г",
+    "de": "Leerer Behälter, g",
+    "es": "Recipiente vacío, g"
+  },
+  "sc_set_capacity_g": {
+    "en": "Most water, g",
+    "ru": "Наибольшее количество воды, г",
+    "de": "Höchste Wassermenge, g",
+    "es": "Agua máxima, g"
+  },
+  "sc_set_density": {
+    "en": "Density, g/ml",
+    "ru": "Плотность, г/мл",
+    "de": "Dichte, g/ml",
+    "es": "Densidad, g/ml"
+  },
+  "sc_set_low_water_g": {
+    "en": "Low below, g",
+    "ru": "Мало ниже, г",
+    "de": "Niedrig unter, g",
+    "es": "Bajo por debajo de, g"
+  },
+  "sc_set_stability_g": {
+    "en": "Still within, g",
+    "ru": "Стабильно в пределах, г",
+    "de": "Ruhig innerhalb, g",
+    "es": "Estable dentro de, g"
+  },
+  "sc_water": {
+    "en": "Water",
+    "ru": "Вода",
+    "de": "Wasser",
+    "es": "Agua"
+  },
+  "sc_used": {
+    "en": "Used",
+    "ru": "Израсходовано",
+    "de": "Verbraucht",
+    "es": "Usada"
+  },
+  "sc_empty_in": {
+    "en": "Empty in",
+    "ru": "Опустеет через",
+    "de": "Leer in",
+    "es": "Vacío en"
+  },
+  "sc_hours_estimate": {
+    "en": "about {} h (estimate)",
+    "ru": "около {} ч (оценка)",
+    "de": "etwa {} h (Schätzung)",
+    "es": "unas {} h (estimación)"
+  },
+  "sc_refills": {
+    "en": "Refills",
+    "ru": "Пополнения",
+    "de": "Nachfüllungen",
+    "es": "Rellenados"
+  },
+  "sc_unexplained": {
+    "en": "Loss the doses do not explain",
+    "ru": "Потеря, не объяснённая дозами",
+    "de": "Durch Gaben nicht erklärter Verlust",
+    "es": "Pérdida no explicada por las dosis"
+  },
+  "sc_unusual": {
+    "en": "unusual",
+    "ru": "необычно",
+    "de": "ungewöhnlich",
+    "es": "inusual"
+  },
+  "sc_estimate_note": {
+    "en": "Masses are measured. Time to empty is an estimate from the measured rate. Reported ml are the Node's pump estimates.",
+    "ru": "Массы измерены. Время до опустошения оценено по измеренной скорости. Сообщённые мл - оценки насоса Узла.",
+    "de": "Massen sind gemessen. Die Zeit bis leer ist eine Schätzung aus der gemessenen Rate. Gemeldete ml sind Pumpenschätzungen des Nodes.",
+    "es": "Las masas están medidas. El tiempo hasta vaciarse es una estimación. Los ml informados son estimaciones de la bomba del Node."
+  },
+  "sc_pot": {
+    "en": "Pot and plant",
+    "ru": "Горшок и растение",
+    "de": "Topf und Pflanze",
+    "es": "Maceta y planta"
+  },
+  "sc_loss": {
+    "en": "Loss between doses",
+    "ru": "Потеря между поливами",
+    "de": "Verlust zwischen Gaben",
+    "es": "Pérdida entre dosis"
+  },
+  "sc_after_doses": {
+    "en": "Change after doses",
+    "ru": "Изменение после поливов",
+    "de": "Änderung nach Gaben",
+    "es": "Cambio tras dosis"
+  },
+  "sc_changes": {
+    "en": "Changes no dose explains",
+    "ru": "Изменения без полива",
+    "de": "Durch keine Gabe erklärte Änderungen",
+    "es": "Cambios sin dosis"
+  },
+  "sc_plant_note": {
+    "en": "Lost mass is water leaving the pot by evaporation and through the plant together, not a transpiration measurement. Moving the pot or adding soil also changes it.",
+    "ru": "Потеря массы - это вода, уходящая из горшка испарением и через растение вместе, а не измерение транспирации. Перестановка горшка или подсыпка грунта тоже её меняют.",
+    "de": "Verlorene Masse ist Wasser, das den Topf durch Verdunstung und die Pflanze zusammen verlässt, keine Transpirationsmessung. Umstellen oder Erde nachfüllen ändert sie auch.",
+    "es": "La masa perdida es agua que sale de la maceta por evaporación y por la planta juntas, no una medida de transpiración. Mover la maceta o añadir sustrato también la cambia."
+  },
+  "sc_plant_scales": {
+    "en": "Scales of this plant",
+    "ru": "Весы этого растения",
+    "de": "Waagen dieser Pflanze",
+    "es": "Balanzas de esta planta"
+  },
+  "sc_default": {
+    "en": "default",
+    "ru": "по умолчанию",
+    "de": "Standard",
+    "es": "predeterminado"
+  },
+  "sc_converter": {
+    "en": "Converter",
+    "ru": "Преобразователь",
+    "de": "Wandler",
+    "es": "Conversor"
+  },
+  "sc_gain": {
+    "en": "Gain",
+    "ru": "Усиление",
+    "de": "Verstärkung",
+    "es": "Ganancia"
+  },
+  "sc_rate": {
+    "en": "Samples/s",
+    "ru": "Отсчётов/с",
+    "de": "Messungen/s",
+    "es": "Muestras/s"
+  },
+  "sc_ldo": {
+    "en": "Excitation, mV",
+    "ru": "Возбуждение, мВ",
+    "de": "Speisung, mV",
+    "es": "Excitación, mV"
+  },
+  "sc_low_power": {
+    "en": "Low power",
+    "ru": "Низкое потребление",
+    "de": "Stromsparen",
+    "es": "Bajo consumo"
+  },
+  "sc_on": {
+    "en": "on",
+    "ru": "вкл",
+    "de": "an",
+    "es": "sí"
+  },
+  "sc_off": {
+    "en": "off",
+    "ru": "выкл",
+    "de": "aus",
+    "es": "no"
+  },
+  "sc_kit_note": {
+    "en": "Address 0x64-0x67 as set by A0/A1; always on",
+    "ru": "Адрес 0x64-0x67 по A0/A1; всегда включён",
+    "de": "Adresse 0x64-0x67 laut A0/A1; immer an",
+    "es": "Dirección 0x64-0x67 según A0/A1; siempre encendido"
+  },
+  "sc_plan_note": {
+    "en": "Load cell, role and calibration: on the scale's page once the Node confirms it",
+    "ru": "Тензодатчик, роль и калибровка: на странице весов после подтверждения Узлом",
+    "de": "Wägezelle, Rolle und Kalibrierung: auf der Seite der Waage, sobald der Node sie bestätigt",
+    "es": "Celda, función y calibración: en la página de la balanza cuando el Node la confirme"
+  },
+  "sc_above_rated": {
+    "en": "The load plus the platform is above the load cell's rated load: no mass is trusted, take weight off",
+    "ru": "Нагрузка вместе с платформой выше номинала тензодатчика: массе нельзя доверять, снимите груз",
+    "de": "Last plus Plattform liegt über der Nennlast der Wägezelle: keine Masse ist verlässlich, Gewicht abnehmen",
+    "es": "La carga más la plataforma supera la carga nominal de la celda: ninguna masa es fiable, quite peso"
+  },
+  "sc_module_low_power": {
+    "en": "can power down between readings",
+    "ru": "может отключаться между измерениями",
+    "de": "kann zwischen Messungen abschalten",
+    "es": "puede apagarse entre lecturas"
+  },
+  "sc_module_always_on": {
+    "en": "always on: no documented power-down",
+    "ru": "всегда включён: отключение не документировано",
+    "de": "immer an: kein dokumentiertes Abschalten",
+    "es": "siempre encendido: sin apagado documentado"
+  },
+  "sc_module_buttons": {
+    "en": "its RST and CAL buttons are recorded, never applied",
+    "ru": "его кнопки RST и CAL записываются, но не применяются",
+    "de": "seine Tasten RST und CAL werden aufgezeichnet, nie übernommen",
+    "es": "sus botones RST y CAL se registran, nunca se aplican"
+  },
+  "sc_rated": {
+    "en": "Rated load",
+    "ru": "Номинальная нагрузка",
+    "de": "Nennlast",
+    "es": "Carga nominal"
+  },
+  "sc_load_cell": {
+    "en": "Load cell",
+    "ru": "Тензодатчик",
+    "de": "Wägezelle",
+    "es": "Celda de carga"
+  },
+  "sc_cell_adafruit_4540": {
+    "en": "Adafruit 4540, 1 kg",
+    "ru": "Adafruit 4540, 1 кг",
+    "de": "Adafruit 4540, 1 kg",
+    "es": "Adafruit 4540, 1 kg"
+  },
+  "sc_cell_adafruit_4541": {
+    "en": "Adafruit 4541, 5 kg",
+    "ru": "Adafruit 4541, 5 кг",
+    "de": "Adafruit 4541, 5 kg",
+    "es": "Adafruit 4541, 5 kg"
+  },
+  "sc_cell_sparkfun_tal220b": {
+    "en": "SparkFun TAL220B, 5 kg",
+    "ru": "SparkFun TAL220B, 5 кг",
+    "de": "SparkFun TAL220B, 5 kg",
+    "es": "SparkFun TAL220B, 5 kg"
+  },
+  "sc_cell_kit0176_cell": {
+    "en": "KIT0176 cell, 1 kg",
+    "ru": "Датчик KIT0176, 1 кг",
+    "de": "KIT0176-Zelle, 1 kg",
+    "es": "Celda del KIT0176, 1 kg"
+  },
+  "sc_cell_other": {
+    "en": "Other (enter its rated load)",
+    "ru": "Другой (укажите номинал)",
+    "de": "Andere (Nennlast eintragen)",
+    "es": "Otra (indique la carga nominal)"
+  },
+  "sc_set_rated_g": {
+    "en": "Rated load, g",
+    "ru": "Номинал, г",
+    "de": "Nennlast, g",
+    "es": "Carga nominal, g"
+  },
+  "sc_set_platform_g": {
+    "en": "Platform, g",
+    "ru": "Платформа, г",
+    "de": "Plattform, g",
+    "es": "Plataforma, g"
+  },
+  "sc_cell_change_note": {
+    "en": "Choosing another load cell makes this a new scale: its calibration starts again.",
+    "ru": "Другой тензодатчик делает весы новым экземпляром: калибровка начинается заново.",
+    "de": "Eine andere Wägezelle macht daraus eine neue Waage: die Kalibrierung beginnt neu.",
+    "es": "Otra celda convierte esto en una balanza nueva: la calibración empieza de nuevo."
+  },
+  "sc_bridge_ohm": {
+    "en": "Bridge E+ to E-, Ω (measured)",
+    "ru": "Мост E+/E-, Ом (измерено)",
+    "de": "Brücke E+ zu E-, Ω (gemessen)",
+    "es": "Puente E+ a E-, Ω (medido)"
+  }
+}

@@ -48,43 +48,9 @@ use serde::{Deserialize, Serialize};
 /// callers.
 pub use crate::drivers::sht4x as sht45;
 
-/// VEML7700 driver.
-pub mod veml7700 {
-    use crate::ports::{I2cBus, SensorError};
-
-    /// Fixed I2C address of the Adafruit 4162.
-    pub const ADDRESS: u8 = 0x10;
-    /// ALS_CONF: gain 1/8 (bits 12:11 = 10), 100 ms (bits 9:6 = 0000), on.
-    pub const CONFIG: u16 = 0x1000;
-    /// Lux per count at gain 1/8 and 100 ms: 0.0042 · (800/100) · (2/0.125).
-    pub const LUX_PER_COUNT: f64 = 0.0042 * 8.0 * 16.0;
-
-    /// Lux from a raw ALS count, with Vishay's correction for gain 1/8.
-    /// `None` when the count is saturated.
-    #[must_use]
-    pub fn lux(count: u16) -> Option<f64> {
-        if count == u16::MAX {
-            return None;
-        }
-        let x = f64::from(count) * LUX_PER_COUNT;
-        // Horner form; `powi` is not in `core`.
-        Some((((6.0135e-13 * x - 9.3924e-9) * x + 8.1488e-5) * x + 1.0023) * x)
-    }
-
-    /// Writes the configuration. The first valid reading follows one
-    /// integration time later.
-    pub fn configure(bus: &mut dyn I2cBus) -> Result<(), SensorError> {
-        let [lsb, msb] = CONFIG.to_le_bytes();
-        bus.write(ADDRESS, &[0x00, lsb, msb])
-    }
-
-    /// Reads the ALS register.
-    pub fn read_count(bus: &mut dyn I2cBus) -> Result<u16, SensorError> {
-        let mut out = [0u8; 2];
-        bus.write_read(ADDRESS, &[0x04], &mut out)?;
-        Ok(u16::from_le_bytes(out))
-    }
-}
+/// veml7700 driver, in [`crate::drivers::veml7700`]; this path stays for its
+/// callers.
+pub use crate::drivers::veml7700;
 
 /// INA260 driver.
 pub mod ina260 {
@@ -134,78 +100,9 @@ pub mod ina260 {
 /// bits 1-0). This driver **never writes**: it sends no request, selection or
 /// reset, so the contract stays whatever the board's own jumpers or switch
 /// chose. What it reports is the agreed contract, not a measured voltage, and
-/// power is no input to any watering decision (ADR-018 §7).
-pub mod husb238 {
-    use crate::ports::{I2cBus, SensorError};
-
-    /// Fixed 7-bit address.
-    pub const ADDRESS: u8 = 0x08;
-
-    /// Contract volts for the `PD_SRC_VOLTAGE` codes 1-6.
-    const VOLTS: [f64; 6] = [5.0, 9.0, 12.0, 15.0, 18.0, 20.0];
-    /// Amps for the `PD_SRC_CURRENT` codes 0-15.
-    const AMPS: [f64; 16] = [
-        0.5, 0.7, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 4.0, 4.5, 5.0,
-    ];
-    /// Amps for the 5 V Type-C current codes; 0 is USB default power.
-    const TYPE_C_AMPS: [f64; 4] = [0.5, 1.5, 2.4, 3.0];
-
-    /// What the sink agreed with its source.
-    #[derive(Clone, Copy, Debug, PartialEq)]
-    pub struct Contract {
-        /// A source is attached.
-        pub attached: bool,
-        /// A PD contract exists; false means plain 5 V Type-C or nothing.
-        pub pd: bool,
-        /// Contract voltage, 0 when nothing is attached.
-        pub volts: f64,
-        /// Contract current limit, 0 when nothing is attached.
-        pub amps: f64,
-    }
-
-    /// Decodes the two status registers.
-    #[must_use]
-    pub fn decode(status0: u8, status1: u8) -> Contract {
-        let attached = status1 & 0x40 != 0;
-        let code = usize::from(status0 >> 4);
-        if (1..=6).contains(&code) {
-            return Contract {
-                attached,
-                pd: true,
-                volts: VOLTS[code - 1],
-                amps: AMPS[usize::from(status0 & 0x0F)],
-            };
-        }
-        if attached {
-            // No PD contract: 5 V at the Type-C current the source offers.
-            return Contract {
-                attached,
-                pd: false,
-                volts: 5.0,
-                amps: TYPE_C_AMPS[usize::from(status1 & 0x03)],
-            };
-        }
-        Contract {
-            attached: false,
-            pd: false,
-            volts: 0.0,
-            amps: 0.0,
-        }
-    }
-
-    fn register(bus: &mut dyn I2cBus, reg: u8) -> Result<u8, SensorError> {
-        let mut out = [0u8; 1];
-        bus.write_read(ADDRESS, &[reg], &mut out)?;
-        Ok(out[0])
-    }
-
-    /// Reads the contract. Writes only the register pointer.
-    pub fn read(bus: &mut dyn I2cBus) -> Result<Contract, SensorError> {
-        let status0 = register(bus, 0x00)?;
-        let status1 = register(bus, 0x01)?;
-        Ok(decode(status0, status1))
-    }
-}
+/// husb238 driver, in [`crate::drivers::husb238`]; this path stays for its
+/// callers.
+pub use crate::drivers::husb238;
 
 /// SEN0641 PAR sensor over the shared Modbus exchange.
 pub mod sen0641 {
@@ -588,11 +485,11 @@ impl Peripherals {
         board_lights: u8,
     ) -> Result<Self, &'static str> {
         let mut next = self.clone();
-        if let Some(on) = remote.sht45 {
-            next.sht45 = on;
-        }
-        if let Some(on) = remote.veml7700 {
-            next.veml7700 = on;
+        // The monitoring parts `config.peripherals` may switch (MOD-10).
+        for d in crate::drivers::FIXED_I2C.iter().filter(|d| d.monitoring()) {
+            if let Some(on) = (d.remote)(remote) {
+                (d.set)(&mut next, on);
+            }
         }
         if let Some(address) = remote.par {
             next.par = (address != 0).then_some(address);
@@ -608,10 +505,8 @@ impl Peripherals {
     /// Whether anything on the I2C bus is configured.
     #[must_use]
     pub fn needs_i2c(&self) -> bool {
-        self.sht45
-            || self.veml7700
+        crate::drivers::FIXED_I2C.iter().any(|d| (d.enabled)(self))
             || !self.ina260.is_empty()
-            || self.husb238
             || self.oled.is_some()
             || self.rain.is_some()
             || self.scale.is_some()
@@ -676,15 +571,6 @@ impl EnvSensors {
         {
             declare(d.model, "i2c", d.sensor_id.into(), d.point, (d.kinds)());
         }
-        if config.veml7700 {
-            declare(
-                "veml7700",
-                "i2c",
-                "lux-0".into(),
-                "canopy",
-                vec![MeasurementKind::Illuminance],
-            );
-        }
         if let Some(address) = config.par {
             declare(
                 "sen0641",
@@ -705,15 +591,6 @@ impl EnvSensors {
                     MeasurementKind::LoadCurrent,
                     MeasurementKind::LoadPower,
                 ],
-            );
-        }
-        if config.husb238 {
-            declare(
-                "husb238",
-                "i2c",
-                "usb-pd-0".into(),
-                "supply",
-                vec![MeasurementKind::PdVoltage, MeasurementKind::PdCurrent],
             );
         }
         if config.rain.is_some() {
@@ -822,29 +699,10 @@ impl EnvSensors {
             let sensor = self.slots[index].capability.sensor_id.as_str().to_owned();
             let readings: Result<Vec<(MeasurementKind, f64, Quality)>, SensorError> =
                 if let Some(d) = crate::drivers::fixed_i2c(&sensor) {
-                    i2c.as_deref_mut()
-                        .ok_or(SensorError::NotPresent)
-                        .and_then(|bus| (d.read)(bus))
-                } else if sensor == "lux-0" {
                     let configured = self.slots[index].configured;
                     i2c.as_deref_mut()
                         .ok_or(SensorError::NotPresent)
-                        .and_then(|bus| {
-                            if !configured {
-                                veml7700::configure(bus)?;
-                                bus.delay_ms(110);
-                            }
-                            let count = veml7700::read_count(bus)?;
-                            Ok(vec![match veml7700::lux(count) {
-                                Some(lux) => (
-                                    MeasurementKind::Illuminance,
-                                    lux.min(200_000.0),
-                                    Quality::Ok,
-                                ),
-                                // Saturated: the true level is higher than this.
-                                None => (MeasurementKind::Illuminance, 35_000.0, Quality::Suspect),
-                            }])
-                        })
+                        .and_then(|bus| (d.read)(bus, configured))
                 } else if let Some(address) = sensor
                     .strip_prefix("par-")
                     .and_then(|a| a.parse::<u8>().ok())
@@ -890,19 +748,6 @@ impl EnvSensors {
                                     Quality::Ok,
                                 ),
                                 (MeasurementKind::LoadPower, w.min(540.0), Quality::Ok),
-                            ])
-                        })
-                } else if sensor == "usb-pd-0" {
-                    i2c.as_deref_mut()
-                        .ok_or(SensorError::NotPresent)
-                        .and_then(|bus| {
-                            let c = husb238::read(bus)?;
-                            // Without a PD contract the value is the plain
-                            // Type-C 5 V, or nothing attached: suspect.
-                            let quality = if c.pd { Quality::Ok } else { Quality::Suspect };
-                            Ok(vec![
-                                (MeasurementKind::PdVoltage, c.volts, quality),
-                                (MeasurementKind::PdCurrent, c.amps, quality),
                             ])
                         })
                 } else if sensor == "scale-0" || sensor == "scale-1" {
@@ -1370,6 +1215,104 @@ mod tests {
         assert!(lux > 537.6 && lux < 565.0, "{lux}");
         assert_eq!(veml7700::lux(u16::MAX), None);
         assert_eq!(veml7700::CONFIG.to_le_bytes(), [0x00, 0x10]);
+    }
+
+    /// MOD-10 baseline for VEML7700 and HUSB238, written before they moved:
+    /// the VEML7700 is configured once and again after a failed read, a
+    /// saturated count is full scale and suspect; the HUSB238 reports its
+    /// contract, suspect without PD; both fault with null on a dead bus.
+    #[test]
+    fn veml7700_and_husb238_through_env_sensors_keep_their_behaviour() {
+        use crate::fakes::FakeI2c;
+        let config = Peripherals {
+            veml7700: true,
+            husb238: true,
+            ..Peripherals::default()
+        };
+        let mut env = EnvSensors::new(config.clone());
+        let mut ids: Vec<_> = env
+            .capabilities()
+            .iter()
+            .map(|c| {
+                (
+                    c.sensor_id.as_str().to_owned(),
+                    c.point.as_str().to_owned(),
+                    c.kinds.clone(),
+                )
+            })
+            .collect();
+        ids.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(
+            ids,
+            [
+                (
+                    "lux-0".to_owned(),
+                    "canopy".to_owned(),
+                    vec![MeasurementKind::Illuminance]
+                ),
+                (
+                    "usb-pd-0".to_owned(),
+                    "supply".to_owned(),
+                    vec![MeasurementKind::PdVoltage, MeasurementKind::PdCurrent]
+                ),
+            ]
+        );
+        let mut bus = FakeI2c::default();
+        bus.reply(0x10, 0x04, &1000u16.to_le_bytes());
+        bus.reply(0x08, 0x00, &[0x4A]);
+        bus.reply(0x08, 0x01, &[0x40]);
+        let batch = |env: &mut EnvSensors, bus: &mut FakeI2c| {
+            let mut b = TelemetryBatch {
+                age_ms: None,
+                batch_id: uuid::Uuid::nil(),
+                samples: Vec::new(),
+            };
+            env.sample(0, Some(bus), None, &mut b);
+            b.samples
+        };
+        let first = batch(&mut env, &mut bus);
+        let second = batch(&mut env, &mut bus);
+        let configs = |bus: &FakeI2c| {
+            bus.writes
+                .iter()
+                .filter(|w| *w == &(0x10, vec![0x00, 0x00, 0x10]))
+                .count()
+        };
+        assert_eq!(configs(&bus), 1, "configured once");
+        let by = |s: &[MeasurementSample], k: MeasurementKind| {
+            s.iter().find(|x| x.kind == k).cloned().unwrap()
+        };
+        assert_eq!(
+            by(&first, MeasurementKind::Illuminance).quality,
+            Quality::Ok
+        );
+        assert_eq!(by(&second, MeasurementKind::PdVoltage).quality, Quality::Ok);
+        assert_eq!(
+            by(&second, MeasurementKind::PdVoltage).value,
+            Some(MeasurementValue::Scalar(15.0))
+        );
+        // A failed read faults with null, and the next good one configures again.
+        bus.dead.push(0x10);
+        let failed = batch(&mut env, &mut bus);
+        let lux = by(&failed, MeasurementKind::Illuminance);
+        assert!(lux.quality == Quality::Fault && lux.value.is_none());
+        bus.dead.clear();
+        bus.reply(0x10, 0x04, &u16::MAX.to_le_bytes());
+        let saturated = batch(&mut env, &mut bus);
+        assert_eq!(configs(&bus), 2, "configured again after the failure");
+        let lux = by(&saturated, MeasurementKind::Illuminance);
+        assert_eq!(
+            (lux.quality, lux.value),
+            (Quality::Suspect, Some(MeasurementValue::Scalar(35_000.0)))
+        );
+        // No PD contract: plain Type-C 5 V, suspect.
+        bus.reply(0x08, 0x00, &[0x00]);
+        bus.reply(0x08, 0x01, &[0x45]);
+        let plain = batch(&mut env, &mut bus);
+        assert_eq!(
+            by(&plain, MeasurementKind::PdVoltage).quality,
+            Quality::Suspect
+        );
     }
 
     #[test]

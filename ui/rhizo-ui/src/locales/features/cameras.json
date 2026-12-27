@@ -1,0 +1,326 @@
+{
+  "cam_title": {
+    "en": "Plant cameras",
+    "ru": "Камеры растений",
+    "de": "Pflanzenkameras",
+    "es": "Cámaras de plantas"
+  },
+  "cam_privacy": {
+    "en": "Pictures stay on the Hub. Camera pictures are never sent to the Cloud or any other service. No video and no sound are recorded. Each plant's region is cut out, which keeps the rest of the room out of the stored picture.",
+    "ru": "Снимки хранятся только на Хабе. Снимки камер никогда не отправляются в Облако или другие сервисы. Видео и звук не записываются. Для каждого растения вырезается его область, остальная комната в снимок не попадает.",
+    "de": "Bilder bleiben auf dem Hub. Kamerabilder werden nie in die Cloud oder an einen anderen Dienst gesendet. Kein Video und kein Ton. Für jede Pflanze wird ihr Ausschnitt geschnitten, der Rest des Raums bleibt draußen.",
+    "es": "Las imágenes se quedan en el Hub. Las de las cámaras nunca se envían a la Cloud ni a otro servicio. No se graba vídeo ni sonido. Se recorta la zona de cada planta, así el resto de la habitación no se guarda."
+  },
+  "cam_none": {
+    "en": "No camera yet.",
+    "ru": "Камер пока нет.",
+    "de": "Noch keine Kamera.",
+    "es": "Aún no hay cámaras."
+  },
+  "cam_ok": {
+    "en": "answers",
+    "ru": "отвечает",
+    "de": "antwortet",
+    "es": "responde"
+  },
+  "cam_failed": {
+    "en": "not reachable",
+    "ru": "недоступна",
+    "de": "nicht erreichbar",
+    "es": "no disponible"
+  },
+  "cam_daily": {
+    "en": "Picture times",
+    "ru": "Время снимков",
+    "de": "Aufnahmezeiten",
+    "es": "Horas de foto"
+  },
+  "cam_no_daily": {
+    "en": "none",
+    "ru": "нет",
+    "de": "keins",
+    "es": "ninguna"
+  },
+  "cam_last": {
+    "en": "last",
+    "ru": "последний",
+    "de": "zuletzt",
+    "es": "última"
+  },
+  "cam_unsupported": {
+    "en": "This provider is designed but not built into this Hub yet.",
+    "ru": "Этот способ подключения спроектирован, но ещё не встроен в Хаб.",
+    "de": "Diese Art ist entworfen, aber noch nicht im Hub enthalten.",
+    "es": "Este proveedor está diseñado pero aún no está en este Hub."
+  },
+  "cam_capture": {
+    "en": "Take a picture",
+    "ru": "Сделать снимок",
+    "de": "Bild aufnehmen",
+    "es": "Tomar foto"
+  },
+  "cam_check": {
+    "en": "Check",
+    "ru": "Проверить",
+    "de": "Prüfen",
+    "es": "Comprobar"
+  },
+  "cam_add": {
+    "en": "Add a camera",
+    "ru": "Добавить камеру",
+    "de": "Kamera hinzufügen",
+    "es": "Añadir cámara"
+  },
+  "cam_provider": {
+    "en": "Provider",
+    "ru": "Способ подключения",
+    "de": "Anbindung",
+    "es": "Proveedor"
+  },
+  "cam_provider_simulated": {
+    "en": "simulated",
+    "ru": "симуляция",
+    "de": "simuliert",
+    "es": "simulada"
+  },
+  "cam_provider_http_snapshot": {
+    "en": "network camera snapshot",
+    "ru": "снимок сетевой камеры",
+    "de": "Netzwerkkamera-Schnappschuss",
+    "es": "captura de cámara IP"
+  },
+  "cam_provider_esp32_s3": {
+    "en": "ESP32-S3 camera",
+    "ru": "камера ESP32-S3",
+    "de": "ESP32-S3-Kamera",
+    "es": "cámara ESP32-S3"
+  },
+  "cam_provider_usb": {
+    "en": "USB camera on the Hub",
+    "ru": "USB-камера на Хабе",
+    "de": "USB-Kamera am Hub",
+    "es": "cámara USB en el Hub"
+  },
+  "cam_provider_camera_node": {
+    "en": "camera on a Node",
+    "ru": "камера на узле",
+    "de": "Kamera an einem Node",
+    "es": "cámara en un Node"
+  },
+  "cam_endpoint": {
+    "en": "Local snapshot address",
+    "ru": "Локальный адрес снимка",
+    "de": "Lokale Schnappschuss-Adresse",
+    "es": "Dirección local de captura"
+  },
+  "cam_plants": {
+    "en": "Plant ids",
+    "ru": "Растения (id)",
+    "de": "Pflanzen (IDs)",
+    "es": "Plantas (id)"
+  },
+  "cam_add_note": {
+    "en": "A network camera must be on the local network; a password never goes in the address. Each plant first gets the whole picture; set its region through the API.",
+    "ru": "Сетевая камера должна быть в локальной сети; пароль никогда не пишется в адрес. Сначала каждое растение получает весь снимок; область задаётся через API.",
+    "de": "Eine Netzwerkkamera muss im lokalen Netz sein; ein Passwort steht nie in der Adresse. Zuerst bekommt jede Pflanze das ganze Bild; den Ausschnitt setzt man über die API.",
+    "es": "Una cámara IP debe estar en la red local; nunca ponga una contraseña en la dirección. Al principio cada planta recibe toda la imagen; su zona se fija por la API."
+  },
+  "cam_settings": {
+    "en": "Photo storage",
+    "ru": "Хранение фотографий",
+    "de": "Fotospeicher",
+    "es": "Almacenamiento de fotos"
+  },
+  "cam_usage": {
+    "en": "In use:",
+    "ru": "Занято:",
+    "de": "Belegt:",
+    "es": "En uso:"
+  },
+  "cam_retention": {
+    "en": "Keep camera pictures, days",
+    "ru": "Хранить снимки камер, дней",
+    "de": "Kamerabilder behalten, Tage",
+    "es": "Guardar fotos de cámara, días"
+  },
+  "cam_limit": {
+    "en": "Storage limit, MB",
+    "ru": "Лимит места, МБ",
+    "de": "Speichergrenze, MB",
+    "es": "Límite, MB"
+  },
+  "cam_keep_manual": {
+    "en": "Keep manual photos",
+    "ru": "Хранить ручные фото",
+    "de": "Manuelle Fotos behalten",
+    "es": "Conservar fotos manuales"
+  },
+  "cam_in_backup": {
+    "en": "Photos in backups",
+    "ru": "Фото в резервных копиях",
+    "de": "Fotos in Sicherungen",
+    "es": "Fotos en copias de seguridad"
+  },
+  "cam_ai_note": {
+    "en": "Analysing pictures with an outside AI service needs your explicit consent first; nothing is sent today.",
+    "ru": "Анализ снимков внешним AI-сервисом возможен только после вашего явного согласия; сейчас ничего не отправляется.",
+    "de": "Bildanalyse durch einen externen KI-Dienst braucht zuerst Ihre ausdrückliche Zustimmung; heute wird nichts gesendet.",
+    "es": "Analizar fotos con un servicio de IA externo necesita antes su consentimiento expreso; hoy no se envía nada."
+  },
+  "cam_on_node": {
+    "en": "On Node",
+    "ru": "На узле",
+    "de": "Am Node",
+    "es": "En el Node"
+  },
+  "cam_settings_applied": {
+    "en": "settings applied",
+    "ru": "настройки применены",
+    "de": "Einstellungen übernommen",
+    "es": "ajustes aplicados"
+  },
+  "cam_settings_pending": {
+    "en": "settings not yet applied",
+    "ru": "настройки ещё не применены",
+    "de": "Einstellungen noch nicht übernommen",
+    "es": "ajustes aún no aplicados"
+  },
+  "cam_settings_refused": {
+    "en": "settings refused:",
+    "ru": "настройки отклонены:",
+    "de": "Einstellungen abgelehnt:",
+    "es": "ajustes rechazados:"
+  },
+  "cam_no_times": {
+    "en": "no picture times",
+    "ru": "время снимков не задано",
+    "de": "keine Aufnahmezeiten",
+    "es": "sin horas de foto"
+  },
+  "cam_times": {
+    "en": "Picture times",
+    "ru": "Время снимков",
+    "de": "Aufnahmezeiten",
+    "es": "Horas de foto"
+  },
+  "cam_timezone": {
+    "en": "Time zone",
+    "ru": "Часовой пояс",
+    "de": "Zeitzone",
+    "es": "Zona horaria"
+  },
+  "cam_size": {
+    "en": "Size",
+    "ru": "Размер",
+    "de": "Größe",
+    "es": "Tamaño"
+  },
+  "cam_size_default": {
+    "en": "camera default",
+    "ru": "по умолчанию",
+    "de": "Kamera-Standard",
+    "es": "predeterminado"
+  },
+  "cam_regions": {
+    "en": "Plant regions",
+    "ru": "Области растений",
+    "de": "Pflanzenbereiche",
+    "es": "Zonas de plantas"
+  },
+  "cam_regions_bad": {
+    "en": "Regions are plant: x, y, w, h; separated by ;",
+    "ru": "Области: растение: x, y, w, h; разделитель ;",
+    "de": "Bereiche: Pflanze: x, y, w, h; getrennt durch ;",
+    "es": "Zonas: planta: x, y, w, h; separadas por ;"
+  },
+  "cam_node_note": {
+    "en": "The Node keeps these times without the Hub. Times are at least 10 minutes apart, at most 48 pictures a day including manual ones; nothing is taken during watering.",
+    "ru": "Узел выполняет расписание и без Хаба. Интервал не менее 10 минут, не более 48 снимков в сутки вместе с ручными; во время полива снимков нет.",
+    "de": "Der Node hält diese Zeiten auch ohne Hub. Mindestens 10 Minuten Abstand, höchstens 48 Bilder am Tag einschließlich manueller; während des Gießens wird nichts aufgenommen.",
+    "es": "El Node mantiene estas horas sin el Hub. Al menos 10 minutos entre fotos, como máximo 48 al día incluidas las manuales; nunca durante el riego."
+  },
+  "cam_master": {
+    "en": "Cameras on (all cameras, also Nodes that are offline now)",
+    "ru": "Камеры включены (все, в том числе сейчас недоступные узлы)",
+    "de": "Kameras an (alle, auch gerade getrennte Nodes)",
+    "es": "Cámaras activas (todas, también Nodes desconectados)"
+  },
+  "cam_flag_dark": {
+    "en": "too dark",
+    "ru": "слишком темно",
+    "de": "zu dunkel",
+    "es": "muy oscura"
+  },
+  "cam_flag_overexposed": {
+    "en": "overexposed",
+    "ru": "пересвечено",
+    "de": "überbelichtet",
+    "es": "sobreexpuesta"
+  },
+  "cam_flag_blurred": {
+    "en": "blurred",
+    "ru": "размыто",
+    "de": "unscharf",
+    "es": "borrosa"
+  },
+  "cam_flag_view_changed": {
+    "en": "view changed?",
+    "ru": "ракурс изменился?",
+    "de": "Ansicht verändert?",
+    "es": "¿cambió la vista?"
+  },
+  "cam_lamp_on": {
+    "en": "lamp on",
+    "ru": "лампа вкл.",
+    "de": "Lampe an",
+    "es": "lámpara encendida"
+  },
+  "cam_calendar": {
+    "en": "Days with pictures",
+    "ru": "Дни со снимками",
+    "de": "Tage mit Bildern",
+    "es": "Días con fotos"
+  },
+  "cam_delete": {
+    "en": "Delete selected",
+    "ru": "Удалить выбранные",
+    "de": "Auswahl löschen",
+    "es": "Borrar selección"
+  },
+  "cam_delete_confirm": {
+    "en": "Really delete?",
+    "ru": "Точно удалить?",
+    "de": "Wirklich löschen?",
+    "es": "¿Borrar de verdad?"
+  },
+  "cam_advice": {
+    "en": "Advice from pictures",
+    "ru": "Советы по снимкам",
+    "de": "Hinweise aus Bildern",
+    "es": "Consejos de las fotos"
+  },
+  "cam_advice_note": {
+    "en": "Compares the last 14 days of pictures with the sensor history. Advice, not a diagnosis; it changes no setting.",
+    "ru": "Сравнивает снимки за 14 дней с историей датчиков. Это совет, а не диагноз; никакие настройки не меняются.",
+    "de": "Vergleicht die Bilder der letzten 14 Tage mit dem Sensorverlauf. Ein Hinweis, keine Diagnose; es ändert keine Einstellung.",
+    "es": "Compara las fotos de 14 días con el historial de sensores. Es un consejo, no un diagnóstico; no cambia ningún ajuste."
+  },
+  "cam_advice_ask": {
+    "en": "Look at the pictures",
+    "ru": "Проанализировать снимки",
+    "de": "Bilder ansehen",
+    "es": "Analizar las fotos"
+  },
+  "cam_confidence": {
+    "en": "confidence",
+    "ru": "уверенность",
+    "de": "Sicherheit",
+    "es": "confianza"
+  },
+  "cam_pictures": {
+    "en": "pictures",
+    "ru": "снимков",
+    "de": "Bilder",
+    "es": "fotos"
+  }
+}

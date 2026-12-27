@@ -1241,25 +1241,16 @@ impl Node {
         let batch_id = self.identity.next_uuid(self.wall_now());
         let stuck = self.stuck_readings.clone();
         let invalid_soil_rate = self.faults.rate("invalid-soil");
-        let unplugged = self.faults.is_enabled("unplugged-soil");
-        let rain_unplugged =
-            self.faults.is_enabled("rain-gauge-unplugged") || self.environment.rain.unpowered;
-        let scale_unplugged = self.faults.is_enabled("scale-unplugged");
-        {
-            let faults = crate::model::scale::ScaleFaults {
-                overload: self.faults.is_enabled("scale-overload"),
-                unstable: self.faults.is_enabled("scale-unstable"),
-            };
-            for s in self.environment_mut().scales_mut() {
-                s.faults = faults;
-            }
+        let component = crate::components::component_faults(&self.faults);
+        let unplugged = component.soil_unplugged;
+        // A gauge without power reads as unplugged here, yet stays declared.
+        let rain_unplugged = component.rain_unplugged || self.environment.rain.unpowered;
+        let scale_unplugged = component.scale_unplugged;
+        for s in self.environment_mut().scales_mut() {
+            s.faults = component.scale;
         }
         let wall = self.wall_now().map(|w| w.0);
-        let light_faults = crate::model::light::LightFaults {
-            lamp_dead: self.faults.is_enabled("lamp-dead"),
-            supply_off: self.faults.is_enabled("lamp-supply-off"),
-            sensor_covered: self.faults.is_enabled("light-sensor-covered"),
-        };
+        let light_faults = component.light;
         {
             let lights = &mut self.environment_mut().lights;
             lights.wall_ms = wall;
@@ -2410,9 +2401,12 @@ impl Node {
     /// is why they are read straight from the contract crate's constants rather
     /// than from any field the Node holds.
     fn status_skeleton(&self) -> NodeStatus {
-        let unplugged = self.faults.is_enabled("unplugged-soil");
-        let rain_unplugged = self.faults.is_enabled("rain-gauge-unplugged");
-        let scale_unplugged = self.faults.is_enabled("scale-unplugged");
+        let component = crate::components::component_faults(&self.faults);
+        let (unplugged, rain_unplugged, scale_unplugged) = (
+            component.soil_unplugged,
+            component.rain_unplugged,
+            component.scale_unplugged,
+        );
         let gone = move |spec: &crate::capabilities::SensorSpec| {
             (unplugged && spec.group == SensorGroup::Soil)
                 || (rain_unplugged && spec.group == SensorGroup::Rain)

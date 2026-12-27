@@ -568,9 +568,10 @@ fn peripheral(
         _ => Err(usage),
     };
     match item {
-        "sht45" => p.sht45 = flag(args.first(), "sht45 on|off")?,
-        "veml7700" => p.veml7700 = flag(args.first(), "veml7700 on|off")?,
-        "husb238" => p.husb238 = flag(args.first(), "husb238 on|off")?,
+        model if crate::drivers::fixed_model(model).is_some() => {
+            let d = crate::drivers::fixed_model(model).ok_or("unknown")?;
+            (d.set)(p, flag(args.first(), d.usage)?);
+        }
         "tank-high" => p.tank_high = flag(args.first(), "tank-high fitted|none")?,
         "invert" => {
             const USAGE: &str = "invert tank|leak|tank-high on|off";

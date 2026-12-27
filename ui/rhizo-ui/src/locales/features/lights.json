@@ -1,0 +1,194 @@
+{
+  "led_title": {
+    "en": "Status LED: what the flashes mean",
+    "ru": "Светодиод состояния: что значат вспышки",
+    "de": "Status-LED: was das Blinken bedeutet",
+    "es": "LED de estado: qué significan los destellos"
+  },
+  "led_intro": {
+    "en": "The board's own LED shows the Node's state. Short is 0.1 s, long 1.5 s. Listed by priority: a row hides the rows below it. On a Pico 2 W the LED has one colour and stays dark while Wi-Fi connects; on an ESP32-C3 the colour in brackets helps.",
+    "ru": "Светодиод на плате показывает состояние Node. Короткая вспышка 0,1 с, длинная 1,5 с. Строки по приоритету: строка выше скрывает строки ниже. На Pico 2 W светодиод одного цвета и не горит, пока подключается Wi-Fi; на ESP32-C3 помогает цвет в скобках.",
+    "de": "Die LED auf der Platine zeigt den Zustand des Nodes. Kurz ist 0,1 s, lang 1,5 s. Nach Vorrang geordnet: eine Zeile verdeckt die darunter. Auf einem Pico 2 W hat die LED eine Farbe und bleibt dunkel, solange WLAN verbindet; auf einem ESP32-C3 hilft die Farbe in Klammern.",
+    "es": "El LED de la placa muestra el estado del Node. Corto es 0,1 s, largo 1,5 s. Ordenado por prioridad: una fila oculta las de debajo. En una Pico 2 W el LED tiene un color y queda apagado mientras se conecta el Wi-Fi; en un ESP32-C3 ayuda el color entre paréntesis."
+  },
+  "led_pattern": {
+    "en": "Flashes",
+    "ru": "Вспышки",
+    "de": "Blinken",
+    "es": "Destellos"
+  },
+  "led_meaning": {
+    "en": "Meaning",
+    "ru": "Значение",
+    "de": "Bedeutung",
+    "es": "Significado"
+  },
+  "led_esp32": {
+    "en": "ESP32-C3 (RGB)",
+    "ru": "ESP32-C3 (RGB)",
+    "de": "ESP32-C3 (RGB)",
+    "es": "ESP32-C3 (RGB)"
+  },
+  "led_pico": {
+    "en": "Pico 2 W (one colour)",
+    "ru": "Pico 2 W (один цвет)",
+    "de": "Pico 2 W (eine Farbe)",
+    "es": "Pico 2 W (un color)"
+  },
+  "led_once": {
+    "en": "once",
+    "ru": "один раз",
+    "de": "einmal",
+    "es": "una vez"
+  },
+  "led_every": {
+    "en": "every {}",
+    "ru": "каждые {}",
+    "de": "alle {}",
+    "es": "cada {}"
+  },
+  "led_p_critical": {
+    "en": "5 fast, every 2 s (red)",
+    "ru": "5 быстрых каждые 2 с (красный)",
+    "de": "5 schnell, alle 2 s (rot)",
+    "es": "5 rápidos, cada 2 s (rojo)"
+  },
+  "led_m_critical": {
+    "en": "Critical: a leak or a pump fault; watering is locked out",
+    "ru": "Критично: протечка или неисправность насоса; полив заблокирован",
+    "de": "Kritisch: Leck oder Pumpenfehler; Gießen ist gesperrt",
+    "es": "Crítico: fuga o fallo de la bomba; el riego está bloqueado"
+  },
+  "led_p_identify": {
+    "en": "fast and even, for 15 s (white)",
+    "ru": "часто и ровно, 15 с (белый)",
+    "de": "schnell und gleichmäßig, 15 s (weiß)",
+    "es": "rápido y regular, 15 s (blanco)"
+  },
+  "led_m_identify": {
+    "en": "Identify, asked from here or the console",
+    "ru": "Поиск платы, запрошенный здесь или в консоли",
+    "de": "Identifizieren, von hier oder der Konsole angefordert",
+    "es": "Identificar, pedido desde aquí o la consola"
+  },
+  "led_p_pump": {
+    "en": "steady (cyan)",
+    "ru": "горит постоянно (голубой)",
+    "de": "dauerhaft (cyan)",
+    "es": "fijo (cian)"
+  },
+  "led_m_pump": {
+    "en": "The pump runs",
+    "ru": "Работает насос",
+    "de": "Die Pumpe läuft",
+    "es": "La bomba funciona"
+  },
+  "led_p_cold_boot": {
+    "en": "3 short, once (white)",
+    "ru": "3 коротких, один раз (белый)",
+    "de": "3 kurz, einmal (weiß)",
+    "es": "3 cortos, una vez (blanco)"
+  },
+  "led_m_cold_boot": {
+    "en": "Started: power-on or a restart",
+    "ru": "Запуск: включение питания или перезапуск",
+    "de": "Gestartet: Einschalten oder Neustart",
+    "es": "Arrancado: encendido o reinicio"
+  },
+  "led_p_watchdog": {
+    "en": "1 long, 2 short, once (orange)",
+    "ru": "1 длинная, 2 коротких, один раз (оранжевый)",
+    "de": "1 lang, 2 kurz, einmal (orange)",
+    "es": "1 largo, 2 cortos, una vez (naranja)"
+  },
+  "led_m_watchdog": {
+    "en": "Started after a watchdog reset: the firmware had stopped",
+    "ru": "Запуск после сброса сторожевым таймером: прошивка зависла",
+    "de": "Gestartet nach einem Watchdog-Reset: die Firmware stand",
+    "es": "Arrancado tras un reinicio del watchdog: el firmware se había detenido"
+  },
+  "led_p_ready": {
+    "en": "1 long, once (green)",
+    "ru": "1 длинная, один раз (зелёный)",
+    "de": "1 lang, einmal (grün)",
+    "es": "1 largo, una vez (verde)"
+  },
+  "led_m_ready": {
+    "en": "Start complete, connected",
+    "ru": "Запуск завершён, есть связь",
+    "de": "Start abgeschlossen, verbunden",
+    "es": "Arranque completo, conectado"
+  },
+  "led_p_sleep": {
+    "en": "2 long, once (purple)",
+    "ru": "2 длинных, один раз (фиолетовый)",
+    "de": "2 lang, einmal (lila)",
+    "es": "2 largos, una vez (morado)"
+  },
+  "led_m_sleep": {
+    "en": "Going to sleep (often cut short by the sleep)",
+    "ru": "Переход в сон (часто прерывается самим сном)",
+    "de": "Geht schlafen (oft vom Schlaf abgeschnitten)",
+    "es": "Va a dormir (a menudo lo corta el propio sueño)"
+  },
+  "led_p_wake": {
+    "en": "2 short, once (green)",
+    "ru": "2 коротких, один раз (зелёный)",
+    "de": "2 kurz, einmal (grün)",
+    "es": "2 cortos, una vez (verde)"
+  },
+  "led_m_wake": {
+    "en": "Woken from a sleep",
+    "ru": "Пробуждение из сна",
+    "de": "Aus dem Schlaf erwacht",
+    "es": "Despertado de un sueño"
+  },
+  "led_p_recoverable": {
+    "en": "3 slower, every 3 s (yellow)",
+    "ru": "3 медленнее, каждые 3 с (жёлтый)",
+    "de": "3 langsamer, alle 3 s (gelb)",
+    "es": "3 más lentos, cada 3 s (amarillo)"
+  },
+  "led_m_recoverable": {
+    "en": "A problem the Node gets past: a refused setting, failed wakes",
+    "ru": "Проблема, которую Node переживёт: отклонённая настройка, неудачные пробуждения",
+    "de": "Ein Problem, das der Node übersteht: abgelehnte Einstellung, fehlgeschlagene Weckzyklen",
+    "es": "Un problema que el Node supera: un ajuste rechazado, despertares fallidos"
+  },
+  "led_p_connecting": {
+    "en": "even, once a second (blue)",
+    "ru": "ровно, раз в секунду (синий)",
+    "de": "gleichmäßig, einmal pro Sekunde (blau)",
+    "es": "regular, una vez por segundo (azul)"
+  },
+  "led_m_connecting": {
+    "en": "Not connected to the Hub; trying again",
+    "ru": "Нет связи с Hub, идут повторные попытки",
+    "de": "Nicht mit dem Hub verbunden; neuer Versuch",
+    "es": "Sin conexión con el Hub; reintentando"
+  },
+  "led_p_healthy": {
+    "en": "1 short every 10 s (green)",
+    "ru": "1 короткая каждые 10 с (зелёный)",
+    "de": "1 kurz alle 10 s (grün)",
+    "es": "1 corto cada 10 s (verde)"
+  },
+  "led_m_healthy": {
+    "en": "Healthy: connected, no error, its loop runs",
+    "ru": "Всё в порядке: связь есть, ошибок нет, основной цикл работает",
+    "de": "In Ordnung: verbunden, kein Fehler, die Schleife läuft",
+    "es": "Bien: conectado, sin errores, su bucle funciona"
+  },
+  "led_p_dark": {
+    "en": "dark",
+    "ru": "не горит",
+    "de": "dunkel",
+    "es": "apagado"
+  },
+  "led_m_dark": {
+    "en": "Asleep, LED switched off, or the loop stopped (the watchdog then restarts it)",
+    "ru": "Сон, светодиод выключен или основной цикл встал (тогда сторожевой таймер перезапустит)",
+    "de": "Schläft, LED ausgeschaltet oder die Schleife steht (der Watchdog startet dann neu)",
+    "es": "Dormido, LED desactivado o el bucle parado (el watchdog lo reinicia entonces)"
+  }
+}

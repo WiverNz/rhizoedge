@@ -1,0 +1,326 @@
+{
+  "rain_title": {
+    "en": "Rain gauges",
+    "ru": "Дождемеры",
+    "de": "Regenmesser",
+    "es": "Pluviómetros"
+  },
+  "rain_intro": {
+    "en": "A tipping-bucket gauge counts whole tips of about 0.28 mm. Rain shown here is measured by your gauge, never a forecast.",
+    "ru": "Дождемер с опрокидывающимся ковшом считает целые опрокидывания примерно по 0,28 мм. Здесь показаны только измерения вашего датчика, не прогноз.",
+    "de": "Ein Kippwaagen-Regenmesser zählt ganze Kippungen von etwa 0,28 mm. Hier steht nur, was Ihr Messer gemessen hat, keine Vorhersage.",
+    "es": "Un pluviómetro de cubeta basculante cuenta vuelcos enteros de unos 0,28 mm. Aquí solo se muestra lo medido por su sensor, nunca un pronóstico."
+  },
+  "rain_none": {
+    "en": "No rain gauge has reported in the last week.",
+    "ru": "За последнюю неделю ни один дождемер не передавал данные.",
+    "de": "In der letzten Woche hat kein Regenmesser gemeldet.",
+    "es": "Ningún pluviómetro ha informado en la última semana."
+  },
+  "rain_serves": {
+    "en": "Plants:",
+    "ru": "Растения:",
+    "de": "Pflanzen:",
+    "es": "Plantas:"
+  },
+  "rain_chart": {
+    "en": "Rainfall per hour",
+    "ru": "Осадки за час",
+    "de": "Niederschlag pro Stunde",
+    "es": "Lluvia por hora"
+  },
+  "rain_peak": {
+    "en": "peak",
+    "ru": "максимум",
+    "de": "Spitze",
+    "es": "máximo"
+  },
+  "rain_periods": {
+    "en": "Rain periods",
+    "ru": "Периоды дождя",
+    "de": "Regenphasen",
+    "es": "Periodos de lluvia"
+  },
+  "rain_tip_note": {
+    "en": "Light rain shows late: the bucket must fill before it tips. No new tip is not proof that the rain stopped.",
+    "ru": "Слабый дождь регистрируется с задержкой: ковш должен наполниться. Отсутствие новых импульсов не доказывает, что дождь прекратился.",
+    "de": "Leichter Regen erscheint verspätet: die Wippe muss sich erst füllen. Keine neue Kippung beweist nicht, dass es aufgehört hat.",
+    "es": "La lluvia débil aparece tarde: la cubeta debe llenarse antes de volcar. Que no haya vuelcos nuevos no demuestra que haya parado."
+  },
+  "rain_hour": {
+    "en": "Last hour",
+    "ru": "За час",
+    "de": "Letzte Stunde",
+    "es": "Última hora"
+  },
+  "rain_day": {
+    "en": "24 h",
+    "ru": "За сутки",
+    "de": "24 h",
+    "es": "24 h"
+  },
+  "rain_intensity": {
+    "en": "Intensity",
+    "ru": "Интенсивность",
+    "de": "Intensität",
+    "es": "Intensidad"
+  },
+  "rain_last_tip": {
+    "en": "Last tip",
+    "ru": "Последний импульс",
+    "de": "Letzte Kippung",
+    "es": "Último vuelco"
+  },
+  "rain_state_no_recent_rain": {
+    "en": "No recent rain",
+    "ru": "Дождя не было",
+    "de": "Kein Regen zuletzt",
+    "es": "Sin lluvia reciente"
+  },
+  "rain_state_raining": {
+    "en": "Rain detected",
+    "ru": "Идёт дождь",
+    "de": "Regen erkannt",
+    "es": "Lluvia detectada"
+  },
+  "rain_state_recently_ended": {
+    "en": "Rain recently ended",
+    "ru": "Дождь недавно закончился",
+    "de": "Regen vor kurzem vorbei",
+    "es": "La lluvia terminó hace poco"
+  },
+  "rain_state_unknown": {
+    "en": "Unknown",
+    "ru": "Неизвестно",
+    "de": "Unbekannt",
+    "es": "Desconocido"
+  },
+  "rain_state_sensor_fault": {
+    "en": "Sensor fault",
+    "ru": "Неисправность датчика",
+    "de": "Sensorfehler",
+    "es": "Fallo del sensor"
+  },
+  "rain_span_24": {
+    "en": "24 h",
+    "ru": "24 ч",
+    "de": "24 h",
+    "es": "24 h"
+  },
+  "rain_span_48": {
+    "en": "48 h",
+    "ru": "48 ч",
+    "de": "48 h",
+    "es": "48 h"
+  },
+  "rain_span_168": {
+    "en": "Week",
+    "ru": "Неделя",
+    "de": "Woche",
+    "es": "Semana"
+  },
+  "rain_span_720": {
+    "en": "Month",
+    "ru": "Месяц",
+    "de": "Monat",
+    "es": "Mes"
+  },
+  "rain_plant": {
+    "en": "Location and rain",
+    "ru": "Расположение и дождь",
+    "de": "Standort und Regen",
+    "es": "Ubicación y lluvia"
+  },
+  "rain_plant_note": {
+    "en": "Rain only postpones automatic watering of a plant that rain reaches, never a manual dose, and never past the longest postponement. Rain in the gauge does not prove water reached the pot: the soil reading decides afterwards.",
+    "ru": "Дождь только откладывает автоматический полив растения, на которое попадают осадки; ручной полив не блокируется, а отсрочка не превышает заданного максимума. Дождь в дождемере не гарантирует, что вода попала в горшок: затем решает датчик влажности почвы.",
+    "de": "Regen verschiebt nur das automatische Gießen einer Pflanze, die Regen abbekommt, nie eine manuelle Gabe und nie länger als die längste Verschiebung. Regen im Messer beweist nicht, dass Wasser im Topf ankam: danach entscheidet die Bodenfeuchte.",
+    "es": "La lluvia solo aplaza el riego automático de una planta que recibe lluvia, nunca una dosis manual y nunca más allá del aplazamiento máximo. Lluvia en el pluviómetro no prueba que el agua llegara a la maceta: luego decide la humedad del suelo."
+  },
+  "rain_location": {
+    "en": "Location",
+    "ru": "Расположение",
+    "de": "Standort",
+    "es": "Ubicación"
+  },
+  "rain_loc_indoor": {
+    "en": "Indoor",
+    "ru": "В помещении",
+    "de": "Innen",
+    "es": "Interior"
+  },
+  "rain_loc_outdoor": {
+    "en": "Outdoor",
+    "ru": "На улице",
+    "de": "Außen",
+    "es": "Exterior"
+  },
+  "rain_loc_balcony_exposed": {
+    "en": "Balcony, exposed to rain",
+    "ru": "Балкон, открыт дождю",
+    "de": "Balkon, dem Regen ausgesetzt",
+    "es": "Balcón, expuesto a la lluvia"
+  },
+  "rain_loc_balcony_protected": {
+    "en": "Balcony, protected from rain",
+    "ru": "Балкон, под крышей",
+    "de": "Balkon, vor Regen geschützt",
+    "es": "Balcón, protegido de la lluvia"
+  },
+  "rain_loc_greenhouse": {
+    "en": "Greenhouse",
+    "ru": "Теплица",
+    "de": "Gewächshaus",
+    "es": "Invernadero"
+  },
+  "rain_loc_custom": {
+    "en": "Custom",
+    "ru": "Другое",
+    "de": "Andere",
+    "es": "Otra"
+  },
+  "rain_receives": {
+    "en": "Rain reaches this plant",
+    "ru": "На растение попадает дождь",
+    "de": "Regen erreicht diese Pflanze",
+    "es": "La lluvia llega a esta planta"
+  },
+  "rain_gauge": {
+    "en": "Rain gauge",
+    "ru": "Дождемер",
+    "de": "Regenmesser",
+    "es": "Pluviómetro"
+  },
+  "rain_no_gauge": {
+    "en": "None",
+    "ru": "Нет",
+    "de": "Keiner",
+    "es": "Ninguno"
+  },
+  "rain_f_rain_gap_minutes": {
+    "en": "Rain ends after no tip for, min",
+    "ru": "Дождь закончен после паузы без импульсов, мин",
+    "de": "Regen endet nach Pause ohne Kippung, min",
+    "es": "La lluvia termina tras una pausa sin vuelcos, min"
+  },
+  "rain_f_pause_after_minutes": {
+    "en": "Pause after rain, min",
+    "ru": "Пауза после дождя, мин",
+    "de": "Pause nach Regen, min",
+    "es": "Pausa tras la lluvia, min"
+  },
+  "rain_f_max_defer_minutes": {
+    "en": "Longest postponement, min",
+    "ru": "Максимальная отсрочка, мин",
+    "de": "Längste Verschiebung, min",
+    "es": "Aplazamiento máximo, min"
+  },
+  "rain_f_min_tips": {
+    "en": "Tips before it counts as rain",
+    "ru": "Импульсов до признания дождём",
+    "de": "Kippungen, bis es als Regen gilt",
+    "es": "Vuelcos para contar como lluvia"
+  },
+  "rain_f_stale_minutes": {
+    "en": "Gauge stale after, min",
+    "ru": "Данные устаревают через, мин",
+    "de": "Messer veraltet nach, min",
+    "es": "Pluviómetro obsoleto tras, min"
+  },
+  "rain_defer_not_applicable": {
+    "en": "Rain does not affect watering",
+    "ru": "Дождь не влияет на полив",
+    "de": "Regen beeinflusst das Gießen nicht",
+    "es": "La lluvia no afecta al riego"
+  },
+  "rain_defer_gauge_unavailable": {
+    "en": "Gauge unavailable: watering is not postponed",
+    "ru": "Дождемер недоступен: полив не откладывается",
+    "de": "Messer nicht verfügbar: Gießen wird nicht verschoben",
+    "es": "Pluviómetro no disponible: el riego no se aplaza"
+  },
+  "rain_defer_none": {
+    "en": "No recent rain: watering as usual",
+    "ru": "Дождя не было: полив как обычно",
+    "de": "Kein Regen: Gießen wie üblich",
+    "es": "Sin lluvia: riego normal"
+  },
+  "rain_defer_raining": {
+    "en": "Raining: automatic watering postponed",
+    "ru": "Идёт дождь: автополив отложен",
+    "de": "Regen: automatisches Gießen verschoben",
+    "es": "Llueve: riego automático aplazado"
+  },
+  "rain_defer_after_rain": {
+    "en": "After rain: automatic watering waits",
+    "ru": "После дождя: автополив ждёт",
+    "de": "Nach Regen: automatisches Gießen wartet",
+    "es": "Tras la lluvia: el riego automático espera"
+  },
+  "rain_defer_limit_reached": {
+    "en": "Postponement limit reached: soil decides",
+    "ru": "Предел отсрочки достигнут: решает влажность почвы",
+    "de": "Verschiebungsgrenze erreicht: der Boden entscheidet",
+    "es": "Límite de aplazamiento alcanzado: decide el suelo"
+  },
+  "rain_until": {
+    "en": "until",
+    "ru": "до",
+    "de": "bis",
+    "es": "hasta"
+  },
+  "rain_ev_started": {
+    "en": "Rain started",
+    "ru": "Начался дождь",
+    "de": "Regen begonnen",
+    "es": "Empezó a llover"
+  },
+  "rain_ev_ended": {
+    "en": "Rain ended",
+    "ru": "Дождь закончился",
+    "de": "Regen beendet",
+    "es": "Terminó la lluvia"
+  },
+  "rain_ev_fault": {
+    "en": "Rain gauge fault",
+    "ru": "Неисправность дождемера",
+    "de": "Regenmesserfehler",
+    "es": "Fallo del pluviómetro"
+  },
+  "rain_ev_postponed": {
+    "en": "Watering postponed: rain",
+    "ru": "Полив отложен из-за дождя",
+    "de": "Gießen verschoben: Regen",
+    "es": "Riego aplazado por lluvia"
+  },
+  "rain_ev_skipped": {
+    "en": "Watering skipped: rain",
+    "ru": "Полив пропущен из-за дождя",
+    "de": "Gießen ausgelassen: Regen",
+    "es": "Riego omitido por lluvia"
+  },
+  "rain_ev_resumed": {
+    "en": "Watering resumed",
+    "ru": "Полив возобновлён",
+    "de": "Gießen fortgesetzt",
+    "es": "Riego reanudado"
+  },
+  "rain_period": {
+    "en": "Rain",
+    "ru": "Дождь",
+    "de": "Regen",
+    "es": "Lluvia"
+  },
+  "rain_f_max_rate_mm_h": {
+    "en": "Jump of several tips faster than, mm/h, is not rain",
+    "ru": "Скачок из нескольких импульсов быстрее, мм/ч, не считается дождём",
+    "de": "Sprung mehrerer Kippungen schneller als, mm/h, ist kein Regen",
+    "es": "Salto de varios vuelcos más rápido que, mm/h, no es lluvia"
+  },
+  "rain_single_tip_note": {
+    "en": "With 1 tip a single tip counts as rain: a bumped gauge then postpones watering at most for the rain gap, never for the pause after rain.",
+    "ru": "При значении 1 один импульс считается дождём: случайный толчок дождемера отложит полив не дольше паузы без импульсов, без паузы после дождя.",
+    "de": "Bei 1 zählt eine einzelne Kippung als Regen: ein angestoßener Messer verschiebt das Gießen dann höchstens um die Regenpause, nie um die Pause nach Regen.",
+    "es": "Con 1, un solo vuelco cuenta como lluvia: un pluviómetro golpeado aplaza el riego como mucho el intervalo sin vuelcos, nunca la pausa tras la lluvia."
+  }
+}

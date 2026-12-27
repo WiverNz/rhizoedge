@@ -145,10 +145,79 @@ pub fn apply_to(caps: &mut Capabilities, p: PeripheralConfig) -> bool {
     *caps != before
 }
 
+/// What the injected faults do to the simulated components (MOD-12): read
+/// from the fault set in one place, by the names the CLI accepts, so the
+/// readings and the declared status use the same view. The physical models
+/// apply them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ComponentFaults {
+    /// The soil probe is unplugged: neither read nor declared.
+    pub soil_unplugged: bool,
+    /// The rain gauge is unplugged.
+    pub rain_unplugged: bool,
+    /// The load cell converter is unplugged.
+    pub scale_unplugged: bool,
+    /// The scale's own faults, for its model.
+    pub scale: crate::model::scale::ScaleFaults,
+    /// The grow lights' faults, for their model.
+    pub light: crate::model::light::LightFaults,
+}
+
+/// The fault names [`component_faults`] reads.
+pub const COMPONENT_FAULTS: [&str; 8] = [
+    "unplugged-soil",
+    "rain-gauge-unplugged",
+    "scale-unplugged",
+    "scale-overload",
+    "scale-unstable",
+    "lamp-dead",
+    "lamp-supply-off",
+    "light-sensor-covered",
+];
+
+/// The components' view of the injected faults.
+#[must_use]
+pub fn component_faults(faults: &crate::fault::FaultSet) -> ComponentFaults {
+    let on = |name| faults.is_enabled(name);
+    ComponentFaults {
+        soil_unplugged: on("unplugged-soil"),
+        rain_unplugged: on("rain-gauge-unplugged"),
+        scale_unplugged: on("scale-unplugged"),
+        scale: crate::model::scale::ScaleFaults {
+            overload: on("scale-overload"),
+            unstable: on("scale-unstable"),
+        },
+        light: crate::model::light::LightFaults {
+            lamp_dead: on("lamp-dead"),
+            supply_off: on("lamp-supply-off"),
+            sensor_covered: on("light-sensor-covered"),
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rhizo_board_resources::models::spec;
+
+    /// Every fault name the components read is one the CLI accepts, so a
+    /// misspelt name cannot silently never fire; and each switches its field.
+    #[test]
+    fn component_faults_are_real_cli_faults() {
+        use std::str::FromStr;
+        for name in COMPONENT_FAULTS {
+            let fault = crate::cli::Fault::from_str(name)
+                .or_else(|_| crate::cli::Fault::from_str(&format!("{name}:0.5")))
+                .unwrap_or_else(|_| panic!("{name} is no CLI fault"));
+            assert_eq!(fault.name(), name);
+            let set = crate::fault::FaultSet::from_flags(&[fault]);
+            assert_ne!(component_faults(&set), ComponentFaults::default(), "{name}");
+        }
+        assert_eq!(
+            component_faults(&crate::fault::FaultSet::from_flags(&[])),
+            ComponentFaults::default()
+        );
+    }
 
     /// Each row names a model of the shared table, groups are unique, and
     /// the I2C addresses are the datasheet ones, written here.

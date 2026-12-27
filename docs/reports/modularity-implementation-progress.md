@@ -25,10 +25,10 @@ this file.
 | MOD-09 | P1 | Done | Feature messages and scoped CSS |
 | MOD-10 | P1 | Partly | Pilot one reusable peripheral family |
 | MOD-11 | P1 | Done | Configuration service |
-| MOD-12 | P1 | Partly | Simulator behavior separated from registration |
-| MOD-13 | P1 | Partly | Typed hardware services and domain math |
+| MOD-12 | P1 | Done | Simulator behavior separated from registration |
+| MOD-13 | P1 | Done | Typed hardware services and domain math |
 | MOD-14 | P1 | Done | Schema evolution and write ownership decision |
-| MOD-15 | P1 | Partly | Feature-owned UI pages |
+| MOD-15 | P1 | Done | Feature-owned UI pages |
 | MOD-16 | P1 | Partly | Local alert rules and shared messages |
 | MOD-17 | P2 | Partly | Provider registry |
 | MOD-18 | P2 | Partly | Board tooling, scenarios, documentation, metrics |
@@ -199,7 +199,14 @@ Pilot: energy (220 keys, prefix `en_`, and the last section of `style.css`).
 - CSS: `ui/rhizo-ui/styles/energy.css` is loaded by `index.html` right after `style.css`, so
   the cascade order is unchanged. Trunk, the dashboard Dockerfile, its dockerignore and
   `bench-deploy.py` know the folder. A new page style adds a file and one `<link>` line.
-- Not done: other features still use the four language files; move them one at a time.
+- Step 2 (2026-12-28): six more features, one file each in `src/locales/features/`:
+  `firmware` (`fw_`, 113 keys), `scales` (`sc_`, 94), `battery` (`bt_`, 70), `rain`
+  (`rain_`, 54), `cameras` (`cam_`, 54), `lights` (`led_`, 32). The merged catalogs again
+  equal the four files at `HEAD` plus `energy.json` (3066 keys each); `check.py standard`
+  12 ok.
+- Still in the language files: shared words and prefixes used across pages (`pl_`, `o_`,
+  `h_`, `notice_`, `g_`, `c_`, `a_` and smaller ones). Moving those needs a decision per key
+  about which page owns it; the Hub's rule test reads `notice_` from the language files.
   Narrow-screen rendering was not re-checked beyond the unchanged cascade.
 
 ## MOD-10 - Pilot peripheral family
@@ -220,10 +227,22 @@ Pilot: SHT45 (fixed address, no state between readings).
   against datasheet addresses written in the test; a test-only SHT40 row reads through the
   same driver with no new kind or loop change.
 - Not hardware-verified: host fake-bus tests and both firmware images only; nothing flashed.
-- Open: VEML7700 (configure-once state), INA260 (several instances), HUSB238 and SEN0641
-  still have their own branches in `env.rs`; extend `FixedI2c` or add a second row type one
-  family at a time. Provisioning text (`provision.rs`) and remote mapping (`remote.rs`) still
-  name SHT45 directly. Build-time catalog projection was not attempted: the row is reviewed
+- Step 2 (2026-12-28): VEML7700 and HUSB238 moved to `drivers/veml7700.rs` and
+  `drivers/husb238.rs` and became rows. `FixedI2c.read` now gets the slot's `configured`
+  flag (the loop already clears it after a failed read), which covers the VEML7700's
+  configure-once step. Rows also carry `set`, `remote` and the console `usage`, and
+  `monitoring()` takes the `config.peripherals` class from the shared model table. The rows
+  now drive the two remote merges (`Peripherals::merged_remote` in `env.rs`, `remote::next`),
+  `needs_i2c`, the `provision <model> on|off` parser and the resource claims; their own
+  branches in those places are gone. Baseline
+  `veml7700_and_husb238_through_env_sensors_keep_their_behaviour` (configured once and again
+  after a failure, saturation suspect at full scale, PD contract, plain Type-C suspect,
+  faults with null) passed before and after. Declaration order changed: the rows are
+  declared together, so `usb-pd-0` now comes before `par-*` and `power-*` in capabilities;
+  nothing reads that order.
+- Open: INA260 (several instances, a configure step and an identity check) and SEN0641
+  (Modbus) keep their own branches; the console printout in `provision.rs` still lists the
+  fields by name. Build-time catalog projection was not attempted: the row is reviewed
   code checked against the model table, not generated.
 
 ## MOD-11 - Configuration composition (first step)
@@ -294,9 +313,15 @@ Family: the monitoring groups a peripherals block switches.
   changed flag), `a_hardware_change_during_a_dose_is_refused` (PAR readdress now refused as
   `watering`, same address not), `components::rows_agree_with_the_model_table` (models exist,
   datasheet addresses written in the test).
-- Open: physical models were already separate (`model/`); fault hooks and per-component
-  telemetry still live in `node.rs` and `telemetry.rs`. A new Boolean group still needs its
-  `SensorGroup` variant and `capabilities.rs` spec besides its `SWITCHED` row.
+- Step 2 (2026-12-28): `components::component_faults()` turns the fault set into
+  per-component faults (unplugged soil, rain gauge and scale, the scale's overload and
+  unstable, the lamps' three faults) in one place; the telemetry pass and the status both
+  use it instead of reading fault names themselves. `COMPONENT_FAULTS` lists the names and
+  `component_faults_are_real_cli_faults` checks each parses as a CLI fault and switches its
+  field, so a misspelt name fails. The telemetry pass still adds an unpowered rain gauge as
+  unplugged and the status does not, as before. 480 simulator tests pass (fixture drift).
+- Still open: a new Boolean group needs its `SensorGroup` variant and `capabilities.rs` spec
+  besides its `SWITCHED` row; per-component telemetry generation stays in `telemetry.rs`.
 
 ## MOD-13 - Domain scale math
 
@@ -308,10 +333,14 @@ Family: the monitoring groups a peripherals block switches.
   `masses(raws, cal, &Settings, tare)` wrapper. Settings, units, load cells, SQL and the JSON
   views (`reservoir`, `plant`) stay in the Hub.
 - Already done under MOD-03: the multi-write calibration acceptance is one transaction.
-- Not done: splitting `api/components.rs` into `hardware/{identity,validation,diff,...}`
-  and moving more multi-write operations into Storage. MOD-02 and MOD-07 removed the
-  repeated identity lookups and lists that motivated the split; a pure file move now buys
-  little, so do it when a feature needs one of those boundaries.
+- Step 2 (2026-12-28): `crates/hub/src/api/components.rs` is now `components/mod.rs` with
+  `checks.rs` (plan checks, gauge and excitation checks), `observed.rs` (the plan a Node
+  reports), `diff.rs` (pairing, changes, what a Node can confirm), `usb.rs` (`provision`
+  lines) and `configuration.rs` (plan to `peripherals` block). Pure move: functions became
+  `pub(super)`, `mod.rs` glob-imports them, the inline tests are unchanged. 575 Hub tests,
+  clippy, and the route-exposure matrix unchanged.
+- Not done: moving more multi-write operations into Storage; MOD-14 keeps the coordinated
+  writers, so this is now case by case.
 
 ## MOD-14 - Schema evolution and write ownership
 
@@ -343,9 +372,12 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 - `PAGES`: one row per address pattern (`{}` an id, a final `**` the rest) with the page it
   makes, in match order. `parse` matches the rows; `href` takes the first row that rebuilds
   the same page from its ids. Adding a page is one row for both directions.
-- Still separate, but compiler-checked exhaustive matches: `menu()`, the titles, and the
-  page dispatch in `manage.rs` (a new variant does not compile until each has an arm), plus
-  the menu entry in `dashboard.rs`. Moving pages into `features/` directories was not done.
+- Step 2 (2026-12-28): `DEVICE_SECTIONS` holds the sections of the devices menu with their
+  title keys; `dashboard.rs` builds the sub-navigation from it, so a section is listed once.
+  Test `device_sections_match_the_menu` (each section is its own menu entry, every page
+  below the devices names a section, no duplicates).
+- Still compiler-checked exhaustive matches, kept on purpose: `menu()`, the titles and the
+  page dispatch in `manage.rs`. Moving page code into `features/` directories was not done.
 - Pre-existing wasm clippy findings in `owner.rs` and `plant.rs` are unrelated and left.
 
 ## MOD-16 - Alert rule declaration
@@ -363,8 +395,10 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
   `scripts/check.py` lists `ui/rhizo-ui/src/locales/` as read by `rhizo-hub`.
 - A new rule is now: one `rules!` line, its evidence where the feature lives, its words in
   `delivery::label` and the UI catalogs; the test names whatever is missing.
-- Open: rules are not yet feature-owned modules (`rules/scale.rs` etc.); opening and recovery
-  logic stays in `notify.rs`, `evidence.rs` and `scales.rs`. Server and UI words are still two
+- Step 2 (2026-12-28): the power and energy rules (`power.energy_low`, `node.wake_failures`,
+  `power.budget`, `power.supply_range`, `power.gauge`) moved with their pass from `notify.rs`
+  into `notify/power.rs`, as the scale rules already live in `notify/scales.rs`.
+- Open: the component and node rules stay in `notify.rs` and `evidence.rs`. Server and UI words are still two
   sources (they differ in wording on purpose in places).
 
 ## MOD-17 - Provider registry
@@ -400,10 +434,14 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 - Change impact: `python scripts/change-impact.py [BASE]` prints changed paths by the
   audit's categories, packages, central hotspots, and whether the schema or the protocol
   reference changed. Advisory, never fails; tested by `scripts/test_change_impact.py`.
-- Not done: splitting `crates/scenarios/src/scenarios/mod.rs` (4,716 lines). It is a pure
-  move that must keep scenario ids and the three-shard split; do it as its own review with
-  the Docker scenario run (`check.py full`), which this session did not run. Generated
-  walkthrough consistency against the catalog was not added.
+- Scenario catalog (2026-12-28): the 42 scenario implementations moved out of
+  `crates/scenarios/src/scenarios/mod.rs` (4,716 lines) into family modules `telemetry`,
+  `watering`, `restart`, `cloud`, `isolation`, `reconciliation`, `battery`, `demo` (pure
+  move, each function now `pub(super)`). `mod.rs` keeps `Scenario`, shared helpers and
+  constants, the one catalogue (names and order checked identical against the old file),
+  `select` and the tests. Verified with `python scripts/check.py full`: 48 ok, Docker
+  scenario suite in three shards 468.8 s.
+- Not done: generated walkthrough consistency against the catalog.
 
 ## Verification log
 
@@ -429,20 +467,21 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-27 | MOD-16 | Hub nextest 574, clippy clean, `test_check.py`, bench deploy | ok; live journal catalog lists 41 rules |
 | 2026-12-27 | MOD-17 | Hub nextest 575, clippy clean, UI tests 70, `check.py standard` 34 ok, bench deploy | ok; live `channels` served |
 | 2026-12-27 | MOD-18 | contract test, new script tests, `check.py standard` | 38 ok (all script tests, exec-bit) |
+| 2026-12-28 | MOD-18 scenario split (and everything before) | `python scripts/check.py full` | 48 ok, incl. Docker scenarios (3 shards), full browser suite, Tauri, both firmware images |
+| 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
+| 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
+| 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
 | 2026-12-27 | MOD-06, MOD-07 | `cargo nextest run -p rhizo-hub`, `-p rhizo-board-resources`, node-app `--test board_resources`, UI wasm check | 572, 21, 6 passed; wasm check clean |
 
 ## Next
 
-Every item has its first slice in; the open parts are listed in each section. In priority
-order:
+All eighteen items have their main work in; each section lists what is deliberately left:
 
-1. MOD-18: split the scenario catalog, with `python scripts/check.py full` (Docker
-   scenarios, three shards) as its check.
-2. MOD-10: the next `env.rs` family (VEML7700 needs a configure-once row type).
-3. MOD-09: move further features' texts into `src/locales/features/`, one per change.
-4. MOD-15: page dispatch and menu from page-owned declarations; MOD-16: feature-owned rule
-   modules; MOD-12: per-component fault hooks; MOD-13: `api/components.rs` split when a
-   feature needs it.
+- MOD-06: the energy profile SQL CHECK (a new profile still edits the baseline).
+- MOD-09: shared word prefixes (`pl_`, `o_`, `h_`, `notice_`, ...) need an owner per key.
+- MOD-10: INA260 and SEN0641 keep their own branches in `env.rs`.
+- MOD-16: component and node rules stay in `notify.rs` and `evidence.rs`.
+- MOD-17: per-channel workers, settings and forms stay per channel on purpose.
+- MOD-18: generated walkthrough consistency.
 
-Not run in this session: `check.py full` (Docker scenarios, browser suite in full),
-hardware, flashing.
+Not run: hardware, flashing, physical verification.
