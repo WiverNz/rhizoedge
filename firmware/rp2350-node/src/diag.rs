@@ -104,11 +104,15 @@ fn read_reason(note: Option<u32>) -> &'static str {
         // (measured: an OTA restart after a wake read as deep_sleep), so the
         // sealed scratch words decide; a wake clears them when it reads them.
         "deep_sleep"
+    } else if chip.had_watchdog_reset_powman_async() {
+        // Only the clean start after a restart through the boot ROM resets
+        // POWMAN asynchronously (sleep.rs): a deliberate start.
+        "software"
     } else if chip.had_watchdog_reset_rsm()
         || chip.had_watchdog_reset_swcore()
         || chip.had_watchdog_reset_powman()
-        || chip.had_watchdog_reset_powman_async()
     {
+        // While this image runs a timeout resets POWMAN (sleep.rs).
         "watchdog"
     } else if chip.had_rescue() || chip.had_dp_reset_req() || chip.had_hzd_sys_reset_req() {
         "debugger"

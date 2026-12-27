@@ -293,7 +293,7 @@ pub fn enter(sleep_ms: u64, state: RtcSleepState, log: WakeLog) -> Refused {
     {
         *w = *v;
     }
-    power_down(sleep_ms, words)
+    power_down(sleep_ms, words, false)
 }
 
 /// Marks the scratch words of a console `sleeptest`: no sleep accounting
@@ -302,8 +302,8 @@ const TEST_MARK: u32 = 0x5eed_7e57;
 
 /// The console's `sleeptest`: the same power-down as [`enter`], at once, for
 /// the diagnosis of a wake (sleep.rs). Returns only when POWMAN refused.
-pub fn test_enter(sleep_ms: u64) -> Refused {
-    power_down(sleep_ms, [TEST_MARK; 8])
+pub fn test_enter(sleep_ms: u64, plain: bool) -> Refused {
+    power_down(sleep_ms, [TEST_MARK; 8], plain)
 }
 
 /// Every POWMAN register up to `INTS`, then the blocks a boot-ROM restart
@@ -335,14 +335,17 @@ fn dump_block(out: &mut alloc::string::String, name: &str, base: *const u32, len
     }
 }
 
-fn power_down(sleep_ms: u64, words: [u32; 8]) -> Refused {
+/// `plain`: wait in WFI with nothing that wakes the core, as the Pico SDK
+/// does; the hardware watchdog, still armed, is then the guard against a
+/// power-down that never comes.
+fn power_down(sleep_ms: u64, words: [u32; 8], plain: bool) -> Refused {
     if sleep_ms < MIN_SLEEP_MS {
         return Refused::TooShort;
     }
     cortex_m::interrupt::disable();
     line_low(crate::board::PUMP_GPIO);
     line_low(WL_ON_GPIO);
-    quiet();
+    quiet(!plain);
     park_core1();
 
     for (i, w) in words.iter().enumerate() {
@@ -389,6 +392,11 @@ fn power_down(sleep_ms: u64, words: [u32; 8]) -> Refused {
             unsafe { core::ptr::write_volatile(scratch(i), 0) };
         }
         return refused;
+    }
+    if plain {
+        loop {
+            cortex_m::asm::wfi();
+        }
     }
     // The power-down follows within microseconds of the processor sleeping.
     // Still running after 3000 SysTick periods means it did not happen:
@@ -440,7 +448,7 @@ const NVIC_ICPR: *mut u32 = 0xe000_e280 as *mut u32;
 /// never sleeps (the Pico SDK stops USB for the same reason): USB off with
 /// its pull-up, so the host sees a clean disconnect; every interrupt
 /// disabled and cleared; SysTick at 1 ms as the only wake of the WFI below.
-fn quiet() {
+fn quiet(systick: bool) {
     pac::USB.sie_ctrl().modify(|w| w.set_pullup_en(false));
     pac::USB.main_ctrl().modify(|w| w.set_controller_en(false));
     for i in 0..2 {
@@ -449,6 +457,14 @@ fn quiet() {
             core::ptr::write_volatile(NVIC_ICER.add(i), u32::MAX);
             core::ptr::write_volatile(NVIC_ICPR.add(i), u32::MAX);
         }
+    }
+    if !systick {
+        // SAFETY: SysTick off and its request cleared: nothing wakes the WFI.
+        unsafe {
+            core::ptr::write_volatile(SYST_CSR, 0);
+            core::ptr::write_volatile(SCB_ICSR, 1 << 25);
+        }
+        return;
     }
     let reload = embassy_rp::clocks::clk_sys_freq() / 1000 - 1;
     // SAFETY: SysTick registers; no handler runs with interrupts masked.
@@ -469,6 +485,55 @@ const NVIC_ISER: *mut u32 = 0xe000_e100 as *mut u32;
 const NVIC_ISPR: *mut u32 = 0xe000_e200 as *mut u32;
 /// The first IRQ no peripheral uses on the RP2350 (`SPARE_IRQ_0`).
 const DUMMY_IRQ: usize = 46;
+
+/// POWMAN.WDSEL: a watchdog reset puts POWMAN and its timer back to their
+/// defaults, resets the switched core and runs the power-on sequence:
+/// everything a power-on resets but the debug port and the double-tap flag.
+/// Latched as `HAD_WATCHDOG_RESET_POWMAN`.
+const POWMAN_WDSEL_RESET_POWMAN: u32 = 1 << 4;
+/// The same reset, without relying on `clk_ref`; latched apart, as
+/// `HAD_WATCHDOG_RESET_POWMAN_ASYNC`, which marks the clean start.
+const POWMAN_WDSEL_RESET_POWMAN_ASYNC: u32 = 1;
+
+/// A start after a restart through the watchdog that did not reset POWMAN:
+/// the boot ROM's restarts (picotool, BOOTSEL, the start after loading an
+/// image).
+///
+/// After such a start the first power-down of the core never completes: the
+/// core stops with its clocks gated and neither the AON alarm nor the
+/// watchdog brings it back, until the USB cable is unplugged (seen on the
+/// board eight times on 2026-12-27). Every register of POWMAN, the clocks,
+/// both oscillators and the power-on state machine reads the same as after a
+/// power-on, and neither the Pico SDK's sleep fix below, nor parking core 1,
+/// nor a software reset, nor a watchdog reset of the switched core alone
+/// cures it. A power-on does, and so does a watchdog reset that resets POWMAN
+/// too (measured on the board: the test sleep then woke). A power-on line,
+/// with software resets and wakes in it, is not affected.
+///
+/// So such a start restarts once more, through the watchdog with POWMAN
+/// reset asynchronously, which the reset reason reads as `software`. While
+/// the image runs, a watchdog timeout resets POWMAN too, so it never leaves
+/// that state; it reads as `watchdog`. The boot ROM's own restart into
+/// BOOTSEL needs the watchdog's scratch words, which a POWMAN reset clears:
+/// [`shallow_watchdog`] first. Call right after `diag::init`, before
+/// anything is driven: the pump line is still undriven and held low by its
+/// pull-down.
+pub fn clean_start() {
+    if pac::WATCHDOG.reason().read().0 != 0 {
+        write(ptr(pac::POWMAN.wdsel()), POWMAN_WDSEL_RESET_POWMAN_ASYNC);
+        pac::WATCHDOG.ctrl().write(|w| w.set_trigger(true));
+        loop {
+            cortex_m::asm::nop();
+        }
+    }
+    write(ptr(pac::POWMAN.wdsel()), POWMAN_WDSEL_RESET_POWMAN);
+}
+
+/// A watchdog reset that keeps POWMAN and the watchdog's scratch words, for
+/// the boot ROM's restart into BOOTSEL.
+pub fn shallow_watchdog() {
+    write(ptr(pac::POWMAN.wdsel()), 0);
+}
 
 /// The RP2350 sleep fix of the Pico SDK (`runtime_init_rp2350_sleep_fix`).
 ///

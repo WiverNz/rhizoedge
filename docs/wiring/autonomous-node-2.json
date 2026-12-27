@@ -32,28 +32,35 @@
     {
       "id": "esp2",
       "type": "esp",
-      "x": 520,
-      "y": 60,
+      "x": 1500,
+      "y": 0,
       "label": {
         "en": "ESP32-C3-DevKitM-1 board #2 (Node 2, monitoring only)",
         "ru": "ESP32-C3-DevKitM-1 плата #2 (Node 2, только мониторинг)"
       }
     },
     {
-      "id": "bank-cable",
-      "type": "usbCToC",
-      "x": 60,
-      "y": 60,
+      "id": "bank",
+      "type": "powerBank",
+      "x": 0,
+      "y": 0,
       "label": {
-        "en": "USB-C to USB-C cable from the power bank (ORDER-36)",
-        "ru": "Кабель USB-C - USB-C от power bank (ORDER-36)"
+        "en": "INIU P41-E2 (POWER-06); variant from the Amazon listing, label not checked",
+        "ru": "INIU P41-E2 (POWER-06); variant по описанию Amazon, маркировка не сверена"
+      },
+      "variant": {
+        "capacity": 10000,
+        "energy": 37,
+        "portWatts": 45,
+        "totalWatts": 15,
+        "inputWatts": 27
       }
     },
     {
       "id": "breakout",
       "type": "usbCBreakout",
-      "x": 220,
-      "y": 60,
+      "x": 760,
+      "y": 160,
       "label": {
         "en": "USB-C breakout (ORDER-44): 5.1 kOhm on CC asks the bank for 5 V",
         "ru": "USB-C breakout (ORDER-44): 5,1 кОм на CC запрашивают у банка 5 В"
@@ -62,8 +69,8 @@
     {
       "id": "meter",
       "type": "meter",
-      "x": 220,
-      "y": 320,
+      "x": 960,
+      "y": 520,
       "label": {
         "en": "PeakTech P 4390, in series on VBUS for current, across 5V/GND for voltage",
         "ru": "PeakTech P 4390: последовательно в VBUS для тока, параллельно 5V/GND для напряжения"
@@ -72,8 +79,8 @@
     {
       "id": "R_LOAD",
       "type": "resistor",
-      "x": 60,
-      "y": 320,
+      "x": 1220,
+      "y": 560,
       "label": {
         "en": "Test load: 1/4 W resistors from the kit (PROTO-02), measured unpowered first",
         "ru": "Тестовая нагрузка: резисторы 1/4 Вт из набора (PROTO-02), сначала измерить без питания"
@@ -82,8 +89,8 @@
     {
       "id": "picoscope",
       "type": "pico",
-      "x": 60,
-      "y": 470,
+      "x": 0,
+      "y": 520,
       "label": {
         "en": "PicoScope 2205A (TEST-01), channel A on VBUS; the DHO814 does the same with deeper memory",
         "ru": "PicoScope 2205A (TEST-01), канал A на VBUS; DHO814 делает то же с большей памятью"
@@ -92,8 +99,8 @@
     {
       "id": "P1",
       "type": "probe",
-      "x": 220,
-      "y": 470,
+      "x": 960,
+      "y": 920,
       "label": {
         "en": "Passive probe x10",
         "ru": "Пассивный щуп x10"
@@ -102,8 +109,8 @@
     {
       "id": "ina",
       "type": "ina260",
-      "x": 420,
-      "y": 320,
+      "x": 1320,
+      "y": 520,
       "label": {
         "en": "INA260 (MON-01), optional: VIN+ from VBUS, VIN- to the board's 5V",
         "ru": "INA260 (MON-01), по желанию: VIN+ от VBUS, VIN- к 5V платы"
@@ -113,15 +120,14 @@
   "wires": [
     {
       "id": "bank",
-      "from": "bank-cable:USB",
+      "from": "bank:C1",
       "to": "breakout:USB",
       "color": "#94a3b8",
       "kind": "lead",
       "label": {
-        "en": "Power bank output to the breakout",
-        "ru": "Выход power bank на breakout"
-      },
-      "evidence": "unverified"
+        "en": "USB-C to USB-C cable (ORDER-36) from bank port C1 to the breakout",
+        "ru": "Кабель USB-C - USB-C (ORDER-36) от порта C1 банка к breakout"
+      }
     },
     {
       "id": "vbus-ma",
@@ -132,8 +138,7 @@
       "label": {
         "en": "VBUS into the meter's mA socket (series)",
         "ru": "VBUS в гнездо mA мультиметра (последовательно)"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "com-5v",
@@ -144,8 +149,7 @@
       "label": {
         "en": "Meter COM to the board's 5V pin: the current flows through the meter",
         "ru": "COM мультиметра к выводу 5V платы: ток идёт через прибор"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "gnd",
@@ -156,8 +160,7 @@
       "label": {
         "en": "GND of the breakout to the board's GND",
         "ru": "GND breakout к GND платы"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "v-probe",
@@ -168,8 +171,7 @@
       "label": {
         "en": "Voltage only: VΩ to 5V (meter in V mode, not in series)",
         "ru": "Только напряжение: VΩ к 5V (прибор в режиме V, не последовательно)"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "v-com",
@@ -180,8 +182,7 @@
       "label": {
         "en": "Voltage only: COM to GND",
         "ru": "Только напряжение: COM к GND"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "load-r",
@@ -192,8 +193,7 @@
       "label": {
         "en": "Load sweep: meter COM to the resistor load",
         "ru": "Нагрузка: COM мультиметра к резистору"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "load-gnd",
@@ -204,8 +204,7 @@
       "label": {
         "en": "Load sweep: resistor to GND of the breakout",
         "ru": "Нагрузка: резистор к GND breakout"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "scope-a",
@@ -216,8 +215,7 @@
       "label": {
         "en": "Probe to channel A",
         "ru": "Щуп к каналу A"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "scope-tip",
@@ -228,8 +226,7 @@
       "label": {
         "en": "Probe tip on VBUS",
         "ru": "Наконечник щупа на VBUS"
-      },
-      "evidence": "unverified"
+      }
     },
     {
       "id": "scope-gnd",
@@ -240,8 +237,7 @@
       "label": {
         "en": "Probe ground clip on GND of the breakout only",
         "ru": "Земля щупа только на GND breakout"
-      },
-      "evidence": "unverified"
+      }
     }
   ],
   "steps": [
@@ -804,6 +800,6 @@
       "completableBy": "person"
     }
   ],
-  "createdAt": "2026-12-27T12:59:08.000Z",
-  "updatedAt": "2026-12-27T12:59:08.000Z"
+  "createdAt": "2026-12-27T13:49:20.000Z",
+  "updatedAt": "2026-12-27T13:49:20.000Z"
 }

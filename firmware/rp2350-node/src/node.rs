@@ -320,6 +320,8 @@ impl Node {
                 // Restart, diagnostics and log level; updates are refused
                 // (one slot, no update client: manage.rs).
                 commands.push(String::from("manage"));
+                // The status LED flashes on request (led.rs).
+                commands.push(String::from("identify"));
                 if crate::camera::running() {
                     commands.push(alloc::string::String::from("camera"));
                 }
@@ -590,6 +592,7 @@ pub async fn session(
             }
         }
         keep_awake(node, now_mono);
+        indicate(node, true);
         for id in take_acked() {
             node.wake.acknowledged(u32::from(id), now_mono);
         }
@@ -710,6 +713,7 @@ async fn announce_sleep(
     inbox: &mut Vec<Inbound>,
     now_mono: u64,
 ) -> Result<bool, SessionError> {
+    crate::led::event(rhizo_node_app::indicator::Event::EnteringSleep);
     let mut status = node.status(now_mono);
     status.status = NodeStatusValue::Offline;
     status.reason = Some(String::from("sleeping"));
@@ -786,6 +790,7 @@ pub async fn sleep(node: &mut Node) {
     }
     node.lights.all_off();
     node.pump.off();
+    crate::led::sleeping();
     let seconds = config::wake_interval_seconds(&node.state);
     let report = node.wake.report();
     log::info!(
@@ -837,6 +842,18 @@ async fn publish_result(
     Ok(())
 }
 
+/// The one snapshot the status LED gets (led.rs), on every pass of a loop.
+pub fn indicate(node: &Node, connected: bool) {
+    let inputs = node.gate_inputs(monotonic_ms());
+    crate::led::health(rhizo_node_app::indicator::Health {
+        connected,
+        recoverable: node.config_rejected.is_some() || node.wake.report().failed_streak >= 2,
+        critical: inputs.pump_faulted
+            || inputs.leak == rhizo_mqtt_contract::safety::LeakState::Detected,
+        pump_active: false,
+    });
+}
+
 /// Handles one water dose end to end: the gate, the pump and the result.
 async fn run_water(
     node: &mut Node,
@@ -848,6 +865,7 @@ async fn run_water(
     let started = monotonic_ms();
     // Watering first: no picture while this runs (camera.rs).
     crate::camera::dose(true);
+    crate::led::dose_starts().await;
     let handled = handle_water(
         &mut node.state,
         &mut node.nvs,
@@ -856,6 +874,7 @@ async fn run_water(
         &inputs,
     );
     crate::camera::dose(false);
+    crate::led::dose_ended();
     log::info!(
         "water: {:?} {:?} ran={} took_ms={}",
         handled.result.status,
@@ -1070,6 +1089,7 @@ async fn manage(
                 restart(node, "update installed").await;
             }
         }
+        Decision::Identify => crate::led::identify(),
         Decision::Diagnostics => {
             let answer = node.manage.diagnostics(
                 cmd,

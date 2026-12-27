@@ -24,6 +24,7 @@ mod console;
 mod diag;
 mod download;
 mod hw;
+mod led;
 mod manage;
 mod node;
 mod ota;
@@ -137,6 +138,8 @@ async fn main(spawner: Spawner) {
     sleep::rp2350_sleep_fix();
     // Why this start happened, read before anything can leave a new note.
     diag::init();
+    // After a restart through the watchdog: one more, a clean one (sleep.rs).
+    sleep::clean_start();
 
     // 1. The pump, at the stop pulse, before anything else.
     let mut board = board::take(board::Units {
@@ -236,6 +239,15 @@ async fn main(spawner: Spawner) {
     let wake_reason = sleep::wake_reason(&retained);
     let aon_now = sleep::aon_ms();
     let timer_wake = wake_reason == rhizo_mqtt_contract::payload::WakeReason::Timer;
+    // The status LED (led.rs): it lights once the radio runs.
+    led::init(state.provisioning.indicator.unwrap_or_default());
+    led::event(if diag::reset_reason() == "watchdog" {
+        rhizo_node_app::indicator::Event::WatchdogReset
+    } else if timer_wake {
+        rhizo_node_app::indicator::Event::Wake
+    } else {
+        rhizo_node_app::indicator::Event::ColdBoot
+    });
     let slept_ms = timer_wake.then(|| aon_now.saturating_sub(retained.sleep.slept_at_ms));
     let credited = rhizo_node_app::budget::restore_sleep_accounting(
         &mut state,
@@ -291,6 +303,10 @@ async fn main(spawner: Spawner) {
         .set_power_management(cyw43::PowerManagementMode::PowerSave)
         .await;
     let mac = control.address().await;
+    // The network and the status LED share the radio's control channel.
+    static RADIO_CONTROL: StaticCell<led::Radio> = StaticCell::new();
+    let control: &'static led::Radio = RADIO_CONTROL.init(embassy_sync::mutex::Mutex::new(control));
+    spawner.spawn(led::task(control).unwrap_or_else(|_| unreachable!()));
     BOOTED.store(true, core::sync::atomic::Ordering::Relaxed);
     log::info!("radio up after {} ms", hw::monotonic_ms());
     let Some(node_id) = rhizo_node_app::identity::resolve(&state, mac) else {
@@ -462,6 +478,9 @@ async fn main(spawner: Spawner) {
         node.wake.report()
     );
 
+    if !timer_wake {
+        led::event(rhizo_node_app::indicator::Event::Ready);
+    }
     let mut attempt = 0u32;
     let mut next_sample_ms = 0u64;
     loop {
@@ -475,7 +494,7 @@ async fn main(spawner: Spawner) {
         // `cyw43` 0.7 turns into a panic (seen on the board): join only when
         // the link is down.
         node::keep_awake(&mut node, hw::monotonic_ms());
-        let joined = stack.is_link_up() || control.join(&ssid, options).await.is_ok();
+        let joined = stack.is_link_up() || control.lock().await.join(&ssid, options).await.is_ok();
         let mut slept = false;
         if joined {
             if with_timeout(Duration::from_secs(20), stack.wait_config_up())
@@ -483,7 +502,7 @@ async fn main(spawner: Spawner) {
                 .is_ok()
             {
                 node.wake.wifi_up(hw::monotonic_ms());
-                node.rssi_dbm = i16::try_from(control.get_rssi().await).ok();
+                node.rssi_dbm = i16::try_from(control.lock().await.get_rssi().await).ok();
                 node.ipv4 = stack.config_v4().map(|c| c.address.address());
                 log::info!(
                     "wifi up, rssi {:?} dBm, address {:?}",
@@ -528,6 +547,7 @@ async fn main(spawner: Spawner) {
         }
         let until = hw::monotonic_ms().saturating_add(backoff_ms);
         while hw::monotonic_ms() < until {
+            node::indicate(&node, false);
             node::sample_offline(&mut node, &mut next_sample_ms);
             Timer::after_millis(250).await;
         }

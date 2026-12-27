@@ -6,7 +6,9 @@
 //! (the recovery path without the button), `reboot` restarts, `watchdog-test`
 //! stalls the loop until the hardware watchdog resets the chip, all with the
 //! pump line low first, `powman` prints every POWMAN register,
-//! `sleeptest <s>` powers the core down at once for `s` seconds (the
+//! `identify` flashes the status LED for 15 s, `ledtest` plays every LED
+//! pattern once with its name in the log, `sleeptest <s> [plain]` powers the
+//! core down at once for `s` seconds (the
 //! diagnosis of the wake), and `log` prints the newest kept lines again (those
 //! before a terminal was open included).
 //!
@@ -111,7 +113,9 @@ pub async fn serial_task(class: CdcAcmClass<'static, Driver<'static, USB>>) -> !
                         Some(Local::Log) => replay(),
                         Some(Local::WatchdogTest) => watchdog_test(),
                         Some(Local::Powman) => powman(),
-                        Some(Local::SleepTest(seconds)) => sleep_test(seconds).await,
+                        Some(Local::Identify) => crate::led::identify(),
+                        Some(Local::LedTest) => crate::led::demo().await,
+                        Some(Local::SleepTest(seconds, plain)) => sleep_test(seconds, plain).await,
                         None => LINES.send(text).await,
                     }
                 }
@@ -132,7 +136,9 @@ enum Local {
     Log,
     WatchdogTest,
     Powman,
-    SleepTest(u32),
+    Identify,
+    LedTest,
+    SleepTest(u32, bool),
 }
 
 fn local_command(line: &str) -> Option<Local> {
@@ -142,11 +148,18 @@ fn local_command(line: &str) -> Option<Local> {
         "log" => Some(Local::Log),
         "watchdog-test" => Some(Local::WatchdogTest),
         "powman" => Some(Local::Powman),
-        other => other
-            .strip_prefix("sleeptest ")
-            .and_then(|n| n.trim().parse().ok())
-            .filter(|n| (1..=600).contains(n))
-            .map(Local::SleepTest),
+        "identify" => Some(Local::Identify),
+        "ledtest" => Some(Local::LedTest),
+        other => {
+            let mut words = other.strip_prefix("sleeptest ")?.split_whitespace();
+            let seconds: u32 = words.next()?.parse().ok().filter(|n| (1..=600).contains(n))?;
+            let plain = match words.next() {
+                None => false,
+                Some("plain") => true,
+                Some(_) => return None,
+            };
+            Some(Local::SleepTest(seconds, plain))
+        }
     }
 }
 
@@ -170,13 +183,14 @@ fn powman() {
 /// A deep sleep of `seconds` at once, pump line low first, outside the wake
 /// machine: the diagnosis of the wake itself (sleep.rs). The Hub sees an
 /// unannounced disconnect. A refusal by POWMAN restarts.
-async fn sleep_test(seconds: u32) -> ! {
+async fn sleep_test(seconds: u32, plain: bool) -> ! {
     crate::hw::pump_line_low(crate::board::PUMP_GPIO);
     match crate::sleep::alarm_self_test() {
         Ok(()) => {
-            log::warn!("console: sleeptest {seconds} s");
+            log::warn!("console: sleeptest {seconds} s{}", if plain { " plain" } else { "" });
             embassy_time::Timer::after_millis(300).await;
-            let refused = crate::sleep::test_enter(u64::from(seconds) * 1000);
+            rhizo_node_app::ports::Watchdog::feed(&mut crate::hw::HwWatchdog);
+            let refused = crate::sleep::test_enter(u64::from(seconds) * 1000, plain);
             crate::diag::note(crate::diag::Restart::Software, "sleeptest refused");
             log::error!("sleeptest refused: {refused:?}; restarting");
         }
@@ -215,6 +229,7 @@ async fn restart(bootsel: bool) -> ! {
     embassy_time::Timer::after_millis(300).await;
     if bootsel {
         crate::diag::clear_running();
+        crate::sleep::shallow_watchdog();
         embassy_rp::rom_data::reset_to_usb_boot(0, 0);
     }
     cortex_m::peripheral::SCB::sys_reset()
