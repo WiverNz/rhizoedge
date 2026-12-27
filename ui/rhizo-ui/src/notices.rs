@@ -57,7 +57,7 @@ fn action(path: String, data: Value, l: Live<Value>, status: RwSignal<String>) {
 pub fn Bell(ctx: Ctx) -> impl IntoView {
     let l = live(ctx, "/notifications");
     view! {<a href="#/notifications" title=move||l.data.get().map(|v|rows(&v["items"]).iter().take(3).map(title).collect::<Vec<_>>().join("\n"))>
-    "🔔 "{t("notice_center")}" "{move||l.data.get().map(|v|v["unread"].to_string())}</a>}
+    {crate::nav_icons::nav_icon(crate::nav_icons::NavIcon::Bell)}{t("notice_center")}" "{move||l.data.get().map(|v|v["unread"].to_string())}</a>}
 }
 
 #[component]

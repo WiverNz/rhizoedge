@@ -352,6 +352,10 @@ a { color: var(--strong) }
 .tabs a { padding: 6px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px }
 .tabs a:hover { background: var(--note-wash) }
 .tabs a[aria-current] { color: var(--on-strong); background: var(--strong) }
+/* The main menu's icons: one size and line, in the item's own colour. */
+.top .tabs a { display: inline-flex; align-items: center; gap: 6px }
+.nav-icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round }
 /* The pages of the devices, under the entry they belong to. */
 .tabs.sub { gap: 0 18px; padding: 0 2px; border-bottom: 1px solid var(--line) }
 .tabs.sub a { padding: 8px 2px 6px; border-bottom: 2px solid transparent; border-radius: 0 }
@@ -577,7 +581,8 @@ footer { margin-top: 18px }
   .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
   .tabs a, .tabs button { flex: none }
   .top .tabs { justify-content: space-between; gap: 0 }
-  .top .tabs a { padding: 7px 6px; font-size: 13px }
+  .top .tabs a { padding: 7px 6px; font-size: 13px; gap: 4px }
+  .nav-icon { width: 14px; height: 14px }
   .items { grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 8px }
   .species .shot { height: 110px }
   .large { width: 200px; height: 200px }

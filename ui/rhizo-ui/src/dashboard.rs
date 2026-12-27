@@ -829,9 +829,9 @@ fn address() -> Route {
 fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
     let menu = Memo::new(move |_| route.get().menu());
     let current = move |target: Route| move || menu.with(|m| m.0 == target).then_some("true");
-    let tab = move |target: Route, name: &'static str| {
+    let tab = move |target: Route, name: &'static str, icon: crate::nav_icons::NavIcon| {
         let href = target.href();
-        view! { <a href=href aria-current=current(target)>{t(name)}</a> }
+        view! { <a href=href aria-current=current(target)>{crate::nav_icons::nav_icon(icon)}{t(name)}</a> }
     };
     let below = move |target: Route, name: &'static str| {
         let href = target.href();
@@ -851,12 +851,12 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
                 _ => t("h_devices"),
             }}</h1>
             <nav class="tabs" aria-label=t("h_pages")>
-                {tab(Route::Telemetry, "title")}
-                {tab(Route::Plants, "h_plants")}
-                {tab(Route::Hub, "h_devices")}
-                {tab(Route::Activity, "a_title")}
+                {tab(Route::Telemetry, "title", crate::nav_icons::NavIcon::Chart)}
+                {tab(Route::Plants, "h_plants", crate::nav_icons::NavIcon::Sprout)}
+                {tab(Route::Hub, "h_devices", crate::nav_icons::NavIcon::Cpu)}
+                {tab(Route::Activity, "a_title", crate::nav_icons::NavIcon::Activity)}
                 <crate::notices::Bell ctx attr:aria-current=current(Route::Notifications)/>
-                {tab(Route::Settings, "h_settings")}
+                {tab(Route::Settings, "h_settings", crate::nav_icons::NavIcon::Settings)}
             </nav>
             <crate::manage::StopPumps/>
         </header>
