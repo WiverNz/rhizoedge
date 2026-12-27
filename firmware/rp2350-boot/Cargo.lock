@@ -927,7 +927,7 @@ dependencies = [
 
 [[package]]
 name = "rp2350-boot"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",

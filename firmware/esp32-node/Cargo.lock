@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "esp32-node"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "embedded-graphics",
  "embedded-svc",
@@ -1329,18 +1329,18 @@ dependencies = [
 
 [[package]]
 name = "rhizo-board-resources"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rhizo-build-info"
-version = "0.1.11"
+version = "0.1.12"
 
 [[package]]
 name = "rhizo-firmware"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "ed25519-compact",
  "rhizo-mqtt-contract",
@@ -1352,7 +1352,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-mqtt-contract"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "serde",
  "serde_json",
@@ -1361,7 +1361,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-node-app"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "embedded-graphics",
  "rhizo-board-resources",
@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-policy"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "rhizo-mqtt-contract",
  "serde",
