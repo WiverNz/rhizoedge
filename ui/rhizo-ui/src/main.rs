@@ -23,6 +23,8 @@ mod dashboard;
 #[cfg(target_arch = "wasm32")]
 mod diagram;
 #[cfg(target_arch = "wasm32")]
+mod energy_view;
+#[cfg(target_arch = "wasm32")]
 mod events;
 #[cfg(target_arch = "wasm32")]
 mod firmware_view;

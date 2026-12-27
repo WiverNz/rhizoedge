@@ -1086,3 +1086,23 @@ CREATE TABLE dose_checks (
     PRIMARY KEY (command_id, component_id)
 );
 CREATE INDEX idx_dose_checks_node ON dose_checks(node_id, checked_at);
+-- Power profile, power source and maintenance of one Node (PRD 210, ADR-035).
+-- A Node without a row keeps the configuration it has: nothing is published
+-- for it until the owner chooses a profile. `settings` and `source` are the
+-- JSON of rhizo_domain::energy::{Settings, Source}, validated by the API.
+-- Maintenance is requested, starts when the Node is next seen connected and
+-- ends at started + minutes, or when the request expires unanswered.
+CREATE TABLE node_power (
+    node_id TEXT PRIMARY KEY,
+    profile TEXT NOT NULL CHECK (profile IN ('performance', 'balanced', 'eco', 'ultra_low_power', 'adaptive', 'custom')),
+    settings TEXT NOT NULL,
+    source TEXT,
+    energy_state TEXT NOT NULL DEFAULT 'unknown' CHECK (energy_state IN ('unknown', 'normal', 'energy_saving', 'low', 'critical', 'recovery')),
+    applied_interval_seconds INTEGER,
+    adaptive_changed_at INTEGER,
+    maintenance_requested_at INTEGER,
+    maintenance_minutes INTEGER CHECK (maintenance_minutes IS NULL OR maintenance_minutes BETWEEN 5 AND 240),
+    maintenance_started_at INTEGER,
+    maintenance_expires_at INTEGER,
+    updated_at INTEGER NOT NULL
+);

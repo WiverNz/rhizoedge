@@ -152,6 +152,7 @@ One PRD per milestone, and one more for Node management.
 | [180](prd/180-plant-camera-and-vision.md) | M13 | Plant camera, photo diary and AI advice |
 | [190](prd/190-rain-and-weather-aware-watering.md) | M13 | Rain gauge SEN0575, plant location, rain-aware watering |
 | [200](prd/200-universal-esp32-s3-node-and-node-camera.md) | M13 | Universal ESP32-S3 Node and the Node camera |
+| [210](prd/210-power-management-and-autonomy.md) | M13 | Power management and autonomous operation |
 
 ## Operations
 

@@ -1,0 +1,495 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Autonomous Node 2 on a USB power bank",
+    "ru": "Автономный Node 2 от USB power bank"
+  },
+  "description": {
+    "en": "Second ESP32-C3-DevKitM-1 as a monitoring Node on a power bank, away from the PC: flashing, setup through the Hub, power bank and sleep checks, measurements, recovery and long run (PRD 210, M13-058). Nothing here is verified yet.",
+    "ru": "Вторая ESP32-C3-DevKitM-1 как Node мониторинга от power bank вдали от ПК: прошивка, настройка через Hub, проверки банка и сна, измерения, восстановление и длительная работа (PRD 210, M13-058). Ничего ещё не проверено."
+  },
+  "verification": {
+    "en": "Proposed 2026-12-27. Not built, not measured. The canonical bench (node-579814) stays unchanged.",
+    "ru": "Предложено 2026-12-27. Не собрано, не измерено. Канонический стенд (node-579814) не меняется."
+  },
+  "warnings": [
+    {
+      "en": "Never feed the 5V pin and the USB socket at the same time.",
+      "ru": "Никогда не питайте одновременно вывод 5V и разъём USB."
+    },
+    {
+      "en": "A meter in a current mode goes in series only. Across a supply it shorts it and blows the meter's fuse.",
+      "ru": "Прибор в режиме тока только последовательно. Параллельно источнику он его закоротит и сожжёт предохранитель прибора."
+    },
+    {
+      "en": "No pump and no lights on this Node: the Hub refuses sleeping profiles while either is set up.",
+      "ru": "Без насоса и освещения на этом Node: Hub отклоняет профили со сном, пока они настроены."
+    }
+  ],
+  "power": "off",
+  "devices": [
+    {
+      "id": "esp2",
+      "type": "esp",
+      "x": 520,
+      "y": 60,
+      "label": {
+        "en": "ESP32-C3-DevKitM-1 board #2 (Node 2, monitoring only)",
+        "ru": "ESP32-C3-DevKitM-1 плата #2 (Node 2, только мониторинг)"
+      }
+    },
+    {
+      "id": "bank-cable",
+      "type": "usbCToC",
+      "x": 60,
+      "y": 60,
+      "label": {
+        "en": "USB-C to USB-C cable from the power bank (ORDER-36)",
+        "ru": "Кабель USB-C - USB-C от power bank (ORDER-36)"
+      }
+    },
+    {
+      "id": "breakout",
+      "type": "usbCBreakout",
+      "x": 220,
+      "y": 60,
+      "label": {
+        "en": "USB-C breakout (ORDER-44): 5.1 kOhm on CC asks the bank for 5 V",
+        "ru": "USB-C breakout (ORDER-44): 5,1 кОм на CC запрашивают у банка 5 В"
+      }
+    },
+    {
+      "id": "meter",
+      "type": "meter",
+      "x": 220,
+      "y": 320,
+      "label": {
+        "en": "PeakTech P 4390, in series on VBUS for current, across 5V/GND for voltage",
+        "ru": "PeakTech P 4390: последовательно в VBUS для тока, параллельно 5V/GND для напряжения"
+      }
+    },
+    {
+      "id": "ina",
+      "type": "ina260",
+      "x": 420,
+      "y": 320,
+      "label": {
+        "en": "INA260 (MON-01), optional: VIN+ from VBUS, VIN- to the board's 5V",
+        "ru": "INA260 (MON-01), по желанию: VIN+ от VBUS, VIN- к 5V платы"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "bank",
+      "from": "bank-cable:USB",
+      "to": "breakout:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "Power bank output to the breakout",
+        "ru": "Выход power bank на breakout"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "vbus-ma",
+      "from": "breakout:VBUS",
+      "to": "meter:mA",
+      "color": "#ef4444",
+      "kind": "lead",
+      "label": {
+        "en": "VBUS into the meter's mA socket (series)",
+        "ru": "VBUS в гнездо mA мультиметра (последовательно)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "com-5v",
+      "from": "meter:COM",
+      "to": "esp2:J1.13",
+      "color": "#ef4444",
+      "kind": "lead",
+      "label": {
+        "en": "Meter COM to the board's 5V pin: the current flows through the meter",
+        "ru": "COM мультиметра к выводу 5V платы: ток идёт через прибор"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "gnd",
+      "from": "breakout:GND",
+      "to": "esp2:J1.15",
+      "color": "#111827",
+      "kind": "lead",
+      "label": {
+        "en": "GND of the breakout to the board's GND",
+        "ru": "GND breakout к GND платы"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "v-probe",
+      "from": "meter:VΩ",
+      "to": "esp2:J1.14",
+      "color": "#f59e0b",
+      "kind": "lead",
+      "label": {
+        "en": "Voltage only: VΩ to 5V (meter in V mode, not in series)",
+        "ru": "Только напряжение: VΩ к 5V (прибор в режиме V, не последовательно)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "v-com",
+      "from": "meter:COM",
+      "to": "esp2:J1.12",
+      "color": "#111827",
+      "kind": "lead",
+      "label": {
+        "en": "Voltage only: COM to GND",
+        "ru": "Только напряжение: COM к GND"
+      },
+      "evidence": "unverified"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Choose the board and the power bank",
+        "ru": "Выбор платы и power bank"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Board #2 of the two ESP32-C3-DevKitM-1 (MCU-01). Write down the power bank's model, capacity in mAh and Wh, and whether its manual names a low-current or always-on mode. A USB-C output is needed for the measurement breakout; a USB-A only bank can power the Node but not be measured in series with what is on hand.",
+        "ru": "Плата #2 из двух ESP32-C3-DevKitM-1 (MCU-01). Запишите модель power bank, ёмкость в мА·ч и Вт·ч и есть ли по инструкции режим малого тока или always-on. Для измерительного breakout нужен выход USB-C; банк только с USB-A может питать Node, но последовательно его имеющимися средствами не измерить."
+      },
+      "expected": {
+        "en": "Board and bank chosen; their data are entered on the Node's Energy page later.",
+        "ru": "Плата и банк выбраны; данные вносятся позже на странице Energy этого Node."
+      },
+      "stop": {
+        "en": "No power bank on hand: stop, nothing else in this walkthrough applies.",
+        "ru": "Нет power bank: остановитесь, остальные шаги не применимы."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "First flash over USB",
+        "ru": "Первая прошивка по USB"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Board #2 on the PC by USB (Micro-B data cable). Run the status check, then flash the current esp32-node image as firmware/README.md describes (`esp-flash.py backup`, then `flash`).",
+        "ru": "Плата #2 подключена к ПК по USB (Micro-B с данными). Выполните проверку состояния, затем прошейте текущий образ esp32-node по firmware/README.md (`esp-flash.py backup`, затем `flash`)."
+      },
+      "expected": {
+        "en": "The image boots; its serial log shows the Node id.",
+        "ru": "Образ загружается; в журнале порта виден id Node."
+      },
+      "stop": {
+        "en": "Status check not READY, or flashing fails: follow the README, do not retry blindly.",
+        "ru": "Проверка состояния не READY или прошивка не удалась: действуйте по README, без слепых повторов."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Provision Wi-Fi and MQTT",
+        "ru": "Настройка Wi-Fi и MQTT"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Over the serial console: Wi-Fi, broker, the Node's MQTT account; leave the pump unprovisioned. Keep the service window on (default): it is what lets the Hub put the Node to sleep and what bounds that sleep.",
+        "ru": "Через консоль: Wi-Fi, брокер, учётная запись MQTT; насос не настраивать. Сервисное окно оставить включённым (по умолчанию): именно оно позволяет Hub усыплять Node и ограничивает сон."
+      },
+      "expected": {
+        "en": "The Node appears in the Hub under Nodes; on its Energy page deep sleep is offered (sleep limits reported).",
+        "ru": "Node появляется в Hub в разделе Nodes; на его странице Energy доступен глубокий сон (сообщены ограничения сна)."
+      },
+      "stop": {
+        "en": "Energy page says the Node reports no sleep limits: the service window is off; turn it on over the cable.",
+        "ru": "Страница Energy пишет, что Node не сообщает ограничений сна: сервисное окно выключено; включите по кабелю."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Connect sensors (power off)",
+        "ru": "Подключение датчиков (без питания)"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Unplug USB first. Optional I2C sensors on SDA GPIO3 / SCL GPIO2 at 3.3 V (SHT45, VEML7700 when delivered), as bring-up.md shows. The SEN0601 needs a second DFR0845, which is not on hand; the one fitted belongs to node-579814. Leave the OLED off: it draws current all the time.",
+        "ru": "Сначала отключите USB. Необязательные I2C-датчики на SDA GPIO3 / SCL GPIO2 при 3,3 В (SHT45, VEML7700 после поставки), как в bring-up.md. Для SEN0601 нужен второй DFR0845, его нет; установленный принадлежит node-579814. OLED не подключать: он постоянно потребляет ток."
+      },
+      "expected": {
+        "en": "Wiring matches bring-up.md; nothing on 5 V except what the board itself feeds.",
+        "ru": "Подключение соответствует bring-up.md; на 5 В только то, что питает сама плата."
+      },
+      "stop": {
+        "en": "Any doubt about a pin or voltage: stop and check bring-up.md and the catalog.",
+        "ru": "Сомнения в выводе или напряжении: остановитесь, сверьтесь с bring-up.md и каталогом."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Power bank in place of the PC",
+        "ru": "Power bank вместо ПК"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Unplug USB from the PC. Never feed the 5V pin and USB at the same time. For plain operation plug the bank into the board's Micro-B socket; for measurements use the breakout path of the next steps instead.",
+        "ru": "Отключите USB от ПК. Никогда не питайте одновременно вывод 5V и USB. Для обычной работы подключите банк к Micro-B платы; для измерений вместо этого используйте путь через breakout из следующих шагов."
+      },
+      "expected": {
+        "en": "The Node reconnects over Wi-Fi; the Energy page shows it online.",
+        "ru": "Node подключается по Wi-Fi; страница Energy показывает его онлайн."
+      },
+      "stop": {
+        "en": "No contact within 2 minutes: unplug, check the bank is on and charged.",
+        "ru": "Нет связи за 2 минуты: отключите, проверьте, что банк включён и заряжен."
+      },
+      "leads": [
+        "bank"
+      ],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Supply voltage at the board",
+        "ru": "Напряжение питания на плате"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Meter in DC V, leads in COM and VΩ, across 5V and GND (parallel). This is the only position for a voltage. Claude reads the P 4390.",
+        "ru": "Мультиметр в DC V, щупы в COM и VΩ, параллельно 5V и GND. Это единственное положение для напряжения. Claude считывает P 4390."
+      },
+      "expected": {
+        "en": "4.75-5.25 V (USB range) while awake.",
+        "ru": "4,75-5,25 В (диапазон USB) в активном режиме."
+      },
+      "stop": {
+        "en": "Below 4.75 V or above 5.5 V: unplug.",
+        "ru": "Ниже 4,75 В или выше 5,5 В: отключите."
+      },
+      "leads": [
+        "v-probe",
+        "v-com"
+      ],
+      "completableBy": "person",
+      "meter": "meter",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "Current while awake",
+        "ru": "Ток в активном режиме"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Power off. Red lead in the mA socket (fused, check the manual's limit), black in COM. The meter goes IN SERIES between breakout VBUS and the board's 5V pin; GND straight. Never put the meter in a current mode across a supply. Then power on with profile Balanced.",
+        "ru": "Питание выключено. Красный щуп в гнездо mA (с предохранителем, проверьте предел по инструкции), чёрный в COM. Прибор ПОСЛЕДОВАТЕЛЬНО между VBUS breakout и выводом 5V платы; GND напрямую. Никогда не подключайте прибор в режиме тока параллельно источнику. Затем включите питание с профилем Balanced."
+      },
+      "expected": {
+        "en": "A steady reading in tens of mA; Wi-Fi bursts are shorter than the meter's update and are not captured. Saved as a measurement of this step.",
+        "ru": "Устойчивое значение в десятки мА; всплески Wi-Fi короче обновления прибора и не фиксируются. Сохраняется как измерение этого шага."
+      },
+      "stop": {
+        "en": "OL, or over the socket's limit: power off, use the 10A socket or stop.",
+        "ru": "OL или превышение предела гнезда: выключите питание, используйте гнездо 10A или остановитесь."
+      },
+      "leads": [
+        "bank",
+        "vbus-ma",
+        "com-5v",
+        "gnd"
+      ],
+      "completableBy": "person",
+      "meter": "meter",
+      "mode": "current"
+    },
+    {
+      "title": {
+        "en": "Current in deep sleep",
+        "ru": "Ток в глубоком сне"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Same series position. Choose profile Eco with \"I accept the warnings\" (power bank not yet verified). Wait for the announced sleep (Energy page: sleeping as planned), then read the meter for 60 s. The DevKitM-1 keeps its regulator, USB bridge and LED powered: expect milliamps, not the chip's 5 µA.",
+        "ru": "То же последовательное подключение. Выберите профиль Eco с \"Принимаю предупреждения\" (банк ещё не проверен). Дождитесь объявленного сна (Energy: спит по плану), затем 60 с снимайте показания. На DevKitM-1 остаются запитаны регулятор, USB-мост и светодиод: ожидайте миллиамперы, а не 5 мкА чипа."
+      },
+      "expected": {
+        "en": "A stable sleep current. Enter it as Asleep, mA in the calculator.",
+        "ru": "Стабильный ток сна. Внесите его как Сон, мА в калькулятор."
+      },
+      "stop": {
+        "en": "The reading falls to 0 and stays: the bank switched off. Go to the next step.",
+        "ru": "Показание падает до 0 и остаётся: банк отключился. Переходите к следующему шагу."
+      },
+      "leads": [
+        "bank",
+        "vbus-ma",
+        "com-5v",
+        "gnd"
+      ],
+      "completableBy": "person",
+      "meter": "meter",
+      "mode": "current"
+    },
+    {
+      "title": {
+        "en": "Does the power bank switch off?",
+        "ru": "Отключается ли power bank?"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Leave the Node in Eco, untouched, for at least 3 wake intervals (45 min). Watch the Energy page and the meter.",
+        "ru": "Оставьте Node в Eco без вмешательства минимум на 3 интервала (45 мин). Следите за страницей Energy и прибором."
+      },
+      "expected": {
+        "en": "Pass: every wake arrives (sleeping as planned between, no wake overdue). Then set the source to \"output stays on\", checked with this Node.",
+        "ru": "Успех: каждое пробуждение приходит (между ними спит по плану, без просрочки). Тогда укажите в источнике \"выход остаётся включённым\", проверено с этим Node."
+      },
+      "stop": {
+        "en": "Fail: wake overdue and 0 mA: the bank switched off. Set the source to \"switches off\"; the Hub then refuses Eco. Use Balanced, a bank with an always-on mode, or a mains USB supply.",
+        "ru": "Неудача: просрочка пробуждения и 0 мА: банк отключился. Укажите \"отключается\"; Hub тогда отклонит Eco. Используйте Balanced, банк с режимом always-on или сетевой USB-блок."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Repeated wakes",
+        "ru": "Повторные пробуждения"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "After the bank passed: leave the Node in Eco for 24 h.",
+        "ru": "После успешной проверки банка: оставьте Node в Eco на 24 ч."
+      },
+      "expected": {
+        "en": "About 96 wakes, no wake overdue alert; wake failures in a row stay at 0.",
+        "ru": "Около 96 пробуждений, нет оповещений о просрочке; неудачные пробуждения подряд 0."
+      },
+      "stop": {
+        "en": "node.offline or node.wake_failures: read the Node's events before changing anything.",
+        "ru": "node.offline или node.wake_failures: изучите события Node до любых изменений."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wi-Fi loss and recovery",
+        "ru": "Потеря и восстановление Wi-Fi"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Switch the Wi-Fi network off for 1 h (or move the Node out of range).",
+        "ru": "Выключите сеть Wi-Fi на 1 ч (или унесите Node из зоны действия)."
+      },
+      "expected": {
+        "en": "Hub: wake late, then wake overdue and node.offline. After Wi-Fi returns the alert resolves by itself; the Node does not stay awake searching (each failed wake ends after at least 30 s).",
+        "ru": "Hub: пробуждение запаздывает, затем просрочено и node.offline. После возврата Wi-Fi оповещение закрывается само; Node не остаётся активным в поиске (каждое неудачное пробуждение заканчивается не раньше 30 с)."
+      },
+      "stop": {
+        "en": "The Node never returns after Wi-Fi is back: power-cycle it and report.",
+        "ru": "Node не возвращается после восстановления Wi-Fi: перезапустите питание и сообщите."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Readings across the outage",
+        "ru": "Данные за время отключения"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Look at the Node's readings for the outage hour.",
+        "ru": "Посмотрите показания Node за час отключения."
+      },
+      "expected": {
+        "en": "What the firmware buffered arrives once, with its own time. Wakes that could not reach the Hub may have no reading: the firmware samples once per wake and does not yet batch across sleeps.",
+        "ru": "Сохранённое прошивкой приходит один раз и со своим временем. У пробуждений без связи показаний может не быть: прошивка измеряет раз за пробуждение и пока не накапливает пакеты между снами."
+      },
+      "stop": {
+        "en": "Duplicates: report them.",
+        "ru": "Дубликаты: сообщите."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Update over Wi-Fi",
+        "ru": "Обновление по Wi-Fi"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Energy page: Request maintenance (30 min). When it shows Awake since, start the update on the Firmware page.",
+        "ru": "Страница Energy: запросите обслуживание (30 мин). Когда появится \"Активен с\", запустите обновление на странице Firmware."
+      },
+      "expected": {
+        "en": "The update finishes while maintenance lasts; the Node returns to Eco by itself afterwards, settings kept.",
+        "ru": "Обновление завершается во время обслуживания; затем Node сам возвращается в Eco, настройки сохраняются."
+      },
+      "stop": {
+        "en": "Update fails: the existing rollback applies; report the reason from the Firmware page.",
+        "ru": "Обновление не удалось: действует штатный откат; сообщите причину со страницы Firmware."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Notifications",
+        "ru": "Уведомления"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Pull the power bank for 30 min.",
+        "ru": "Отключите power bank на 30 мин."
+      },
+      "expected": {
+        "en": "One node.offline notification after the wake is overdue, none for normal sleeps; it resolves when power returns. It does not say the bank is empty: that is one possible cause.",
+        "ru": "Одно уведомление node.offline после просрочки пробуждения, ни одного при обычном сне; закрывается при возврате питания. Оно не утверждает, что банк разряжен: это лишь одна из причин."
+      },
+      "stop": {
+        "en": "Notifications for every sleep: report it.",
+        "ru": "Уведомления при каждом сне: сообщите."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Long autonomous run",
+        "ru": "Длительная автономная работа"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Mark the bank full on the Energy page (Full now), leave the Node until it stops. Note the date the last reading arrived.",
+        "ru": "Отметьте банк полным на странице Energy (Полный сейчас) и оставьте Node до остановки. Запишите дату последнего показания."
+      },
+      "expected": {
+        "en": "The measured runtime goes into the source as Measured usable, Wh (runtime x average power), which replaces the estimate.",
+        "ru": "Измеренное время работы вносится в источник как Измеренная полезная, Вт·ч (время x средняя мощность), что заменяет оценку."
+      },
+      "stop": {
+        "en": "Stops long before the estimate: check the sleep current again (step 8).",
+        "ru": "Остановился намного раньше оценки: снова проверьте ток сна (шаг 8)."
+      },
+      "leads": [],
+      "completableBy": "person"
+    }
+  ],
+  "createdAt": "2026-12-27T12:15:43.000Z",
+  "updatedAt": "2026-12-27T12:15:43.000Z"
+}

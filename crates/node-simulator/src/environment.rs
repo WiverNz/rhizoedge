@@ -52,6 +52,9 @@ pub struct Environment {
     /// Every other scale component (`scale-1`, `scale-64`..), generic until
     /// a test gives it a role.
     pub scales: std::collections::BTreeMap<String, crate::model::scale::ScaleModel>,
+    /// A virtual USB power bank, where the Node runs from one (PRD 210).
+    /// Kept here because the bank, like the plant, outlives a reboot.
+    pub power_bank: Option<crate::model::power_bank::PowerBank>,
     /// The deterministic generator every reading draws its noise from.
     pub rng: SplitMix64,
     /// Whether readings carry Gaussian noise.
@@ -90,6 +93,19 @@ impl Environment {
             ),
             scale: crate::model::scale::ScaleModel::new(crate::model::scale::ScaleParams::default()),
             scales: std::collections::BTreeMap::new(),
+            power_bank: cli.power_bank_wh.map(|rated_wh| {
+                crate::model::power_bank::PowerBank::new(
+                    crate::model::power_bank::PowerBankParams {
+                        rated_wh,
+                        efficiency: cli.power_bank_efficiency,
+                        output_volts: 5.0,
+                        awake_ma: cli.awake_ma,
+                        asleep_ma: cli.asleep_ma,
+                        auto_off_below_ma: cli.power_bank_auto_off_ma,
+                        auto_off_after_ms: cli.power_bank_auto_off_seconds.saturating_mul(1000),
+                    },
+                )
+            }),
             rng: SplitMix64::new(cli.seed),
             noise: !cli.no_noise,
         }

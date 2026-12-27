@@ -366,6 +366,16 @@ impl Node {
         // when the power went is reported before anything else happens
         // (SAFETY-011).
         node.report_interrupted_dose();
+        if let Some(power) = node.store.state().power {
+            node.power.reconfigure(
+                power.mode,
+                power
+                    .wake_interval_seconds
+                    .map(|s| s.min(hub_limits::MAX_HUB_SLEEP_SECONDS)),
+                power.sensor_warmup_ms,
+                power.awake_budget_seconds,
+            );
+        }
         node.apply_faults();
         if let Some(reason) = boot_fault {
             // An audit event, so the lockout appears in the plant's history
@@ -679,8 +689,22 @@ impl Node {
 
     /// Whether the Node is being held off the broker by an injected fault.
     #[must_use]
-    pub const fn is_isolated_by_fault(&self) -> bool {
-        self.isolation_remaining_ms > 0
+    pub fn is_isolated_by_fault(&self) -> bool {
+        self.isolation_remaining_ms > 0 || self.powered_off()
+    }
+
+    /// Whether the virtual power bank's output is off.
+    #[must_use]
+    pub fn powered_off(&self) -> bool {
+        self.environment
+            .power_bank
+            .as_ref()
+            .is_some_and(|b| !b.output_on())
+    }
+
+    /// The virtual power bank, for the control API.
+    pub const fn power_bank_mut(&mut self) -> Option<&mut crate::model::power_bank::PowerBank> {
+        self.environment.power_bank.as_mut()
     }
 
     /// Disables a fault at runtime.
@@ -798,6 +822,20 @@ impl Node {
             self.disable_fault("restart");
             self.restart();
             return Vec::new();
+        }
+        // A virtual power bank (PRD 210): with its output off the Node is dead.
+        // The plant goes on drying; nothing runs, samples or publishes, and the
+        // run loop drops the socket without a goodbye, so the will fires.
+        if let Some(bank) = self.environment.power_bank.as_mut() {
+            if bank.take_restored() {
+                tracing::warn!("simulated power is back: cold boot");
+                self.restart();
+                return Vec::new();
+            }
+            if !bank.step(elapsed_ms, self.power.is_sleeping()) {
+                self.environment.step(elapsed_ms);
+                return Vec::new();
+            }
         }
         self.monotonic.advance_ms(elapsed_ms);
         // Before the sleep check: a timer sleep is observed time (SAFETY-015).
@@ -1674,6 +1712,9 @@ impl Node {
                     }
                 }
                 if let Some(power) = envelope.data.power {
+                    if let Err(e) = self.store.mutate(|state| state.power = Some(power)) {
+                        tracing::error!(error = %e, "could not persist the power configuration");
+                    }
                     self.power.reconfigure(
                         power.mode,
                         power
@@ -2860,6 +2901,111 @@ mod tests {
     }
 
     // ---------------------------------------------------------- connection
+
+    /// PRD 210: a power bank that switches off under a sleeping Node leaves it
+    /// silent; restoring power is a cold boot, and the plant kept drying.
+    #[test]
+    fn a_power_bank_that_switches_off_in_deep_sleep_silences_the_node_until_restored() {
+        let mut node = connected(&[
+            "--power-mode",
+            "battery",
+            "--wake-interval-seconds",
+            "600",
+            "--awake-budget-seconds",
+            "5",
+            "--no-service-window",
+            "--power-bank-wh",
+            "37",
+            "--power-bank-auto-off-ma",
+            "50",
+            "--power-bank-auto-off-seconds",
+            "60",
+        ]);
+        let boots = node.store().state().boot_count;
+        let mut slept = false;
+        for _ in 0..600 {
+            node.tick(1_000);
+            if node.is_sleeping() {
+                slept = true;
+                break;
+            }
+        }
+        assert!(slept, "the Node went to sleep");
+        let _ = node.take_sleep_notice();
+        let before = node.environment().soil.true_vwc();
+        for _ in 0..30 {
+            assert!(node.tick(60_000).is_empty());
+        }
+        assert!(
+            node.powered_off(),
+            "6 mA asleep is below the 50 mA switch-off current"
+        );
+        assert!(node.is_isolated_by_fault());
+        assert!(
+            node.is_sleeping(),
+            "no timer runs without power, so it never wakes"
+        );
+        assert!(
+            node.environment().soil.true_vwc() < before,
+            "the plant goes on drying"
+        );
+        node.power_bank_mut().unwrap().restore(false);
+        node.tick(1_000);
+        assert!(!node.powered_off() && !node.is_sleeping());
+        assert_eq!(
+            node.store().state().boot_count,
+            boots + 1,
+            "power back is a cold boot"
+        );
+        assert!(node.take_restart_notice());
+    }
+
+    /// PRD 210: the power mode the Hub set survives a cold boot, as the
+    /// firmware's stored configuration does. Before, a reboot fell back to the
+    /// command line's always-on while reporting the configuration as applied.
+    #[test]
+    fn the_power_mode_the_hub_set_survives_a_restart() {
+        let state = crate::testutil::scratch_state_file();
+        let path = state.display().to_string();
+        let mut node = connected(&["--state-file", path.as_str(), "--no-service-window"]);
+        let mut config: serde_json::Value =
+            serde_json::from_slice(&config_payload("node-01", 4, 300)).unwrap();
+        config["data"]["pump"]["enabled"] = serde_json::json!(false);
+        config["data"]["power"] =
+            serde_json::json!({"mode": "battery", "wake_interval_seconds": 900});
+        node.on_message(&config_topic(), config.to_string().as_bytes());
+        assert!(node.power_state().is_battery());
+        node.restart();
+        assert!(
+            node.power_state().is_battery(),
+            "still battery after the reboot"
+        );
+        assert_eq!(node.power_state().wake_interval_seconds(), 900);
+    }
+
+    #[test]
+    fn a_depleted_power_bank_stops_an_always_on_node() {
+        let mut node = connected(&[
+            "--power-bank-wh",
+            "0.5",
+            "--power-bank-efficiency",
+            "1.0",
+            "--awake-ma",
+            "100",
+        ]);
+        // 0.5 Wh at 0.5 W is one hour.
+        for _ in 0..59 {
+            node.tick(60_000);
+        }
+        assert!(!node.powered_off());
+        node.tick(120_000);
+        assert!(node.powered_off());
+        assert_eq!(
+            node.power_bank_mut().unwrap().off_reason(),
+            Some(crate::model::power_bank::OffReason::Depleted)
+        );
+        assert!(node.tick(60_000).is_empty());
+    }
 
     #[test]
     fn connecting_publishes_retained_status_online() {

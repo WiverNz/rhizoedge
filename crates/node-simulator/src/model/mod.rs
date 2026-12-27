@@ -13,6 +13,7 @@
 pub mod battery;
 pub mod ec;
 pub mod light;
+pub mod power_bank;
 pub mod rain;
 pub mod scale;
 pub mod soil;

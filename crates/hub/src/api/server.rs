@@ -25,6 +25,22 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .merge(crate::notify::routes())
         .route("/api/v1/event-types", get(annotations::types))
         .route("/api/v1/storage", get(storage::get))
+        .route("/api/v1/energy", get(super::energy::overview))
+        .route("/api/v1/energy/profiles", get(super::energy::profiles))
+        .route("/api/v1/energy/estimate", post(super::energy::estimate))
+        .route("/api/v1/nodes/{id}/energy", get(super::energy::node))
+        .route(
+            "/api/v1/nodes/{id}/energy/profile",
+            put(super::energy::put_profile),
+        )
+        .route(
+            "/api/v1/nodes/{id}/energy/source",
+            put(super::energy::put_source),
+        )
+        .route(
+            "/api/v1/nodes/{id}/maintenance",
+            post(super::energy::start_maintenance).delete(super::energy::end_maintenance),
+        )
         .route("/api/v1/nodes/{id}/timeline", get(annotations::timeline))
         .route(
             "/api/v1/nodes/{id}/timeline/export",

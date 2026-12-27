@@ -138,6 +138,18 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/(firmware(/[A-Za-z0-9_.-]+)?|nodes/[a-z0-9-]+/(firmware/(update|rollback|cancel)|diagnostics|log-level|experimental|restart))$
 	}
+	# Energy and autonomy (PRD 210): profiles, sources, maintenance and the
+	# calculator. A profile is a retained configuration and never enables a pump.
+	@energy_read {
+		method GET
+		path_regexp ^/api/v1/(energy(/profiles)?|nodes/[a-z0-9-]+/energy)$
+	}
+	@energy_write {
+		method POST PUT DELETE
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/(energy/estimate|nodes/[a-z0-9-]+/(energy/(profile|source)|maintenance))$
+	}
 	# A picture is checked, scaled and stripped of its metadata by the Hub.
 	@picture path /api/v1/photos /api/v1/photos/*/image
 	@not_picture not path /api/v1/photos /api/v1/photos/*/image /api/v1/firmware
@@ -166,12 +178,14 @@
 		import hub @lighting_write
 		import hub @scale_write
 		import hub @firmware_write
+		import hub @energy_write
 		respond @write 405
 		import hub @read
 		import hub @owner_read
 		import hub @lighting_read
 		import hub @scale_read
 		import hub @firmware_read
+		import hub @energy_read
 		respond /api/* 404
 		# The page names its files by content. Ask for the page every time, or a
 		# browser can keep running an old dashboard after an update.

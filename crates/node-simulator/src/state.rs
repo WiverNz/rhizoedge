@@ -244,6 +244,11 @@ pub struct PersistentState {
     /// Monitoring-only peripherals the Hub last set; none means the command line.
     #[serde(default)]
     pub peripherals: Option<rhizo_mqtt_contract::payload::PeripheralConfig>,
+    /// The power block of the applied configuration. Kept like the firmware
+    /// keeps its configuration in flash: a cold boot after a power cut goes on
+    /// in the mode the Hub set, instead of in the command line's (PRD 210).
+    #[serde(default)]
+    pub power: Option<rhizo_mqtt_contract::payload::PowerConfig>,
     /// What the pump did in the last 24 observed hours, against the
     /// compile-time daily limits. A stored state without it reads as used up.
     #[serde(default = "DailyUsage::spent")]

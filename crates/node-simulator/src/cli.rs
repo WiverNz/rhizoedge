@@ -768,6 +768,31 @@ pub struct Cli {
     #[arg(long)]
     pub camera: bool,
 
+    /// Feeds the Node from a virtual USB power bank of this rated energy, Wh
+    /// (PRD 210). Absent: mains power, as before. Every figure is simulated.
+    #[arg(long, value_name = "WH")]
+    pub power_bank_wh: Option<f64>,
+
+    /// Conversion efficiency of the virtual power bank, 0..1.
+    #[arg(long, value_name = "SHARE", default_value_t = 0.85)]
+    pub power_bank_efficiency: f64,
+
+    /// Simulated current while awake, mA at 5 V.
+    #[arg(long, value_name = "MA", default_value_t = 60.0)]
+    pub awake_ma: f64,
+
+    /// Simulated current while asleep, mA at 5 V.
+    #[arg(long, value_name = "MA", default_value_t = 6.0)]
+    pub asleep_ma: f64,
+
+    /// The virtual power bank switches its output off below this current.
+    #[arg(long, value_name = "MA")]
+    pub power_bank_auto_off_ma: Option<f64>,
+
+    /// ...after the current stayed below it this many virtual seconds.
+    #[arg(long, value_name = "SECONDS", default_value_t = 30)]
+    pub power_bank_auto_off_seconds: u64,
+
     /// Host of the Hub's firmware download listener. Default: the broker's
     /// host, as on a real Node. In Compose the Hub is another container.
     #[arg(long, value_name = "HOST", env = "RHIZO_SIM_DOWNLOAD_HOST")]
@@ -988,6 +1013,18 @@ impl Cli {
         }
         if !self.time_scale.is_finite() || self.time_scale <= 0.0 {
             return Err(CliError::TimeScale);
+        }
+        let positive = |v: f64| v.is_finite() && v > 0.0;
+        if self.power_bank_wh.is_some_and(|wh| !positive(wh))
+            || !(positive(self.power_bank_efficiency) && self.power_bank_efficiency <= 1.0)
+            || !positive(self.awake_ma)
+            || !positive(self.asleep_ma)
+            || self.power_bank_auto_off_ma.is_some_and(|ma| !positive(ma))
+        {
+            return Err(CliError::ModelParameter {
+                flag: "--power-bank-*",
+                expected: "positive figures and an efficiency in 0..1",
+            });
         }
         let check = |ok: bool, flag: &'static str, expected: &'static str| {
             if ok {

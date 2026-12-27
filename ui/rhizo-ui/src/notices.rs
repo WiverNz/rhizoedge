@@ -85,7 +85,11 @@ pub fn Summary(ctx: Ctx) -> impl IntoView {
 
 pub fn context(ctx: Ctx, route: Route) -> AnyView {
     let query = match route {
-        Route::Node(n) | Route::NodeSetup(n) | Route::NodeConfig(n) | Route::NodeDiagnostics(n) => {
+        Route::Node(n)
+        | Route::NodeSetup(n)
+        | Route::NodeConfig(n)
+        | Route::NodeDiagnostics(n)
+        | Route::NodeEnergy(n) => {
             format!("node_id={n}")
         }
         Route::Component(n, c) | Route::Calibration(n, c) => {

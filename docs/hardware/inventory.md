@@ -8,6 +8,7 @@ to use, and how far each item is integrated.** Updated 2026-12-24.
   §Bench Wiring). The `BW` column is the catalog part type and inventory id;
   this file does not repeat pin tables.
 - **Bring-up steps** for each item: [bring-up.md](bring-up.md).
+- **Power data, measurement procedures and the autonomous Node 2**: [power.md](power.md).
 - **Bench assembly history and procurement notes**:
   [home-node-hardware-guide.md](home-node-hardware-guide.md).
 - No personal, payment, shipping or order data is recorded here.

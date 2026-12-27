@@ -191,6 +191,7 @@ mod tests {
                 "node_diagnostics",
                 "node_events",
                 "node_isolation_periods",
+                "node_power",
                 "node_roles",
                 "node_setup",
                 "node_wiring",

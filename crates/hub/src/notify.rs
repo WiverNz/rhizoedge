@@ -144,9 +144,22 @@ enum Rule {
     /// the Hub's calibration stays in use but needs a check with a known mass.
     #[serde(rename = "scale.check_calibration")]
     ScaleCheck,
+    /// The estimated remaining energy of a stored-energy source is below the
+    /// owner's level (PRD 210). An estimate, labelled so; never a watering input.
+    #[serde(rename = "power.energy_low")]
+    EnergyLow,
+    /// Several wakes in a row delivered nothing (Wi-Fi, broker or Hub).
+    #[serde(rename = "node.wake_failures")]
+    WakeFailures,
+    /// Measured energy of the last 24 hours above the owner's budget.
+    #[serde(rename = "power.budget")]
+    Budget,
+    /// Supply voltage outside the owner's range on the source's monitor.
+    #[serde(rename = "power.supply_range")]
+    SupplyRange,
 }
 
-const RULES: [Rule; 36] = [
+const RULES: [Rule; 40] = [
     Rule::Offline,
     Rule::Leak,
     Rule::Lockout,
@@ -183,6 +196,10 @@ const RULES: [Rule; 36] = [
     Rule::NotDelivered,
     Rule::DoseMismatch,
     Rule::ScaleCheck,
+    Rule::EnergyLow,
+    Rule::WakeFailures,
+    Rule::Budget,
+    Rule::SupplyRange,
 ];
 
 #[derive(Default, Serialize)]
@@ -332,6 +349,96 @@ async fn observe(
     tx.commit().await
 }
 
+/// Failed wakes in a row before the alert opens.
+const WAKE_FAILURE_STREAK: u64 = 3;
+
+/// Energy and wake problems of Nodes with power settings (PRD 210).
+///
+/// A Node that is absent is `node.offline`, never `power.energy_low`: an
+/// absence is not evidence of an empty power bank.
+async fn energy(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
+    let rows = sqlx::query("SELECT p.node_id,p.energy_state,p.source,o.simulated,n.status_json,n.telemetry_interval_seconds FROM node_power p JOIN observer_nodes o USING(node_id) JOIN nodes n USING(node_id)").fetch_all(pool).await?;
+    for r in rows {
+        let node = || Object {
+            node: r.get("node_id"),
+            simulated: r.get("simulated"),
+            ..Object::default()
+        };
+        let state: &str = r.get("energy_state");
+        if state != "unknown" {
+            let low = matches!(state, "low" | "critical");
+            observe(
+                pool,
+                s,
+                Rule::EnergyLow,
+                node(),
+                low,
+                state == "critical",
+                now,
+            )
+            .await?;
+        }
+        let status: Option<Value> = r
+            .get::<Option<&str>, _>("status_json")
+            .and_then(|t| serde_json::from_str(t).ok());
+        if let Some(streak) = status
+            .as_ref()
+            .and_then(|v| v["power"]["cycle"]["failed_streak"].as_u64())
+        {
+            observe(
+                pool,
+                s,
+                Rule::WakeFailures,
+                node(),
+                streak >= WAKE_FAILURE_STREAK,
+                false,
+                now,
+            )
+            .await?;
+        }
+        let source: Option<rhizo_domain::energy::Source> = r
+            .get::<Option<&str>, _>("source")
+            .and_then(|t| serde_json::from_str(t).ok());
+        let Some(src) = source else { continue };
+        let Some(monitor) = src.monitor.clone() else {
+            continue;
+        };
+        let on_monitor = || Object {
+            component: Some(monitor.clone()),
+            ..node()
+        };
+        let max_gap = r.get::<i64, _>("telemetry_interval_seconds").max(10) * 3_000;
+        if let Some(budget) = src.daily_budget_wh {
+            let samples: Vec<(i64, f64)> = sqlx::query_as("SELECT received_at,value_num FROM measurements WHERE node_id=? AND sensor_id=? AND kind='load_power' AND quality='ok' AND value_num IS NOT NULL AND received_at>=? ORDER BY received_at").bind(r.get::<&str, _>("node_id")).bind(&monitor).bind(now - 86_400_000).fetch_all(pool).await?;
+            let sum = rhizo_domain::energy::integrate(&samples, max_gap);
+            // Judged only on half a day of readings or more, and scaled to a day.
+            if sum.covered_ms >= 43_200_000 {
+                let per_day = sum.wh * 86_400_000.0 / sum.covered_ms as f64;
+                observe(
+                    pool,
+                    s,
+                    Rule::Budget,
+                    on_monitor(),
+                    per_day > budget,
+                    false,
+                    now,
+                )
+                .await?;
+            }
+        }
+        if src.min_voltage.is_some() || src.max_voltage.is_some() {
+            let latest: Option<(f64, i64)> = sqlx::query_as("SELECT value_num,received_at FROM measurements WHERE node_id=? AND sensor_id=? AND kind='load_voltage' AND quality='ok' AND value_num IS NOT NULL ORDER BY received_at DESC LIMIT 1").bind(r.get::<&str, _>("node_id")).bind(&monitor).fetch_optional(pool).await?;
+            if let Some((v, at)) = latest.filter(|(_, at)| now - at < max_gap * 2) {
+                let _ = at;
+                let out = src.min_voltage.is_some_and(|lo| v < lo)
+                    || src.max_voltage.is_some_and(|hi| v > hi);
+                observe(pool, s, Rule::SupplyRange, on_monitor(), out, false, now).await?;
+            }
+        }
+    }
+    Ok(())
+}
+
 async fn samples(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
     let rows=sqlx::query("SELECT m.id,m.received_at,m.node_id,m.sensor_id,m.point,m.kind,m.quality,m.value_bool,m.value_num,m.unit,n.simulated,d.telemetry_interval_seconds FROM measurements m JOIN observer_nodes n USING(node_id) JOIN nodes d USING(node_id) WHERE m.id>(SELECT cursor FROM notification_settings) AND m.origin='live' ORDER BY m.id LIMIT 256").fetch_all(pool).await?;
     let mut cursor: i64 = 0;
@@ -447,6 +554,7 @@ pub(crate) async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result
     samples(pool, &s, now).await?;
     evidence::diagnostics(pool, &s, now).await?;
     scales::pass(pool, &s, now).await?;
+    energy(pool, &s, now).await?;
     observe(
         pool,
         &s,
@@ -694,6 +802,20 @@ pub enum Fact<'a> {
     DeliveryFailed(i64),
     /// A completed Bench Wiring comparison, keyed by its saved measurement ID.
     Bench(&'a Comparison<'a>),
+    /// Something the Hub did about one Node's power (PRD 210): a profile
+    /// applied, maintenance started or ended, an energy state changed.
+    Power {
+        /// Stable event type, for example `power.profile_changed`.
+        kind: &'a str,
+        /// The Node.
+        node: &'a str,
+        /// info or warning.
+        severity: &'a str,
+        /// Typed parameters.
+        data: Value,
+        /// Idempotency key.
+        key: String,
+    },
     /// Something the Hub did to or learnt about one Component (a scale
     /// calibrated, tared or checked; a reservoir refilled; a dose checked).
     /// `key` makes a repeat of the same fact idempotent.
@@ -785,6 +907,17 @@ pub async fn record(pool: &SqlitePool, fact: Fact<'_>, at: i64) -> Result<()> {
             node = Some(n);
             correlation = corr;
             component = Some(c);
+            (key, kind.to_owned(), data)
+        }
+        Fact::Power {
+            kind,
+            node: n,
+            severity: sev,
+            data,
+            key,
+        } => {
+            severity = sev;
+            node = Some(n);
             (key, kind.to_owned(), data)
         }
         Fact::Bench(m) => {

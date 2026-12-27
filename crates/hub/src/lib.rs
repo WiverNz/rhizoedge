@@ -27,6 +27,7 @@ pub mod clock;
 pub mod cloud;
 pub mod config;
 pub mod control;
+pub mod energy;
 pub mod error;
 pub mod event_types;
 pub mod faults;

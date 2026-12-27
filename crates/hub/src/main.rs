@@ -284,6 +284,16 @@ async fn start() -> Result<(), String> {
             supervisor.shutdown_receiver(),
         ),
     );
+    // Power profiles: maintenance windows and adaptive intervals (energy.rs).
+    supervisor.spawn(
+        "energy",
+        rhizo_hub::energy::run(
+            commander.clone(),
+            clock.clone(),
+            std::time::Duration::from_secs_f64((60.0 / c.time_scale).max(0.01)),
+            supervisor.shutdown_receiver(),
+        ),
+    );
     // Rain gauges: events on rain and on postponed watering (rain.rs).
     supervisor.spawn(
         "rain",

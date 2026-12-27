@@ -34,6 +34,13 @@ Cloud. Scale alerts (`scale.*`, `reservoir.*`, `watering.not_delivered`,
 `dose.mismatch`, `scale.check_calibration`) route like any other; ordinary
 mass readings never notify.
 
+Power alerts ([PRD 210](../prd/210-power-management-and-autonomy.md)): `power.energy_low` from
+the estimated energy state of a source with a stated energy (critical when critical),
+`node.wake_failures` after three wakes in a row that reached nothing, `power.budget` when the
+measured energy of 24 hours is above the owner's budget, `power.supply_range` when the monitor's
+voltage leaves the owner's range. An announced sleep notifies nothing; a wake that is overdue is
+`node.offline`, which never claims an empty power bank.
+
 ## Telegram
 
 1. Create a bot with BotFather and copy its token.

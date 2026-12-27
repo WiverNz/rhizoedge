@@ -285,6 +285,39 @@ pub async fn set_power(
     Ok(Ok(version))
 }
 
+/// Applies a power profile (PRD 210): the telemetry interval and the power
+/// block in one retained configuration, with the pump disabled for the reason
+/// given at [`set_power`]. A sleeping Node takes it at its next wake.
+///
+/// # Errors
+/// As [`set_power`].
+pub async fn set_profile(
+    commander: &Commander,
+    node_id: &str,
+    telemetry_interval_seconds: u32,
+    power: Option<PowerConfig>,
+    now: DateTime<Utc>,
+) -> Result<Result<u32, ConfigRejection>, HubError> {
+    let version = next_version(commander.db(), node_id).await?;
+    let row = stored(commander.db(), node_id).await?;
+    let config = NodeConfig {
+        telemetry_interval_seconds,
+        // Always-on is the absence of a battery block, as a person's PUT gives it.
+        power: Some(power.unwrap_or(PowerConfig {
+            mode: PowerMode::AlwaysOn,
+            wake_interval_seconds: None,
+            sensor_warmup_ms: None,
+            awake_budget_seconds: None,
+        })),
+        ..pump_off_config(&row, version)
+    };
+    if let Err(e) = config.validate() {
+        return Ok(Err(ConfigRejection::Contract(e)));
+    }
+    publish(commander, node_id, &config, now).await?;
+    Ok(Ok(version))
+}
+
 /// Changes how often a Node reports, and leaves its pump disabled, for the
 /// reason given at [`set_power`].
 ///

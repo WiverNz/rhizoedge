@@ -461,6 +461,30 @@ pub(super) fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> (String, Str
             "Ожидаемая подача воды не обнаружена",
             "No se detectó el agua esperada",
         ],
+        "power.energy_low" => [
+            "Estimated energy of the power source is low",
+            "Geschätzte Energie der Stromquelle ist niedrig",
+            "Расчётный запас энергии источника питания низкий",
+            "La energía estimada de la fuente de alimentación es baja",
+        ],
+        "node.wake_failures" => [
+            "Node woke several times without reaching the Hub",
+            "Node ist mehrmals aufgewacht, ohne den Hub zu erreichen",
+            "Node несколько раз просыпался и не смог связаться с Hub",
+            "El Node despertó varias veces sin llegar al Hub",
+        ],
+        "power.budget" => [
+            "Energy use above the daily budget",
+            "Energieverbrauch über dem Tagesbudget",
+            "Потребление энергии выше суточного бюджета",
+            "Consumo de energía por encima del presupuesto diario",
+        ],
+        "power.supply_range" => [
+            "Supply voltage outside the set range",
+            "Versorgungsspannung außerhalb des Bereichs",
+            "Напряжение питания вне заданного диапазона",
+            "Tensión de alimentación fuera del rango",
+        ],
         "scale.check_calibration" => [
             "Scale module changed by its buttons: check the calibration",
             "Waagenmodul über seine Tasten geändert: Kalibrierung prüfen",

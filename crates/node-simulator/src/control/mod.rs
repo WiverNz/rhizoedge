@@ -85,6 +85,7 @@ pub fn router(state: ControlState) -> Router {
         .route("/sim/fault", post(set_fault))
         .route("/sim/state", get(get_state).post(set_state))
         .route("/sim/restart", post(restart))
+        .route("/sim/power-bank", get(get_power_bank).post(set_power_bank))
         .route("/sim/rtc-corrupt", post(rtc_corrupt))
         .route("/sim/scale", get(get_scale))
         .with_state(state)
@@ -422,6 +423,47 @@ async fn restart(State(state): State<ControlState>) -> Response {
     drop(node);
     state.restarted.notify_one();
     response
+}
+
+fn power_bank_json(node: &mut Node) -> serde_json::Value {
+    match node.power_bank_mut() {
+        None => serde_json::json!({"present": false}),
+        Some(b) => serde_json::json!({
+            "present": true, "simulated": true, "output_on": b.output_on(),
+            "off_reason": b.off_reason().map(crate::model::power_bank::OffReason::id),
+            "usable_wh": b.usable_wh(), "remaining_wh": b.remaining_wh(), "drawn_wh": b.drawn_wh(),
+            "switch_offs": b.switch_offs(),
+        }),
+    }
+}
+
+async fn get_power_bank(State(state): State<ControlState>) -> Response {
+    Json(power_bank_json(&mut lock(&state.node))).into_response()
+}
+
+/// `{"action": "cut" | "restore" | "recharge"}`: pull the cable, press the
+/// button (power back, charge unchanged), or a full bank.
+async fn set_power_bank(
+    State(state): State<ControlState>,
+    Json(body): Json<serde_json::Value>,
+) -> Response {
+    let mut node = lock(&state.node);
+    let Some(bank) = node.power_bank_mut() else {
+        return (StatusCode::CONFLICT, "no --power-bank-wh").into_response();
+    };
+    match body["action"].as_str() {
+        Some("cut") => bank.cut(),
+        Some("restore") => bank.restore(false),
+        Some("recharge") => bank.restore(true),
+        _ => {
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "action: cut, restore or recharge",
+            )
+                .into_response();
+        }
+    }
+    Json(power_bank_json(&mut node)).into_response()
 }
 
 async fn rtc_corrupt(State(state): State<ControlState>) -> Response {

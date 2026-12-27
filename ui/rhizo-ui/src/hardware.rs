@@ -46,6 +46,9 @@ pub enum Route {
     Cameras,
     /// Rain gauges (PRD 190).
     Rain,
+    /// Energy and autonomy of every Node, and of one (PRD 210).
+    Energy,
+    NodeEnergy(String),
     /// Adding a Node, its guided setup, wiring, diagnostics and calibration
     /// (M13-057).
     AddNode,
@@ -84,6 +87,10 @@ impl Route {
             ["hardware", "lights", lamp] if id(lamp).is_some() => Self::GrowLight(lamp.into()),
             ["hardware", "cameras"] => Self::Cameras,
             ["hardware", "rain"] => Self::Rain,
+            ["hardware", "energy"] => Self::Energy,
+            ["hardware", "nodes", node, "energy"] if id(node).is_some() => {
+                Self::NodeEnergy(node.into())
+            }
             ["hardware", "equipment", item] if id(item).is_some() => {
                 Self::EquipmentItem(item.into())
             }
@@ -143,6 +150,8 @@ impl Route {
             Self::GrowLight(id) => format!("#/hardware/lights/{id}"),
             Self::Cameras => "#/hardware/cameras".into(),
             Self::Rain => "#/hardware/rain".into(),
+            Self::Energy => "#/hardware/energy".into(),
+            Self::NodeEnergy(node) => format!("#/hardware/nodes/{node}/energy"),
             Self::EquipmentItem(id) => format!("#/hardware/equipment/{id}"),
             Self::Model(id) => format!("#/hardware/models/{id}"),
             Self::NodeConfig(node) => format!("#/hardware/nodes/{node}/config"),
@@ -183,6 +192,7 @@ impl Route {
             Self::EquipmentItem(_) => Self::Equipment,
             Self::GrowLight(_) | Self::Cameras => Self::GrowLights,
             Self::Diagram(_) => Self::Diagrams,
+            Self::NodeEnergy(_) => Self::Energy,
             Self::Hub
             | Self::Nodes
             | Self::Firmware
@@ -190,7 +200,8 @@ impl Route {
             | Self::Catalog
             | Self::Equipment
             | Self::GrowLights
-            | Self::Rain => self.clone(),
+            | Self::Rain
+            | Self::Energy => self.clone(),
         };
         (Self::Hub, Some(below))
     }

@@ -726,3 +726,11 @@ table.config td button { white-space: nowrap }
 .notice-entry summary { cursor: pointer; overflow-wrap: anywhere; }
 .notice-entry pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tabs button[aria-pressed=true] { box-shadow: inset 0 -3px currentColor; }
+
+/* Energy and autonomy (PRD 210). */
+.profiles { list-style: none; padding: 0; }
+.profiles > li { padding: .4rem 0; border-bottom: 1px solid var(--line, #8883); }
+.profiles > li > label { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.profiles > li.refused > label { opacity: .6; }
+.profiles ul { margin: .2rem 0 0 1.6rem; padding: 0; }
+.bars i.missing { outline: 1px dashed currentColor; opacity: .35; height: 100% !important; background: none; }
