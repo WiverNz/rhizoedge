@@ -289,11 +289,14 @@ impl Console {
             // provision camera arducam-mega|arducam-mini-2mp-plus|dvp [flip v|h|vh]|off
             // provision scale on [low-power] [channel-b]|off
             // provision kit0176 <hex address>...|off
+            // provision gauge max17043|bq27441|dfr0528 [chem <0x0128|0x0312>]
+            //   [capacity <mAh>] [energy <mWh>] [terminate <mV>] [taper <rate>]
+            //   [low-power]|off
             // Normal set-up is remote, from the Hub; these stay for
             // diagnosis and recovery.
             Some(
                 item @ ("sht45" | "veml7700" | "husb238" | "ina260" | "par" | "light" | "tank-high"
-                | "invert" | "oled" | "rain" | "camera" | "scale" | "kit0176"),
+                | "invert" | "oled" | "rain" | "camera" | "scale" | "kit0176" | "gauge"),
             ) => {
                 let args: Vec<&str> = parts.collect();
                 let mut next = self.staged.peripherals.clone();
@@ -328,7 +331,7 @@ impl Console {
         let p = &self.staged.peripherals;
         let onoff = |b: bool| if b { "on" } else { "off" };
         format!(
-            "\nsht45 {}\nveml7700 {}\nhusb238 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}\nscale {}\nkit0176 {}{}",
+            "\nsht45 {}\nveml7700 {}\nhusb238 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}\nscale {}\nkit0176 {}\ngauge {}{}",
             onoff(p.sht45),
             onoff(p.veml7700),
             onoff(p.husb238),
@@ -395,6 +398,16 @@ impl Console {
                     .collect::<Vec<_>>()
                     .join(" ")
             },
+            p.gauge.map_or("off".into(), |g| format!(
+                "{} chem={:#06x} capacity={} energy={} terminate={} taper={}{}",
+                g.driver.as_str(),
+                g.chem_id,
+                g.design_capacity_mah,
+                g.design_energy_mwh,
+                g.terminate_mv,
+                g.taper_rate,
+                if g.low_power { " low-power" } else { "" }
+            )),
             camera_shown(p),
         )
     }
@@ -601,6 +614,46 @@ fn peripheral(
                 }
                 _ => return Err(USAGE),
             };
+        }
+        "gauge" => {
+            const USAGE: &str = "gauge max17043|bq27441|dfr0528 [chem <hex>] [capacity <mAh>] [energy <mWh>] [terminate <mV>] [taper <rate>] [low-power]|off";
+            use rhizo_mqtt_contract::payload::{GaugeConfig, GaugeDriver};
+            let Some((first, rest)) = args.split_first() else {
+                return Err(USAGE);
+            };
+            if *first == "off" {
+                p.gauge = None;
+                return Ok(());
+            }
+            let driver = GaugeDriver::parse(first)
+                .filter(|d| *d != GaugeDriver::None)
+                .ok_or(USAGE)?;
+            let mut g = GaugeConfig {
+                driver,
+                ..GaugeConfig::default()
+            };
+            let mut words = rest.iter();
+            while let Some(word) = words.next() {
+                if *word == "low-power" {
+                    g.low_power = true;
+                    continue;
+                }
+                let value = words.next().ok_or(USAGE)?;
+                let number = |v: &str| {
+                    v.strip_prefix("0x")
+                        .map_or_else(|| v.parse::<u16>(), |h| u16::from_str_radix(h, 16))
+                        .map_err(|_| USAGE)
+                };
+                match *word {
+                    "chem" => g.chem_id = number(value)?,
+                    "capacity" => g.design_capacity_mah = number(value)?,
+                    "energy" => g.design_energy_mwh = number(value)?,
+                    "terminate" => g.terminate_mv = number(value)?,
+                    "taper" => g.taper_rate = number(value)?,
+                    _ => return Err(USAGE),
+                }
+            }
+            p.gauge = Some(g);
         }
         "kit0176" => {
             const USAGE: &str = "kit0176 <0x64..0x67>...|off";

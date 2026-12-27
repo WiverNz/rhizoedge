@@ -279,3 +279,30 @@ fn the_shared_model_table_has_the_driver_addresses() {
     assert_eq!(at("husb238"), rhizo_node_app::env::husb238::ADDRESS);
     assert_eq!(at("sen0575"), rhizo_node_app::rain::sen0575::ADDRESS);
 }
+
+/// The gauge table the Hub and the simulator read has the drivers'
+/// addresses, and the simulator declares what the firmware publishes.
+#[test]
+fn gauges_have_driver_addresses_and_the_simulator_declares_the_same_kinds() {
+    use rhizo_node_app::gauge::{bq27441, dfr0528, kinds, max17043, GAUGES};
+    for g in GAUGES {
+        let address = match g.driver {
+            "max17043" => max17043::ADDRESS,
+            "bq27441" => bq27441::ADDRESS,
+            "dfr0528" => dfr0528::ADDRESS,
+            other => panic!("no driver for {other}"),
+        };
+        assert_eq!(g.address, address, "{}", g.key);
+        assert!(
+            rhizo_mqtt_contract::payload::GaugeDriver::parse(g.driver).is_some(),
+            "{} has a wire name",
+            g.key
+        );
+        assert_eq!(
+            kinds(g.key),
+            node_simulator::capabilities::gauge_kinds(g.key),
+            "{}",
+            g.key
+        );
+    }
+}

@@ -171,6 +171,10 @@ pub struct ComponentHardware {
     /// How the Node knows it is there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Evidence>,
+    /// The part's own firmware version as it reports it, for a module with
+    /// an MCU whose behaviour depends on it (DFRobot DFR0528: `0x11`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firmware: Option<String>,
 }
 impl ComponentHardware {
     /// A catalog model on a bus.
@@ -180,6 +184,7 @@ impl ComponentHardware {
             model: Some(model.into()),
             bus: Some(bus.into()),
             evidence: Some(evidence),
+            firmware: None,
         }
     }
     /// An output or contact whose far end the Node cannot see.
@@ -189,6 +194,7 @@ impl ComponentHardware {
             model: None,
             bus: Some(bus.into()),
             evidence: Some(Evidence::NotVerifiable),
+            firmware: None,
         }
     }
 }
@@ -748,9 +754,110 @@ pub struct PeripheralConfig {
     unused place, all 0: none. Monitoring only. */
     pub kit0176: Option<[u8; 4]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** A battery fuel gauge (ADR-036); driver `none` removes it. Monitoring
+    only: no reading of it reaches a watering decision. Needs
+    [`GAUGE_FEATURE`]. */
+    pub battery_gauge: Option<GaugeConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     /** A narrower range of the fitted pump, ml/min, inside the one the Node
     has; `[0, 0]` removes the pump. Refused with `pump_limit` otherwise. */
     pub pump_rate: Option<[u16; 2]>,
+}
+/// The driver family of a battery fuel gauge. A commercial module names one
+/// of these through the Hub's catalog (`driver_model`); the Node only ever
+/// sees the family, so a new module with a known chip needs no change here.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GaugeDriver {
+    /// No gauge.
+    #[default]
+    None,
+    /// Analog Devices (Maxim) MAX17043: voltage and state of charge.
+    Max17043,
+    /// TI BQ27441-G1 (G1A or G1B): voltage, charge, current, power,
+    /// capacities, temperature, health; configurable.
+    Bq27441,
+    /// DFRobot DFR0528 UPS HAT: its own MCU and register map at 0x10.
+    Dfr0528,
+}
+impl GaugeDriver {
+    /// Wire name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Max17043 => "max17043",
+            Self::Bq27441 => "bq27441",
+            Self::Dfr0528 => "dfr0528",
+        }
+    }
+    /// The family of a wire name.
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        [Self::None, Self::Max17043, Self::Bq27441, Self::Dfr0528]
+            .into_iter()
+            .find(|d| d.as_str() == raw)
+    }
+}
+/// A battery fuel gauge of [`PeripheralConfig::battery_gauge`]. Zero in a
+/// battery parameter leaves the gauge's own value; only a configurable gauge
+/// (BQ27441) uses them, any other refuses a non-zero one.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct GaugeConfig {
+    /** Driver family; `none` removes the gauge. */
+    pub driver: GaugeDriver,
+    /** 7-bit address, 0 for the driver's default. */
+    #[serde(default)]
+    pub address: u8,
+    /** BQ27441 CHEM_ID the Node expects (0x0128 G1A, 0x0312 G1B); 0 any. A
+    different chip is reported and never configured. */
+    #[serde(default)]
+    pub chem_id: u16,
+    /** Design Capacity, mAh (BQ27441 State subclass 82, offset 10). */
+    #[serde(default)]
+    pub design_capacity_mah: u16,
+    /** Design Energy, mWh (offset 12). */
+    #[serde(default)]
+    pub design_energy_mwh: u16,
+    /** Terminate Voltage, mV, 2500-3700 (offset 16). */
+    #[serde(default)]
+    pub terminate_mv: u16,
+    /** Taper Rate, 0.1 h rate: Design Capacity / (0.1 x taper current)
+    (offset 27), at most 2000. */
+    #[serde(default)]
+    pub taper_rate: u16,
+    /** Put the gauge to sleep between readings where its driver can
+    (MAX17043 CONFIG.SLEEP). A sleeping MAX17043 tracks no charge. */
+    #[serde(default)]
+    pub low_power: bool,
+}
+impl GaugeConfig {
+    /** Whether every value is in the range its driver accepts. */
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        let params = self.design_capacity_mah != 0
+            || self.design_energy_mwh != 0
+            || self.terminate_mv != 0
+            || self.taper_rate != 0;
+        let address_ok = match self.driver {
+            GaugeDriver::None => true,
+            GaugeDriver::Max17043 => matches!(self.address, 0 | 0x36),
+            GaugeDriver::Bq27441 => matches!(self.address, 0 | 0x55),
+            // The HAT's address register (0x00) takes 1-127.
+            GaugeDriver::Dfr0528 => self.address <= 0x7F,
+        };
+        let bq_ok = self.design_capacity_mah <= 8000
+            && self.design_energy_mwh <= 32_767
+            && (self.terminate_mv == 0 || (2500..=3700).contains(&self.terminate_mv))
+            && self.taper_rate <= 2000;
+        address_ok
+            && match self.driver {
+                GaugeDriver::Bq27441 => bq_ok,
+                // Nothing to configure: a parameter would be silently ignored.
+                _ => !params && self.chem_id == 0,
+            }
+            && !(self.low_power && self.driver == GaugeDriver::Dfr0528)
+    }
 }
 /// One soil calibration of [`PeripheralConfig::soil_cal`].
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -827,6 +934,10 @@ pub const PERIPHERALS_FEATURE: &str = "config.peripherals";
 /// The `commands` entry of a Node that also applies its other fields
 /// (M13-057).
 pub const HARDWARE_FEATURE: &str = "config.hardware";
+/// The `commands` entry of a Node that applies
+/// [`PeripheralConfig::battery_gauge`] (ADR-036). A Node without it ignores
+/// the field, so the Hub sends it only where listed.
+pub const GAUGE_FEATURE: &str = "config.gauge";
 impl PeripheralConfig {
     /** Whether every value is in its range. Combinations are the Node's check. */
     #[must_use]
@@ -860,6 +971,7 @@ impl PeripheralConfig {
             && self
                 .scale_ldo_mv
                 .is_none_or(|v| matches!(v, 2400 | 2700 | 3000))
+            && self.battery_gauge.is_none_or(|g| g.is_valid())
             && self.kit0176.is_none_or(|k| {
                 k.iter().all(|a| *a == 0 || (0x64..=0x67).contains(a))
                     && k.iter()
@@ -893,6 +1005,7 @@ impl PeripheralConfig {
             scale_rate: newer.scale_rate.or(self.scale_rate),
             scale_ldo_mv: newer.scale_ldo_mv.or(self.scale_ldo_mv),
             kit0176: newer.kit0176.or(self.kit0176),
+            battery_gauge: newer.battery_gauge.or(self.battery_gauge),
             pump_rate: newer.pump_rate.or(self.pump_rate),
         }
     }
@@ -916,6 +1029,7 @@ impl PeripheralConfig {
             || self.scale_rate.is_some()
             || self.scale_ldo_mv.is_some()
             || self.kit0176.is_some()
+            || self.battery_gauge.is_some()
             || self.pump_rate.is_some()
     }
 }
@@ -1420,5 +1534,84 @@ mod scale_peripherals {
         assert_eq!(merged.scale_gain, Some(64));
         let json = serde_json::to_string(&older).unwrap();
         assert_eq!(json, r#"{"scale":true}"#, "absent fields stay off the wire");
+    }
+}
+
+#[cfg(test)]
+mod gauge_peripherals {
+    use super::*;
+
+    #[test]
+    fn gauge_parameters_are_checked_per_driver_and_travel_as_json() {
+        let bq = GaugeConfig {
+            driver: GaugeDriver::Bq27441,
+            address: 0x55,
+            chem_id: 0x0128,
+            design_capacity_mah: 5000,
+            design_energy_mwh: 18_500,
+            terminate_mv: 3200,
+            taper_rate: 833,
+            low_power: false,
+        };
+        assert!(bq.is_valid());
+        let max = GaugeConfig {
+            driver: GaugeDriver::Max17043,
+            ..GaugeConfig::default()
+        };
+        assert!(max.is_valid());
+        for bad in [
+            GaugeConfig {
+                design_capacity_mah: 9000,
+                ..bq
+            },
+            GaugeConfig {
+                terminate_mv: 2400,
+                ..bq
+            },
+            GaugeConfig {
+                taper_rate: 2001,
+                ..bq
+            },
+            GaugeConfig {
+                address: 0x36,
+                ..bq
+            },
+            // A MAX17043 has nothing to configure: a capacity would be ignored.
+            GaugeConfig {
+                design_capacity_mah: 5000,
+                ..max
+            },
+            // The HAT has no documented sleep command.
+            GaugeConfig {
+                driver: GaugeDriver::Dfr0528,
+                low_power: true,
+                ..GaugeConfig::default()
+            },
+        ] {
+            assert!(!bad.is_valid(), "{bad:?}");
+        }
+        let block = PeripheralConfig {
+            battery_gauge: Some(bq),
+            ..PeripheralConfig::default()
+        };
+        assert!(block.is_valid() && block.needs_hardware_feature());
+        let json = serde_json::to_value(block).unwrap();
+        assert_eq!(json["battery_gauge"]["driver"], "bq27441");
+        assert_eq!(json["battery_gauge"]["design_capacity_mah"], 5000);
+        let back: PeripheralConfig = serde_json::from_value(json).unwrap();
+        assert_eq!(back, block);
+        // An older Node's block has no gauge and keeps the one it has.
+        assert_eq!(
+            block.merged(PeripheralConfig::default()).battery_gauge,
+            Some(bq)
+        );
+        for d in [
+            GaugeDriver::None,
+            GaugeDriver::Max17043,
+            GaugeDriver::Bq27441,
+            GaugeDriver::Dfr0528,
+        ] {
+            assert_eq!(GaugeDriver::parse(d.as_str()), Some(d));
+        }
     }
 }

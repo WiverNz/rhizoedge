@@ -151,6 +151,44 @@ pub const MODELS: &[ModelSpec] = &[
         Some(4),
         true,
     ),
+    // Battery fuel gauges (ADR-036, `crate::gauges`): one per Node. The
+    // DFR0528 shares 0x10 with the VEML7700; the allocator refuses the pair.
+    m(
+        "max17043",
+        Need::I2c {
+            allowed: &[0x36],
+            default: 0x36,
+        },
+        Some(1),
+        true,
+    ),
+    m(
+        "bq27441-g1a",
+        Need::I2c {
+            allowed: &[0x55],
+            default: 0x55,
+        },
+        Some(1),
+        true,
+    ),
+    m(
+        "bq27441-g1b",
+        Need::I2c {
+            allowed: &[0x55],
+            default: 0x55,
+        },
+        Some(1),
+        true,
+    ),
+    m(
+        "dfr0528",
+        Need::I2c {
+            allowed: &[0x10],
+            default: 0x10,
+        },
+        Some(1),
+        true,
+    ),
     m(
         "sh1106",
         Need::I2c {

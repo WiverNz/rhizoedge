@@ -12,6 +12,7 @@
 
 pub mod battery;
 pub mod ec;
+pub mod gauge;
 pub mod light;
 pub mod power_bank;
 pub mod rain;

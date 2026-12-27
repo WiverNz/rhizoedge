@@ -38,6 +38,11 @@ pub fn wanted(
     for k in &p.kit0176 {
         i2c.push(("kit0176".into(), k.address));
     }
+    if let Some(g) = &p.gauge
+        && let (Some(key), Some(address)) = (crate::gauge::expected_key(g), crate::gauge::address(g))
+    {
+        i2c.push((key.into(), address));
+    }
     Wanted {
         rs485: rs485_soil || p.par.is_some(),
         tank: inputs.tank,

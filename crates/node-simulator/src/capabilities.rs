@@ -84,6 +84,8 @@ impl SensorSpec {
                 },
             ),
             SensorGroup::Kit0176 => ComponentHardware::new("kit0176", "i2c", answering),
+            // The model and its firmware come from `Capabilities::gauge`.
+            SensorGroup::Gauge => ComponentHardware::new("max17043", "i2c", answering),
             SensorGroup::Weight | SensorGroup::Battery => ComponentHardware::unverifiable("analog"),
         }
     }
@@ -151,6 +153,44 @@ pub fn kit0176_spec(address: u8) -> SensorSpec {
     }
 }
 
+/// The kinds a gauge family reports, as the firmware publishes them: absent
+/// readings are not declared, and the event code always is.
+#[must_use]
+pub fn gauge_kinds(key: &str) -> Vec<MeasurementKind> {
+    use rhizo_board_resources::gauges::Measures as M;
+    let Some(f) = rhizo_board_resources::gauges::gauge(key) else {
+        return Vec::new();
+    };
+    let mut kinds: Vec<MeasurementKind> = [
+        (M::VOLTAGE, MeasurementKind::BatteryVoltage),
+        (M::CHARGE, MeasurementKind::BatteryPercent),
+        (M::CURRENT, MeasurementKind::BatteryCurrent),
+        (M::POWER, MeasurementKind::BatteryPower),
+        (M::REMAINING, MeasurementKind::BatteryRemainingCapacity),
+        (M::FULL, MeasurementKind::BatteryFullCapacity),
+        (M::TEMPERATURE, MeasurementKind::BatteryTemperature),
+        (M::HEALTH, MeasurementKind::BatteryHealth),
+    ]
+    .into_iter()
+    .filter(|(m, _)| f.measures.has(*m))
+    .map(|(_, k)| k)
+    .collect();
+    kinds.push(MeasurementKind::BatteryGaugeEvent);
+    kinds
+}
+
+/// The gauge sensor, named as the firmware names it.
+#[must_use]
+pub fn gauge_spec(key: &str) -> SensorSpec {
+    SensorSpec {
+        sensor_id: local_id("gauge-0"),
+        point: point("battery"),
+        group: SensorGroup::Gauge,
+        kinds: gauge_kinds(key),
+        calibrated: None,
+    }
+}
+
 /// The Node's declared capabilities.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Capabilities {
@@ -159,6 +199,8 @@ pub struct Capabilities {
     soil: SoilStyle,
     /// The SH1106 address, when one is fitted.
     display: Option<u8>,
+    /// The gauge's driver-level model and the firmware it reports.
+    gauge: Option<(String, Option<u8>)>,
 }
 
 /// How a SEN0601 is declared (M13-057).
@@ -289,8 +331,9 @@ pub fn group_specs(group: SensorGroup, style: SoilStyle) -> Vec<SensorSpec> {
             ],
             calibrated: Some(false),
         }),
-        // One monitor per light, added after the actuators are known.
-        SensorGroup::Power => {}
+        // One monitor per light, added after the actuators are known; the
+        // gauge follows `--battery-gauge` or the configuration.
+        SensorGroup::Power | SensorGroup::Gauge => {}
         SensorGroup::Leak => sensors.push(SensorSpec {
             sensor_id: local_id("leak-0"),
             point: point("tray"),
@@ -503,12 +546,39 @@ impl Capabilities {
                 });
             }
         }
+        let gauge = cli.battery_gauge.clone().map(|key| {
+            sensors.push(gauge_spec(&key));
+            let version = (key == "dfr0528").then_some(cli.gauge_version);
+            (key, version)
+        });
         Self {
             sensors,
             actuators,
             soil,
             display: None,
+            gauge,
         }
+    }
+
+    /// Fits, changes or removes the gauge (`None`), as `node.config` asks.
+    /// Returns whether anything changed.
+    pub fn set_gauge(&mut self, key: Option<&str>, version: Option<u8>) -> bool {
+        let wanted = key.map(|k| (k.to_owned(), version));
+        if self.gauge == wanted {
+            return false;
+        }
+        self.sensors.retain(|s| s.group != SensorGroup::Gauge);
+        if let Some(k) = key {
+            self.sensors.push(gauge_spec(k));
+        }
+        self.gauge = wanted;
+        true
+    }
+
+    /// The gauge's model, if one is fitted.
+    #[must_use]
+    pub fn gauge(&self) -> Option<&str> {
+        self.gauge.as_ref().map(|g| g.0.as_str())
     }
 
     /// The declared sensors, in publication order.
@@ -590,7 +660,22 @@ impl Capabilities {
                         healthy: is_healthy,
                         errors,
                         calibrated: spec.calibrated,
-                        hardware: spec.hardware(is_healthy),
+                        hardware: match (&self.gauge, spec.group) {
+                            (Some((key, version)), SensorGroup::Gauge) => {
+                                let mut h = ComponentHardware::new(
+                                    key,
+                                    "i2c",
+                                    if is_healthy {
+                                        Evidence::Detected
+                                    } else {
+                                        Evidence::Configured
+                                    },
+                                );
+                                h.firmware = version.map(|v| format!("0x{v:02x}"));
+                                h
+                            }
+                            _ => spec.hardware(is_healthy),
+                        },
                     }
                 })
                 .collect(),

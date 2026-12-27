@@ -114,6 +114,9 @@ pub fn next(
     if let Some(on) = remote.husb238 {
         p.husb238 = on;
     }
+    if let Some(g) = remote.battery_gauge {
+        p.gauge = (g.driver != rhizo_mqtt_contract::payload::GaugeDriver::None).then_some(g);
+    }
     if let Some(on) = remote.rain {
         p.rain = match (on, p.rain) {
             (true, Some(kept)) => Some(kept),

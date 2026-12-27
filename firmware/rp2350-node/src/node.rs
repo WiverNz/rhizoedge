@@ -317,6 +317,7 @@ impl Node {
                 let mut commands = rhizo_node_app::accepted_commands(&actuators);
                 commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.into());
                 commands.push(rhizo_mqtt_contract::payload::HARDWARE_FEATURE.into());
+                commands.push(rhizo_mqtt_contract::payload::GAUGE_FEATURE.into());
                 // Restart, diagnostics and log level; updates are refused
                 // (one slot, no update client: manage.rs).
                 commands.push(String::from("manage"));

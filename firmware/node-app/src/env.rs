@@ -450,6 +450,10 @@ pub struct Peripherals {
     /// Monitoring only, like the NAU7802.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kit0176: Vec<Kit0176Config>,
+    /// A battery fuel gauge (ADR-036, [`crate::gauge`]). Monitoring only:
+    /// never a safety input, never a reason to water or not to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gauge: Option<rhizo_mqtt_contract::payload::GaugeConfig>,
     /// A camera (PRD 200). Absent claims nothing.
     #[cfg(feature = "camera")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -526,6 +530,14 @@ impl Peripherals {
                 return Err("kit0176 point must be a lowercase id, for example scale");
             }
             kits.push(k.address);
+        }
+        if let Some(g) = &self.gauge {
+            if !g.is_valid() || crate::gauge::expected_key(g).is_none() {
+                return Err("gauge: unknown driver, address or battery parameter out of range");
+            }
+            if self.veml7700 && crate::gauge::address(g) == Some(veml7700::ADDRESS) {
+                return Err("the dfr0528's 0x10 is already used by the veml7700");
+            }
         }
         let mut channels: Vec<u8> = Vec::new();
         for l in &self.lights {
@@ -636,6 +648,7 @@ impl Peripherals {
             || self.rain.is_some()
             || self.scale.is_some()
             || !self.kit0176.is_empty()
+            || self.gauge.is_some()
     }
 }
 
@@ -660,6 +673,8 @@ pub struct EnvSensors {
     /// The NAU7802's state, shared by its two channels: configured since the
     /// last power-down or fault, and the channel last calibrated.
     nau: Option<nau7802::Channel>,
+    /// The battery gauge's driver, with its own state (configured, variant).
+    gauge: Option<Box<dyn crate::gauge::BatteryGauge + Send>>,
 }
 
 impl EnvSensors {
@@ -783,12 +798,23 @@ impl EnvSensors {
                 ],
             );
         }
+        if let Some(key) = config.gauge.as_ref().and_then(crate::gauge::expected_key) {
+            declare(
+                key,
+                "i2c",
+                "gauge-0".into(),
+                "battery",
+                crate::gauge::kinds(key),
+            );
+        }
         let rain = config.rain.map(crate::rain::RainGauge::new);
+        let gauge = config.gauge.as_ref().and_then(crate::gauge::driver);
         Self {
             config,
             slots,
             rain,
             nau: None,
+            gauge,
         }
     }
 
@@ -1009,6 +1035,32 @@ impl EnvSensors {
                                 ),
                             ])
                         })
+                } else if sensor == "gauge-0" {
+                    let gauge = self.gauge.as_mut();
+                    i2c.as_deref_mut()
+                        .zip(gauge)
+                        .ok_or(SensorError::NotPresent)
+                        .and_then(|(bus, g)| {
+                            let (r, event) = g.sample(bus, now_ms)?;
+                            // A gauge of another chemistry than configured
+                            // estimates with the wrong cell model.
+                            let quality = if r.unsettled || event == crate::gauge::Event::Variant {
+                                Quality::Suspect
+                            } else {
+                                Quality::Ok
+                            };
+                            let mut values: Vec<(MeasurementKind, f64, Quality)> = r
+                                .values()
+                                .into_iter()
+                                .map(|(k, v)| (k, v, quality))
+                                .collect();
+                            values.push((
+                                MeasurementKind::BatteryGaugeEvent,
+                                f64::from(event.code()),
+                                Quality::Ok,
+                            ));
+                            Ok(values)
+                        })
                 } else if sensor == "rain-0" {
                     let gauge = self.rain.as_mut();
                     i2c.as_deref_mut()
@@ -1042,6 +1094,14 @@ impl EnvSensors {
                 };
             let slot = &mut self.slots[index];
             let capability = &mut slot.capability;
+            if sensor == "gauge-0"
+                && let Some(g) = self.gauge.as_ref()
+            {
+                // What the chip said it is (a BQ27441's CHEM_ID), and the
+                // firmware of a module with its own MCU.
+                capability.hardware.model = Some(g.model().into());
+                capability.hardware.firmware = g.firmware().map(|v| format!("0x{v:02x}"));
+            }
             // The NAU7802's own state lives in `self.nau`.
             let powered_down = sensor == "scale-0" || sensor == "scale-1";
             match readings {
@@ -1049,11 +1109,15 @@ impl EnvSensors {
                     slot.configured = !powered_down;
                     capability.present = true;
                     // Only the INA260 returns an identity that is checked.
+                    let identified = sensor == "gauge-0"
+                        && self.gauge.as_ref().is_some_and(|g| g.identified());
                     capability.hardware.evidence = Some(
-                        if matches!(
-                            capability.hardware.model.as_deref(),
-                            Some("ina260" | "sen0575" | "nau7802")
-                        ) {
+                        if identified
+                            || matches!(
+                                capability.hardware.model.as_deref(),
+                                Some("ina260" | "sen0575" | "nau7802")
+                            )
+                        {
                             Evidence::Detected
                         } else {
                             Evidence::Responding

@@ -65,6 +65,27 @@ pub enum MeasurementKind {
     module with buttons reports it (DFRobot KIT0176); the Hub never applies
     the module's tare or calibration, it records them and asks for a check. */
     ScaleEvent,
+    /** Battery current a fuel gauge measures, amperes, positive into the
+    battery (charging), negative out of it. Telemetry only (ADR-018 §7). */
+    BatteryCurrent,
+    /** Battery power a fuel gauge reports, watts, same sign as the current. */
+    BatteryPower,
+    /** Remaining capacity a fuel gauge computes, mAh: its own estimate from
+    counted charge and its battery model, not a measured energy. */
+    BatteryRemainingCapacity,
+    /** Capacity of a full battery as the fuel gauge has learnt it, mAh. */
+    BatteryFullCapacity,
+    /** Temperature the fuel gauge works with, °C: its own die unless a cell
+    thermistor is configured, so not necessarily the cell. */
+    BatteryTemperature,
+    /** State of health a fuel gauge reports, percent of design capacity. */
+    BatteryHealth,
+    /** What a fuel gauge did since the last reading (ADR-036): 0 nothing,
+    1 configuration restored after the gauge lost it, 2 configuration
+    written, 3 sealed with a key the Node does not have, 4 another chemistry
+    variant than configured, 5 configuration update failed, 6 low-charge
+    alert flag seen and cleared, 7 still initialising. */
+    BatteryGaugeEvent,
     Unknown(String),
 }
 impl Serialize for MeasurementKind {
@@ -103,6 +124,13 @@ impl MeasurementKind {
             Self::ScaleRaw => "scale_raw",
             Self::ScaleSpread => "scale_spread",
             Self::ScaleEvent => "scale_event",
+            Self::BatteryCurrent => "battery_current",
+            Self::BatteryPower => "battery_power",
+            Self::BatteryRemainingCapacity => "battery_remaining_capacity",
+            Self::BatteryFullCapacity => "battery_full_capacity",
+            Self::BatteryTemperature => "battery_temperature",
+            Self::BatteryHealth => "battery_health",
+            Self::BatteryGaugeEvent => "battery_gauge_event",
             Self::Unknown(v) => v,
         }
     }
@@ -152,6 +180,16 @@ impl MeasurementKind {
             Self::ScaleRaw => Some(KindSpec::scalar(Unit::Count, -8_388_608.0, 8_388_607.0)),
             Self::ScaleSpread => Some(KindSpec::scalar(Unit::Count, 0.0, 16_777_215.0)),
             Self::ScaleEvent => Some(KindSpec::scalar(Unit::Count, 0.0, 255.0)),
+            // BQ27441: signed 16-bit mA and mW; capacities up to 32767 mAh;
+            // temperature in 0.1 K. A single cell, so a few amperes at most.
+            Self::BatteryCurrent => Some(KindSpec::scalar(Unit::Ampere, -32.768, 32.767)),
+            Self::BatteryPower => Some(KindSpec::scalar(Unit::Watt, -32.768, 32.767)),
+            Self::BatteryRemainingCapacity | Self::BatteryFullCapacity => {
+                Some(KindSpec::scalar(Unit::MilliampereHour, 0.0, 65_535.0))
+            }
+            Self::BatteryTemperature => Some(KindSpec::scalar(Unit::Celsius, -40.0, 125.0)),
+            Self::BatteryHealth => Some(KindSpec::scalar(Unit::Percent, 0.0, 100.0)),
+            Self::BatteryGaugeEvent => Some(KindSpec::scalar(Unit::Count, 0.0, 255.0)),
             Self::Unknown(_) => None,
         }
     }
@@ -209,6 +247,13 @@ impl MeasurementKind {
                 | Self::LoadPower
                 | Self::PdVoltage
                 | Self::PdCurrent
+                | Self::BatteryCurrent
+                | Self::BatteryPower
+                | Self::BatteryRemainingCapacity
+                | Self::BatteryFullCapacity
+                | Self::BatteryTemperature
+                | Self::BatteryHealth
+                | Self::BatteryGaugeEvent
         )
     }
 }
@@ -243,6 +288,13 @@ impl<'de> Deserialize<'de> for MeasurementKind {
             "scale_raw" => Self::ScaleRaw,
             "scale_spread" => Self::ScaleSpread,
             "scale_event" => Self::ScaleEvent,
+            "battery_current" => Self::BatteryCurrent,
+            "battery_power" => Self::BatteryPower,
+            "battery_remaining_capacity" => Self::BatteryRemainingCapacity,
+            "battery_full_capacity" => Self::BatteryFullCapacity,
+            "battery_temperature" => Self::BatteryTemperature,
+            "battery_health" => Self::BatteryHealth,
+            "battery_gauge_event" => Self::BatteryGaugeEvent,
             _ => Self::Unknown(s),
         })
     }
@@ -276,6 +328,8 @@ pub enum Unit {
     Count,
     /** Minutes. */
     Minute,
+    /** Milliampere-hours of battery charge. */
+    MilliampereHour,
     /** A unit this contract version does not know. Never sent. */
     #[serde(other)]
     Unknown,
@@ -560,6 +614,13 @@ mod tests {
             ("light_output", "percent", 60.0),
             ("pd_voltage", "volt", 15.0),
             ("pd_current", "ampere", 3.0),
+            ("battery_current", "ampere", -0.012),
+            ("battery_power", "watt", -0.045),
+            ("battery_remaining_capacity", "milliampere_hour", 4210.0),
+            ("battery_full_capacity", "milliampere_hour", 4890.0),
+            ("battery_temperature", "celsius", 23.4),
+            ("battery_health", "percent", 97.0),
+            ("battery_gauge_event", "count", 1.0),
         ] {
             let raw = alloc::format!(
                 r#"{{"kind":"{kind}","value":{value},"unit":"{unit}","quality":"ok"}}"#
@@ -575,6 +636,8 @@ mod tests {
         .unwrap();
         assert!(high.validate().is_valid() && !high.kind.control_eligible());
         assert!(MeasurementKind::LoadPower.is_power_telemetry());
+        assert!(MeasurementKind::BatteryRemainingCapacity.is_power_telemetry());
+        assert!(MeasurementKind::BatteryGaugeEvent.is_power_telemetry());
         assert!(!MeasurementKind::Illuminance.control_eligible());
         assert!(!MeasurementKind::RainfallTotal.control_eligible());
         assert!(!MeasurementKind::RainTips.control_eligible());

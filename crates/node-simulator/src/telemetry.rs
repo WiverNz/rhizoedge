@@ -233,14 +233,18 @@ fn read(
         },
         // Power telemetry. Recorded and charted like any other reading, and an
         // input to no decision anywhere (ADR-018 section 7).
-        MeasurementKind::BatteryVoltage => MeasurementValue::Scalar(
-            environment
-                .battery
-                .sample_volts(&mut environment.rng, noise),
-        ),
-        MeasurementKind::BatteryPercent => {
-            MeasurementValue::Scalar(environment.battery.sample_percent())
-        }
+        MeasurementKind::BatteryVoltage => match (&environment.gauge, spec.group) {
+            (Some(g), crate::cli::SensorGroup::Gauge) => MeasurementValue::Scalar(g.volts()),
+            _ => MeasurementValue::Scalar(
+                environment
+                    .battery
+                    .sample_volts(&mut environment.rng, noise),
+            ),
+        },
+        MeasurementKind::BatteryPercent => match (&environment.gauge, spec.group) {
+            (Some(g), crate::cli::SensorGroup::Gauge) => MeasurementValue::Scalar(g.percent()),
+            _ => MeasurementValue::Scalar(environment.battery.sample_percent()),
+        },
         // Kinds this hardware does not have. Reaching here would mean the
         // capability table declared something the sampler cannot produce, which
         // is the divergence `sampled_kinds` exists to prevent.
@@ -301,6 +305,27 @@ fn read(
         MeasurementKind::ScaleEvent => MeasurementValue::Scalar(f64::from(
             environment.scale_mut(spec.sensor_id.as_str()).take_button(),
         )),
+        // A fuel gauge on its own simulated pack (ADR-036). Only the kinds its
+        // family declares reach here; none is invented for one that lacks it.
+        MeasurementKind::BatteryCurrent
+        | MeasurementKind::BatteryPower
+        | MeasurementKind::BatteryRemainingCapacity
+        | MeasurementKind::BatteryFullCapacity
+        | MeasurementKind::BatteryTemperature
+        | MeasurementKind::BatteryHealth
+        | MeasurementKind::BatteryGaugeEvent => {
+            let air = environment.air_temperature_c();
+            let g = environment.gauge.as_mut()?;
+            MeasurementValue::Scalar(match kind {
+                MeasurementKind::BatteryCurrent => g.amps(),
+                MeasurementKind::BatteryPower => g.amps() * g.volts(),
+                MeasurementKind::BatteryRemainingCapacity => g.charge_mah.round(),
+                MeasurementKind::BatteryFullCapacity => (g.capacity_mah * 0.98).round(),
+                MeasurementKind::BatteryTemperature => air + 1.5,
+                MeasurementKind::BatteryHealth => 98.0,
+                _ => f64::from(g.take_event()),
+            })
+        }
         // The part a later firmware might have.
         MeasurementKind::Unknown(name) if name == "co2" => MeasurementValue::Scalar(640.0),
         MeasurementKind::SoilPh

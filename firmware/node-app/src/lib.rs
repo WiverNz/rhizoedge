@@ -107,6 +107,7 @@ pub mod display;
 pub mod env;
 pub mod fakes;
 pub mod flash_store;
+pub mod gauge;
 #[cfg(feature = "camera")]
 pub mod http;
 pub mod hub_limits;

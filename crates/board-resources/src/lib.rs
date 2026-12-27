@@ -21,6 +21,7 @@
 extern crate alloc;
 
 pub mod boards;
+pub mod gauges;
 pub mod models;
 pub mod pins;
 

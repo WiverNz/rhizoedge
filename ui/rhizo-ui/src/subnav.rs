@@ -1,6 +1,7 @@
 //! The secondary navigation of every section: one line under the main menu,
 //! the active item underlined. The Devices pages set the look; the
 //! Notifications sections use the same. Style: `.tabs.sub` in `style.css`.
+//! `data-label` lets each item keep the width of its bold, current, look.
 
 use crate::i18n::t;
 use leptos::prelude::*;
@@ -18,7 +19,7 @@ pub fn SubLink(
     #[prop(into)] current: Signal<bool>,
     name: &'static str,
 ) -> impl IntoView {
-    view! { <a href=href aria-current=move || current.get().then_some("page")>{t(name)}</a> }
+    view! { <a href=href data-label=t(name) aria-current=move || current.get().then_some("page")>{t(name)}</a> }
 }
 
 /// An item that shows one part of the page it is on.
@@ -29,7 +30,7 @@ pub fn SubTab(
     #[prop(into)] select: Callback<()>,
 ) -> impl IntoView {
     view! {
-        <button type="button" aria-current=move || current.get().then_some("true")
+        <button type="button" data-label=t(name) aria-current=move || current.get().then_some("true")
             on:click=move |_| select.run(())>{t(name)}</button>
     }
 }

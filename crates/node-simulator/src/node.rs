@@ -615,6 +615,9 @@ impl Node {
         {
             tracing::info!(?kits, "KIT0176 weight kits switched by configuration");
         }
+        if let Some(g) = p.battery_gauge {
+            self.apply_gauge(g);
+        }
         if let Some(address) = p.par.filter(|a| *a != 0) {
             self.capabilities.set_par_address(address);
         }
@@ -700,6 +703,49 @@ impl Node {
             .power_bank
             .as_ref()
             .is_some_and(|b| !b.output_on())
+    }
+
+    /// Fits, changes or removes the gauge as a `battery_gauge` block asks,
+    /// keeping its pack: the battery outlives a configuration change.
+    fn apply_gauge(&mut self, g: rhizo_mqtt_contract::payload::GaugeConfig) {
+        use rhizo_mqtt_contract::payload::GaugeDriver;
+        let key = match g.driver {
+            GaugeDriver::None => None,
+            GaugeDriver::Max17043 => Some("max17043"),
+            GaugeDriver::Dfr0528 => Some("dfr0528"),
+            GaugeDriver::Bq27441 => Some(
+                rhizo_board_resources::gauges::by_identity("bq27441", g.chem_id)
+                    .map_or("bq27441-g1a", |f| f.key),
+            ),
+        };
+        match key {
+            None => self.environment.gauge = None,
+            Some(k) => {
+                let keep = self.environment.gauge.take();
+                // A gauge fitted by configuration alone gets a 5000 mAh pack
+                // at 80 % and the simulator's default currents.
+                let (capacity, percent, awake, asleep) = keep.as_ref().map_or(
+                    (5000.0, 80.0, 60.0, 6.0),
+                    |m| (m.capacity_mah, m.percent(), m.awake_ma, m.asleep_ma),
+                );
+                let mut m =
+                    crate::model::gauge::GaugeModel::new(k, capacity, percent, awake, asleep);
+                if let (Some(m), Some(old)) = (m.as_mut(), keep) {
+                    m.charger_ma = old.charger_ma;
+                    m.version = old.version.or(m.version);
+                }
+                self.environment.gauge = m;
+            }
+        }
+        let version = self.environment.gauge.as_ref().and_then(|m| m.version);
+        if self.capabilities.set_gauge(key, version) {
+            tracing::info!(gauge = ?key, "battery gauge switched by configuration");
+        }
+    }
+
+    /// The simulated gauge and its pack, for the control API.
+    pub const fn gauge_mut(&mut self) -> Option<&mut crate::model::gauge::GaugeModel> {
+        self.environment.gauge.as_mut()
     }
 
     /// The virtual power bank, for the control API.
@@ -826,6 +872,20 @@ impl Node {
         // A virtual power bank (PRD 210): with its output off the Node is dead.
         // The plant goes on drying; nothing runs, samples or publishes, and the
         // run loop drops the socket without a goodbye, so the will fires.
+        // A battery behind a gauge (ADR-036): an empty pack or a UPS HAT that
+        // cut its output at low charge is a dead Node, like a power bank.
+        let asleep = self.power.is_sleeping();
+        if let Some(gauge) = self.environment.gauge.as_mut() {
+            if gauge.take_restored() {
+                tracing::warn!("simulated UPS output is back: cold boot");
+                self.restart();
+                return Vec::new();
+            }
+            if !gauge.step(elapsed_ms, asleep) {
+                self.environment.step(elapsed_ms);
+                return Vec::new();
+            }
+        }
         if let Some(bank) = self.environment.power_bank.as_mut() {
             if bank.take_restored() {
                 tracing::warn!("simulated power is back: cold boot");
@@ -2453,6 +2513,7 @@ impl Node {
         // Monitoring-only peripherals can be switched by `node.config`.
         commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
         commands.push(rhizo_mqtt_contract::payload::HARDWARE_FEATURE.to_owned());
+        commands.push(rhizo_mqtt_contract::payload::GAUGE_FEATURE.to_owned());
         // Updates, rollback and diagnostics, where the board has two slots.
         if !matches!(self.board.as_str(), "pico2w" | "simulator") {
             commands.push("manage".to_owned());

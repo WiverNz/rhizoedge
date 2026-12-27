@@ -86,6 +86,7 @@ pub fn router(state: ControlState) -> Router {
         .route("/sim/state", get(get_state).post(set_state))
         .route("/sim/restart", post(restart))
         .route("/sim/power-bank", get(get_power_bank).post(set_power_bank))
+        .route("/sim/gauge", get(get_gauge).post(set_gauge))
         .route("/sim/rtc-corrupt", post(rtc_corrupt))
         .route("/sim/scale", get(get_scale))
         .with_state(state)
@@ -464,6 +465,50 @@ async fn set_power_bank(
         }
     }
     Json(power_bank_json(&mut node)).into_response()
+}
+
+fn gauge_json(node: &mut Node) -> serde_json::Value {
+    match node.gauge_mut() {
+        None => serde_json::json!({"present": false}),
+        Some(g) => serde_json::json!({
+            "present": true, "simulated": true, "model": g.key, "version": g.version,
+            "percent": g.percent(), "charge_mah": g.charge_mah, "capacity_mah": g.capacity_mah,
+            "charger_ma": g.charger_ma, "ups_off": g.ups_off(),
+        }),
+    }
+}
+
+async fn get_gauge(State(state): State<ControlState>) -> Response {
+    Json(gauge_json(&mut lock(&state.node))).into_response()
+}
+
+/// Steers the gauge's pack (ADR-036): `percent`, `charger_ma` (0 for no
+/// charger), `version` (a DFR0528's firmware), `"reset": true` (the gauge
+/// loses its configuration), `"button": true` (the HAT's button).
+async fn set_gauge(
+    State(state): State<ControlState>,
+    Json(body): Json<serde_json::Value>,
+) -> Response {
+    let mut node = lock(&state.node);
+    let Some(g) = node.gauge_mut() else {
+        return (StatusCode::CONFLICT, "no --battery-gauge").into_response();
+    };
+    if let Some(p) = body["percent"].as_f64() {
+        g.set_percent(p);
+    }
+    if let Some(ma) = body["charger_ma"].as_f64() {
+        g.charger_ma = ma.max(0.0);
+    }
+    if let Some(v) = body["version"].as_u64().and_then(|v| u8::try_from(v).ok()) {
+        g.version = g.version.map(|_| v);
+    }
+    if body["reset"] == true {
+        g.reset();
+    }
+    if body["button"] == true {
+        g.press_button();
+    }
+    Json(gauge_json(&mut node)).into_response()
 }
 
 async fn rtc_corrupt(State(state): State<ControlState>) -> Response {

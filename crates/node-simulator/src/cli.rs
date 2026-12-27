@@ -63,6 +63,9 @@ pub enum SensorGroup {
     /// DFRobot KIT0176 weight kits (`scale-64` .. `scale-67`; 0x64 from
     /// `--sensors`, the addresses from `node.config`).
     Kit0176,
+    /// A battery fuel gauge (`gauge-0`), from `--battery-gauge` or
+    /// `node.config`; not a `--sensors` name (ADR-036).
+    Gauge,
 }
 
 impl SensorGroup {
@@ -106,6 +109,7 @@ impl SensorGroup {
             Self::Scale => "scale",
             Self::ScaleB => "scale-b",
             Self::Kit0176 => "kit0176",
+            Self::Gauge => "gauge",
         }
     }
 }
@@ -785,6 +789,25 @@ pub struct Cli {
     #[arg(long, value_name = "MA", default_value_t = 6.0)]
     pub asleep_ma: f64,
 
+    /// A battery fuel gauge on its own simulated pack (ADR-036): `max17043`,
+    /// `bq27441-g1a`, `bq27441-g1b` or `dfr0528`. The pack is drained by
+    /// `--awake-ma` and `--asleep-ma`, counted at the battery.
+    #[arg(long, value_name = "MODEL")]
+    pub battery_gauge: Option<String>,
+
+    /// Capacity of the gauge's pack, mAh.
+    #[arg(long, value_name = "MAH", default_value_t = 5000.0)]
+    pub gauge_capacity_mah: f64,
+
+    /// Charge of the gauge's pack at start, percent.
+    #[arg(long, value_name = "PERCENT", default_value_t = 80.0)]
+    pub gauge_percent: f64,
+
+    /// Firmware version a simulated DFR0528 reports (0x10 V1.0, 0x11 V1.1,
+    /// 0x12 V1.2), which decides its cut-off and restart.
+    #[arg(long, value_name = "VERSION", default_value_t = 0x11)]
+    pub gauge_version: u8,
+
     /// The virtual power bank switches its output off below this current.
     #[arg(long, value_name = "MA")]
     pub power_bank_auto_off_ma: Option<f64>,
@@ -1024,6 +1047,18 @@ impl Cli {
             return Err(CliError::ModelParameter {
                 flag: "--power-bank-*",
                 expected: "positive figures and an efficiency in 0..1",
+            });
+        }
+        if self
+            .battery_gauge
+            .as_deref()
+            .is_some_and(|k| rhizo_board_resources::gauges::gauge(k).is_none())
+            || !positive(self.gauge_capacity_mah)
+            || !(0.0..=100.0).contains(&self.gauge_percent)
+        {
+            return Err(CliError::ModelParameter {
+                flag: "--battery-gauge",
+                expected: "max17043, bq27441-g1a, bq27441-g1b or dfr0528, a positive capacity and a percent",
             });
         }
         let check = |ok: bool, flag: &'static str, expected: &'static str| {

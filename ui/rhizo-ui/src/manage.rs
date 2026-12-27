@@ -66,7 +66,10 @@ impl<T: DeserializeOwned + Clone + PartialEq + Send + Sync + 'static> Live<T> {
                     Ok(data) => {
                         live.at.set(now());
                         live.error.set(None);
-                        live.data.set(Some(data));
+                        // An unchanged answer leaves the page as it is: no redraw, no flicker.
+                        if live.data.with_untracked(|d| d.as_ref() != Some(&data)) {
+                            live.data.set(Some(data));
+                        }
                     }
                     Err(e) => live.error.set(Some(e.text())),
                 }

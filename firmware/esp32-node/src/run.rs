@@ -1196,6 +1196,7 @@ fn status_for<N: NvsStore, P: Pump>(
             let mut commands = rhizo_node_app::accepted_commands(&actuators);
             commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
             commands.push(rhizo_mqtt_contract::payload::HARDWARE_FEATURE.to_owned());
+            commands.push(rhizo_mqtt_contract::payload::GAUGE_FEATURE.to_owned());
             if context.ota.is_some() {
                 commands.push("manage".to_owned());
             }

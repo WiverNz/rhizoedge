@@ -122,6 +122,8 @@
 .q-other { --accent: var(--c-other) }
 
 * { box-sizing: border-box }
+/* The scrollbar's room is kept on every page, short or long, so nothing moves sideways. */
+html { scrollbar-gutter: stable }
 body { margin: 0 }
 main { max-width: 1280px; margin: auto; padding: 0 20px 28px }
 p { margin: 0 }
@@ -365,9 +367,19 @@ a { color: var(--strong) }
   background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; box-shadow: none }
 .tabs.sub button:hover { background: var(--note-wash) }
 .tabs.sub button[aria-current] { font-weight: 600; border-color: var(--strong) }
+/* Each item is as wide as its bold self, so choosing one moves no other. */
+.tabs.sub a, .tabs.sub button { display: inline-flex; flex-direction: column; align-items: center }
+.tabs.sub a::after, .tabs.sub button::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden;
+  font-weight: 600; pointer-events: none; user-select: none; speak: never }
 /* A section page's status line under its submenu: the gap a page title leaves. */
 .sub-status { display: block; min-height: 12px; margin: 4px 0 }
-.page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 16px 0 12px; font-size: 22px; overflow-wrap: anywhere }
+.page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 36px; margin: 16px 0 12px; font-size: 22px; overflow-wrap: anywhere }
+/* A new page fades in where the old one was; the header and menus stay put. */
+.page { animation: page-in .14s ease-out }
+@keyframes page-in { from { opacity: .35 } }
+@media (prefers-reduced-motion: reduce) { .page { animation: none } }
+/* The unread count keeps its room while it loads and changes. */
+.tabs .count { min-width: 2ch; font-variant-numeric: tabular-nums }
 .page-title .details { margin-left: auto; font-size: 14px; font-weight: 400 }
 .details { font-size: 14px }
 .crumbs { margin-top: 14px; font-size: 13px; color: var(--muted) }

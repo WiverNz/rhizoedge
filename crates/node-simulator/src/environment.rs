@@ -55,6 +55,8 @@ pub struct Environment {
     /// A virtual USB power bank, where the Node runs from one (PRD 210).
     /// Kept here because the bank, like the plant, outlives a reboot.
     pub power_bank: Option<crate::model::power_bank::PowerBank>,
+    /// A battery behind a fuel gauge (ADR-036), outliving a reboot too.
+    pub gauge: Option<crate::model::gauge::GaugeModel>,
     /// The deterministic generator every reading draws its noise from.
     pub rng: SplitMix64,
     /// Whether readings carry Gaussian noise.
@@ -105,6 +107,19 @@ impl Environment {
                         auto_off_after_ms: cli.power_bank_auto_off_seconds.saturating_mul(1000),
                     },
                 )
+            }),
+            gauge: cli.battery_gauge.as_deref().and_then(|key| {
+                let mut g = crate::model::gauge::GaugeModel::new(
+                    key,
+                    cli.gauge_capacity_mah,
+                    cli.gauge_percent,
+                    cli.awake_ma,
+                    cli.asleep_ma,
+                )?;
+                if g.version.is_some() {
+                    g.version = Some(cli.gauge_version);
+                }
+                Some(g)
             }),
             rng: SplitMix64::new(cli.seed),
             noise: !cli.no_noise,

@@ -806,9 +806,12 @@ pub fn Dashboard() -> impl IntoView {
                     <p class="banner info" role="status">{t("ui_newer")}" "
                         <button on:click=|_| { let _ = leptos::prelude::window().location().reload(); }>{t("ui_reload")}</button></p>
                 })}
-                {move || match route.get() {
-                    Route::Telemetry => telemetry().into_any(),
-                    other => crate::manage::page(other, filter, ctx),
+                {move || {
+                    let page = match route.get() {
+                        Route::Telemetry => telemetry().into_any(),
+                        other => crate::manage::page(other, filter, ctx),
+                    };
+                    view! { <div class="page">{page}</div> }
                 }}
                 <p class="sr-only" aria-live="polite">{ctx.announce}</p>
                 <footer>
