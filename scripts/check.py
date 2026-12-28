@@ -49,7 +49,8 @@ EMBEDDED = {
     'docs/adr/005-cloud-event-model-and-idempotency.md': ('cloud-api', 'rhizo-storage'),
     'docs/testing/failure-scenarios.md': ('rhizo-scenarios',),
     'deploy/': ('rhizo-hub',),
-    'ui/rhizo-ui/src/locales/': ('rhizo-hub',),
+    'ui/rhizo-ui/src/locales': ('rhizo-hub',),
+    'ui/rhizo-ui/src/features/': ('rhizo-hub', 'rhizo-domain'),
     'docs/protocol/mqtt-v1.md': ('rhizo-mqtt-contract',),
 }
 # The other workspaces, which build host packages by path (see `path_uses`).
@@ -297,6 +298,10 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
     if (touched('crates/board-resources/src/boards/') or touched('firmware/esp32-node/Cargo.toml')
             or touched('firmware/rp2350-node/Cargo.toml')) and boards not in chosen:
         chosen = [*chosen, boards]
+    # Walkthroughs follow the hardware catalog (MOD-18).
+    wiring = ROOT / 'scripts/test_wiring_catalog.py'
+    if (touched('docs/wiring/') or touched('docs/hardware/catalog.json')) and wiring not in chosen:
+        chosen = [*chosen, wiring]
     for test in chosen:
         plan.add(f'py:{test.stem}', test.name, [PY, str(test)])
     # CI fails a push whose scripts lack the executable bit; check the index before that.

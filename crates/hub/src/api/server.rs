@@ -840,10 +840,66 @@ mod tests {
             .unwrap();
         assert_eq!(huge.status(), StatusCode::PAYLOAD_TOO_LARGE);
         let list = app
+            .clone()
             .oneshot(Request::get("/api/v1/scales").body(Body::empty()).unwrap())
             .await
             .unwrap();
         assert_eq!(list.status(), StatusCode::OK);
+        // MOD-08, the rest of the matrix for the extracted family.
+        let send = |req: Request<Body>| {
+            let app = app.clone();
+            async move { app.oneshot(req).await.unwrap() }
+        };
+        // A method the family does not serve.
+        let wrong = send(
+            Request::delete("/api/v1/scales")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(wrong.status(), StatusCode::METHOD_NOT_ALLOWED);
+        // An id no Node can have never reaches storage.
+        let bad = send(
+            Request::get("/api/v1/nodes/no%20de/scales/scale-0")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert!(bad.status().is_client_error(), "{}", bad.status());
+        // A preflight from an allowed origin gets the exact origin back; a
+        // foreign one gets none.
+        let preflight = |origin: &'static str| {
+            Request::options(tare)
+                .header(header::ORIGIN, origin)
+                .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                .body(Body::empty())
+                .unwrap()
+        };
+        let ok = send(preflight("http://allowed")).await;
+        assert_eq!(
+            ok.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+            "http://allowed"
+        );
+        let foreign = send(preflight("http://evil")).await;
+        assert!(
+            foreign
+                .headers()
+                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                .is_none()
+        );
+        // The same settings twice: the second write changes nothing more
+        // (idempotent), and both answer alike.
+        let put = || {
+            Request::put("/api/v1/nodes/node-01/scales/scale-0")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"role":"generic","density":1.0,"stability_g":2.0}"#,
+                ))
+                .unwrap()
+        };
+        let first = send(put()).await.status();
+        let second = send(put()).await.status();
+        assert_eq!(first, second);
     }
     #[tokio::test]
     async fn cors_is_exact_and_body_is_bounded() {

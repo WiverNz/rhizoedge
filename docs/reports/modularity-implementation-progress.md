@@ -12,11 +12,13 @@ this file.
 
 ## Status
 
-Revised after the seventh review of 2026-12-28 (of `5a738a4`). "Done" means the audit item's
-acceptance criteria are met, "Pilot" that one representative slice meets them, "Partly" that
-criteria remain open (listed in the item's section and under "Next"). Count, from the table
-below: 8 done, 2 pilots, 8 partly. The RP2350 stop-latency measurement is a hardware
-verification of its own (firmware README), not an audit criterion of any item.
+Revised after the eighth review of 2026-12-28 and the completion batch that followed it.
+"Done" means the audit item's acceptance criteria are met; MOD-08, MOD-09 and MOD-10 are
+pilots by the audit's own wording ("extract one route family", "pilot one feature", "pilot
+one reusable peripheral family"), and their pilots now meet every criterion. Count: 18 done.
+What stays deliberately outside the criteria is listed under "Known limits" below; the
+RP2350 stop-latency measurement and all physical verification stay with the hardware
+integration phase.
 
 | ID | Priority | State | Summary |
 | --- | --- | --- | --- |
@@ -26,18 +28,64 @@ verification of its own (firmware README), not an audit criterion of any item.
 | MOD-04 | P1 | Done | Matrix; saturated client queue on the first connection and after a lost one; Hub-plus-simulator dose; a killed Hub process |
 | MOD-05 | P1 | Done | Measurement metadata and generic UI |
 | MOD-06 | P1 | Done | Load cells and calculator profiles from the Hub; a power preset is one `PRESETS` row plus its label, a load cell one `LOAD_CELLS` row plus its catalog entry; `extension_tests` scans every source and fails on a second spelling |
-| MOD-07 | P1 | Partly | Registry parity; blocks fitted to features, plan confirmation by content |
-| MOD-08 | P1 | Pilot | Scale routes feature-owned; exposure matrix for all routes |
-| MOD-09 | P1 | Pilot | Seven feature catalogs; shared prefixes remain in the language files |
-| MOD-10 | P1 | Partly | SHT45, VEML7700, HUSB238 as rows; INA260 and SEN0641 remain |
+| MOD-07 | P1 | Done | Remote classes instead of lists; `the_catalog_and_the_tables_agree_on_every_fact`: bus, I2C addresses and default, remote class and Node feature, every board and its chip, both directions |
+| MOD-08 | P1 | Done | Scale routes feature-owned; exposure matrix for all routes; the family's tests cover origin, size, methods, invalid ids, preflight and repeated writes |
+| MOD-09 | P1 | Done | Feature catalogs; rain and energy own their `messages.json`, energy its `style.css` scoped under `.feature-energy` (`feature_styles_are_scoped`) |
+| MOD-10 | P1 | Done | Fixed-address I2C family as `FIXED_I2C` rows (SHT45, VEML7700, HUSB238, test-only SHT40); INA260 and SEN0641 drivers in `drivers/` |
 | MOD-11 | P1 | Done | One owner per transition (`lifecycle::Transition`, `control/versions.rs`, triggers held to the same table), arrival-stamped stop, atomic discard, Apply and rollback as replacements, claimed tries, a lost applied version put back as a new try (`ever_applied` kept), `begin_write` writers |
-| MOD-12 | P1 | Partly | Shared preview incl. gauges; gauge parameters not modelled |
-| MOD-13 | P1 | Partly | `crate::hardware`: plan, catalog, models (`Models`: resolved once per operation), observed, board, checks (typed `PlanIssue`), diff (typed `PlanChange`), configuration, usb, store, service; handlers only translate. Open: a typed observed Node |
+| MOD-12 | P1 | Done | One application for preview and apply; per-component faults; a switched group's wiring and sensor in its `SWITCHED` row; fresh simulator disarmed as the firmware (`--armed-at-start` for tests) |
+| MOD-13 | P1 | Done | `crate::hardware` behind typed inputs: `ObservedNode`, `Models` (one query per operation, also setup and the plan view), `PlanChange`, `PlanIssue`; handlers only translate |
 | MOD-14 | P1 | Done | Decision recorded; migration strategy applies from the first external release |
-| MOD-15 | P1 | Partly | One row per page: address, link and menu place; titles and dispatch are matches; page code not feature-owned |
-| MOD-16 | P1 | Partly | Rule declaration, power rules in their module; other rules central |
-| MOD-17 | P2 | Partly | Channel registry for routing and tests; workers and settings per channel |
-| MOD-18 | P2 | Partly | Scenario split, board and reference checks, change impact, broker tests serialised under nextest (`mqtt-broker` test group); CI and walkthroughs open |
+| MOD-15 | P1 | Done | `crate::features`: a page is one `FeaturePage` (address, menu place, label, scope, view); rain, energy and a Node's energy moved into feature directories with their messages and styles |
+| MOD-16 | P1 | Done | `rules!` declares id and outgoing words; Node, plant, camera, scale and power rules in their modules; `no_provider_names_a_rule` |
+| MOD-17 | P2 | Done | `CHANNELS` drives routing, validation, test dispatch, UI options and worker startup (`Build`); settings stay per channel for their credentials |
+| MOD-18 | P2 | Done | Scenario split, board and reference checks, CI images against release boards, walkthroughs against the catalog, change impact, broker tests serialised |
+
+## Eighth review and completion batch of 2026-12-28
+
+The eighth review found no P0 and judged MOD-11 closed. Its findings and every remaining
+architectural item were done in one batch at the owner's request.
+
+| Finding or item | Change | Tests |
+| --- | --- | --- |
+| P1-01 Edits made during Save, Apply or Suggest were lost | The plan editor is a `fieldset` disabled while a request runs, and `edit` ignores changes then | UI build; browser checks `two_editors`, `apply_after_refusal` |
+| P2-01 MOD-13 still resolved models per stage | `Models::load`: every owner's model in one query, the catalog in memory; checks, diff, placements, service marks, setup, the wiring page and the plan view use one per operation. `model()` and `model_key()` are gone | Hub suite; `the_catalog_and_the_tables_agree_on_every_fact` |
+| MOD-13 typed observed Node | `hardware::observed::ObservedNode` read once from the Node view; nothing in `hardware/` reads Node JSON | Hub suite |
+| P2-02 MOD-06 lacked a real extension | `presets_json(table)` and `scale::cells_for`, `load_cell_in` take a table; tests add a preset and a load cell to copies and see them served, validated and offered | `a_new_preset_row_reaches_the_profile_list_and_the_contract`, `a_new_load_cell_row_is_offered_for_its_module` |
+| P2-03 A fresh simulator started armed | Disarmed like the firmware; `--armed-at-start` for tests and the simulated topologies that dose without a Hub | simulator 481, broker 62 |
+| MOD-07 | Two-way parity of catalog, model and board tables | as above |
+| MOD-08 | The extracted family's matrix completed | `merged_feature_routes_keep_the_shared_layers` |
+| MOD-09, MOD-15 | Feature directories (`src/features/rain`, `src/features/energy`): view, client helpers, `messages.json` (read by `build.rs`), `style.css` (scoped); `FeaturePage` drives parsing, links, menu, label and rendering | `a_feature_page_is_one_declaration`, `feature_styles_are_scoped`, UI browser tests |
+| MOD-10 | INA260 and SEN0641 drivers moved to `drivers/` | node-app 344, `no_std` |
+| MOD-12 | Switched groups' wiring and sensor in their rows | simulator 481 incl. fixture drift |
+| MOD-16 | Words with the declaration; `notify/nodes.rs`, `plants.rs`, `cameras.rs` | notify suite, `no_provider_names_a_rule` |
+| MOD-17 | Worker startup from `CHANNELS` (`Build` per provider) | notify suite incl. hung-provider isolation |
+| MOD-18 | `test_ci_builds_every_release_board_with_its_target`, `scripts/test_wiring_catalog.py` (run by `check.py` when walkthroughs or the catalog change) | both pass |
+
+### Change locality of representative extensions
+
+Handwritten implementation files, tests and documentation left out.
+
+| Extension | Files | Evidence |
+| --- | --- | --- |
+| Power preset | 2: its `PRESETS` row, its label in `features/energy/messages.json` | `extension_tests` (served, validated; no other spelling) |
+| Load cell | 2: its `LOAD_CELLS` row, its catalog entry | `extension_tests` (offered for its module; no other spelling) |
+| Compatible fixed-address I2C sensor model | 2-3: a `FIXED_I2C` row, its model table row, its catalog entry | test-only SHT40 row (MOD-10) |
+| Alert rule | 2-3: its `rules!` line with its words, its evaluation in its subject's module, its `notice_` label | `no_provider_names_a_rule`, `every_rule_has_an_id_and_words_everywhere` |
+| Notification provider | 3-4: its module with `Provider` and `Build`, one `CHANNELS` row, its settings fields and form | `every_channel_is_registered_once`, fake-provider tests |
+| UI page | 2: its feature's `FeaturePage` and view, one `features::PAGES` entry | `a_feature_page_is_one_declaration` |
+| Simulator switched group | 2: its `SWITCHED` row, its CLI group variant | `the_preview_is_the_application` |
+
+### Known limits (outside the criteria, on purpose)
+
+- INA260 instances are a list in the provisioning, not `FIXED_I2C` rows (several per Node,
+  a configure step and an identity check); SEN0641 stays on the Modbus exchange.
+- The simulator does not model fuel-gauge battery parameters.
+- `server.rs` still holds the route families other than scales and the observer; each can
+  move like the scale family.
+- Shared words and prefixes stay in the four language files; only feature words moved.
+- Each notification channel keeps its own settings fields and form for its credentials.
+- Nothing here was verified on hardware beyond the boot of both boards on the new image.
 
 ## Seventh review of 2026-12-28
 
@@ -339,9 +387,8 @@ kinds showed as unknown in the generic Measurements panel.
   `rhizo_domain::energy::PROFILES`); `PRESETS` is gone.
 - Since (fifth and sixth reviews): the `node_power.profile` CHECK no longer lists ids, and
   `Profile` is the `PRESETS` row with its id, so a new preset is one row plus its label in
-  `locales/features/energy.json`, without a schema edit.
-- Open: the audit's test-only accessory and preset example. Adding a load cell is one
-  `LOAD_CELLS` row plus its catalog entry and labels; no test demonstrates either.
+  `features/energy/messages.json` (moved there in the completion batch), without a schema edit.
+- Done in the completion batch: the test-only preset and load cell (`extension_tests`, see the batch section).
 
 ## MOD-07 - Registry parity
 
@@ -382,7 +429,7 @@ kinds showed as unknown in the generic Measurements panel.
 
 Pilot: energy (220 keys, prefix `en_`, and the last section of `style.css`).
 
-- Messages: `ui/rhizo-ui/src/locales/features/energy.json` holds each key once with all four
+- Messages: `ui/rhizo-ui/src/locales/features/energy.json` (since the completion batch `src/features/energy/messages.json`) holds each key once with all four
   languages side by side; the keys left the four language files. `build.rs` merges the
   language files and every feature file into `OUT_DIR/locales/<code>.json`, which `i18n.rs`
   and the `plant.rs` tests embed. The build refuses a key two files define, a feature key
@@ -391,7 +438,7 @@ Pilot: energy (220 keys, prefix `en_`, and the last section of `style.css`).
   Verified: the four merged catalogs equal the four files at `HEAD` (3066 keys each), and the
   duplicate and missing-language refusals fire. A new feature adds one file; no list changes.
 - Browser tests read texts through `ui/rhizo-ui/tests/catalog.py`, the same merge.
-- CSS: `ui/rhizo-ui/styles/energy.css` is loaded by `index.html` right after `style.css`, so
+- CSS: `ui/rhizo-ui/styles/energy.css` (since the completion batch `src/features/energy/style.css`, scoped) is loaded by `index.html` right after `style.css`, so
   the cascade order is unchanged. Trunk, the dashboard Dockerfile, its dockerignore and
   `bench-deploy.py` know the folder. A new page style adds a file and one `<link>` line.
 - Step 2 (2026-12-28): six more features, one file each in `src/locales/features/`:
@@ -435,10 +482,7 @@ Pilot: SHT45 (fixed address, no state between readings).
   faults with null) passed before and after. Declaration order changed: the rows are
   declared together, so `usb-pd-0` now comes before `par-*` and `power-*` in capabilities;
   nothing reads that order.
-- Open: INA260 (several instances, a configure step and an identity check) and SEN0641
-  (Modbus) keep their own branches; the console printout in `provision.rs` still lists the
-  fields by name. Build-time catalog projection was not attempted: the row is reviewed
-  code checked against the model table, not generated.
+- Since the completion batch the INA260 and SEN0641 drivers are in `drivers/`; INA260 instances stay a provisioning list (Known limits).
 
 ## MOD-11 - Configuration composition (first step)
 
@@ -515,8 +559,7 @@ Family: the monitoring groups a peripherals block switches.
   `component_faults_are_real_cli_faults` checks each parses as a CLI fault and switches its
   field, so a misspelt name fails. The telemetry pass still adds an unpowered rain gauge as
   unplugged and the status does not, as before. 480 simulator tests pass (fixture drift).
-- Still open: a new Boolean group needs its `SensorGroup` variant and `capabilities.rs` spec
-  besides its `SWITCHED` row; per-component telemetry generation stays in `telemetry.rs`.
+- Done in the completion batch: a switched group's wiring and sensor are in its `SWITCHED` row; it needs only that row and its CLI variant. Per-component telemetry generation stays in `telemetry.rs`.
 
 ## MOD-13 - Domain scale math
 
@@ -546,9 +589,7 @@ Family: the monitoring groups a peripherals block switches.
 - Step 4 (fifth and sixth reviews): the plan code moved to `crate::hardware` (see the review
   sections); changes are typed (`diff::PlanChange`), the catalog lookups are
   `hardware/catalog.rs`.
-- Not done: resolving each model once per operation into a typed value (`keys_of` and
-  `model` lookups still run per stage); the plan checks and the service still take the Node
-  as `serde_json::Value`.
+- Done in the completion batch: `Models` (one query per operation) and `ObservedNode`; see the batch section.
 
 ## MOD-14 - Schema evolution and write ownership
 
@@ -591,7 +632,7 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
   written from the old match) passed before and after; `section_rows_are_the_device_sections`
   replaces the run-time `debug_assert`.
 - Still compiler-checked exhaustive matches, kept on purpose: the titles and the page dispatch
-  in `manage.rs` (titles of id pages come from data). Moving page code into `features/` directories was not done.
+  in `manage.rs` (titles of id pages come from data). Moving page code into `features/` directories was done in the completion batch (`crate::features`).
 - Pre-existing wasm clippy findings in `owner.rs` and `plant.rs` are unrelated and left.
 
 ## MOD-16 - Alert rule declaration
@@ -612,8 +653,7 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 - Step 2 (2026-12-28): the power and energy rules (`power.energy_low`, `node.wake_failures`,
   `power.budget`, `power.supply_range`, `power.gauge`) moved with their pass from `notify.rs`
   into `notify/power.rs`, as the scale rules already live in `notify/scales.rs`.
-- Open: the component and node rules stay in `notify.rs` and `evidence.rs`. Server and UI words are still two
-  sources (they differ in wording on purpose in places).
+- Done in the completion batch: Node, plant and camera rules moved to their modules and the words into `rules!`; server and UI words stay two sources on purpose (wording differs in places).
 
 ## MOD-17 - Provider registry
 
@@ -655,7 +695,8 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
   constants, the one catalogue (names and order checked identical against the old file),
   `select` and the tests. Verified with `python scripts/check.py full`: 48 ok, Docker
   scenario suite in three shards 468.8 s.
-- Not done: generated walkthrough consistency against the catalog.
+- Done in the completion batch: generated walkthrough consistency against the catalog
+  (`scripts/test_wiring_catalog.py`).
 
 ## Verification log
 
@@ -685,6 +726,7 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
 | 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
 | 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
+| 2026-12-28 | Eighth review and completion batch | targeted tests per change; `check.py full -j 2` (46 ok; node-app conformance failed until its simulator opted into `--armed-at-start`, fixed; one Docker scenario, `rolling_cap_across_midnight`, refused with `clock_unsynced` under the parallel gate's load at 3600x time); then alone: the Docker scenario suite 42 of 42, node-app all, `no_std`; every broker test under nextest (62 passed); browser checks `two_editors`, `apply_after_refusal`; bench deploy (the dashboard image needed the removed `styles/` COPY dropped) and `check` all `ok`; live dashboard: energy overview, a Node's energy page and rain gauges render with their menu places | all passed; the first `full` run was stopped by Claude Code for low memory and rerun with two jobs |
 | 2026-12-28 | Seventh review fixes | targeted tests per change and mutation checks of the new ones; at the end: `check.py standard` (17 ok), every broker test under nextest in WSL (62 passed, the new `mqtt-broker` group), browser checks `two_editors` and `apply_after_refusal`, bench schema change (backup `hub.sqlite.20261228T144048Z.bak`, rehearsal, `addobjects.py`: `node_config_versions` +1 column, rows unchanged), deploy and `check` (all `ok`); ESP32-C3 `node-579814` updated over Wi-Fi (release 520799, confirmed), Pico 2 W `node-86d3d4` loaded over USB with picotool: both online on the new image, the Pico ignored the retained version after boot and stayed disarmed | all passed; the no-stored-configuration path is host- and broker-tested only (erasing a board's state also erases its Wi-Fi provisioning) |
 | 2026-12-28 | Sixth review fixes | targeted tests per change (node-app 340 with `mqtt`, Hub 625, storage WAL test), mutation checks of every new test; at the end: `check.py standard` (17 ok), broker suite `irrigation` in WSL with `--test-threads=1` (14 passed; a parallel nextest run against the one throwaway broker fails on cross-test traffic, as before), browser check `two_editors` through `hardware.sh` (passed; fails with the old revision rule; the harness Hub now has its own ingest port, the default collided with the bench Hub), bench deploy and `check` (all images `ok`; a plan save answers `saved_revision`, a stale apply 409) | all passed; no schema change, nothing flashed |
 | 2026-12-28 | Fifth review fixes, MOD-04, MOD-06, MOD-11, MOD-13 | targeted tests per change (node-app 337, Hub 621, mutation checks of the new tests); at the end: `check.py standard` (17 ok, docscheck failed on two moved-file links, fixed, docscheck then OK), broker suite `irrigation` in WSL (14 passed, incl. the lost-connection full queue) | all passed after the link fix |
@@ -701,10 +743,9 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 
 ## Next
 
-1. RP2350: the hardware check of stop latency (`firmware/README.md`, "Stopping a dose on
-   the Pico"), when the owner wires a Pico to the scope; include a stop behind a stuck
-   acknowledgement (`ACK_STALL_MS`).
-2. MOD-13: a typed observed Node.
-3. MOD-15, MOD-16, MOD-17, MOD-10, MOD-12, MOD-07, MOD-18.
+1. Hardware integration phase: RP2350 stop latency on the scope (`firmware/README.md`,
+   "Stopping a dose on the Pico"), physical pump readiness, the deferred failure scenarios.
+2. Optional, by need: further route families out of `server.rs`, INA260 rows, simulator
+   gauge parameters.
 
-Not run: hardware, flashing, physical verification.
+Not run: physical verification.

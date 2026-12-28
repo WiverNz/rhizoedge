@@ -1,5 +1,6 @@
 //! Rain gauges and where a plant stands (PRD 190). The gauge counts bucket
 //! tips: the page says so, and it never shows a forecast as a measurement.
+use super::model::{LOCATIONS, rain_body, rain_by_default};
 use crate::browser::*;
 use crate::dashboard::Ctx;
 use crate::grow::{bars, figure};
@@ -7,7 +8,6 @@ use crate::hardware::Route;
 use crate::i18n::{coded, t};
 use crate::manage::{Live, encode, stamp};
 use crate::measurements::bounded;
-use crate::rain::{LOCATIONS, rain_body, rain_by_default};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::Value;
 

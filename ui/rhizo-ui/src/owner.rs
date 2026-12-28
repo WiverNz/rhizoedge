@@ -1829,6 +1829,11 @@ pub fn NodeConfigPage(
         }));
     };
     let edit = move |f: Box<dyn FnOnce(&mut Vec<Value>)>| {
+        // Nothing changes under a request in flight (the editor is disabled
+        // then; this also covers an event already queued).
+        if busy.busy.get_untracked() {
+            return;
+        }
         let mut list = rows();
         f(&mut list);
         set_rows(list);
@@ -2177,7 +2182,11 @@ pub fn NodeConfigPage(
             }
         }).collect_view();
         let options = model_options();
+        // The whole editor is disabled while a save, apply or suggestion is
+        // under way (eighth review P1-01): an edit made then would be lost
+        // when its answer replaces the draft.
         view! {
+            <fieldset class="plan-edit" prop:disabled=move || busy.busy.get()>
             <table class="list config">
                 <thead><tr><th>{t("o_component_id")}</th><th>{t("h_model")}</th><th>{t("o_group_h")}</th>
                     {adv.then(|| view! { <th>{t("o_channel")}</th><th>{t("o_role")}</th><th>{t("o_address")}</th><th>{t("o_pins")}</th><th>{t("o_point")}</th><th>{t("sc_converter")}</th> })}
@@ -2192,6 +2201,7 @@ pub fn NodeConfigPage(
                     </select>
                 </label>
             </p>
+            </fieldset>
         }
     };
     let state = move || {

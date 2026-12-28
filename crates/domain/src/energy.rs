@@ -1320,7 +1320,7 @@ mod tests {
     #[test]
     fn a_preset_is_one_row_with_its_label() {
         let catalog: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../ui/rhizo-ui/src/locales/features/energy.json"
+            "../../../ui/rhizo-ui/src/features/energy/messages.json"
         ))
         .unwrap();
         let mut seen = std::collections::HashSet::new();

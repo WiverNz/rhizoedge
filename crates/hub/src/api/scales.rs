@@ -188,7 +188,7 @@ async fn view(state: &ApiState, node: &str, component: &str) -> Result<Option<Va
         "settings": settings,
         "rated_g": settings.rated(),
         "above_rated": masses.last().is_some_and(|m| settings.above_rated(m.gross_g)),
-        "load_cells": scale::LOAD_CELLS.iter().filter(|c| c.modules.contains(&model.as_str())).collect::<Vec<_>>(),
+        "load_cells": scale::cells_for(scale::LOAD_CELLS, &model),
         // What the measuring module itself can do (catalog facts, not checks).
         "module": match model.as_str() {
             "kit0176" => json!({"low_power": false, "buttons": true, "channels": 1, "addresses": ["0x64", "0x65", "0x66", "0x67"]}),

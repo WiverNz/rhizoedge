@@ -868,6 +868,12 @@ pub struct Cli {
     #[arg(long, value_name = "LIST", default_value = "soil,weight,tank,leak")]
     pub sensors: SensorList,
 
+    /// Start with the pump allowed, before any configuration. Simulator only,
+    /// for tests and scenarios that dose without a Hub: every firmware starts
+    /// disarmed and arms only from a newer configuration (mqtt-v1 §5.7).
+    #[arg(long)]
+    pub armed_at_start: bool,
+
     /// Declared actuators, comma separated as `id` or `id:kind`. Pass an empty
     /// value for a monitoring-only Node, which is a normal Node.
     #[arg(long, value_name = "LIST", default_value = "pump-0")]

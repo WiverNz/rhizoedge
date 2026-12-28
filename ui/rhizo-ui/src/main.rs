@@ -25,9 +25,9 @@ mod dashboard;
 #[cfg(target_arch = "wasm32")]
 mod diagram;
 #[cfg(target_arch = "wasm32")]
-mod energy_view;
-#[cfg(target_arch = "wasm32")]
 mod events;
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+mod features;
 #[cfg(target_arch = "wasm32")]
 mod firmware_view;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
@@ -57,10 +57,6 @@ mod plant;
 mod plants;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod plot;
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-mod rain;
-#[cfg(target_arch = "wasm32")]
-mod rain_view;
 #[cfg(target_arch = "wasm32")]
 mod setup_view;
 #[cfg(target_arch = "wasm32")]

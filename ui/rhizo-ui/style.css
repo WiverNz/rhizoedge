@@ -639,6 +639,10 @@ label.button input[type=file] { position: absolute; width: 1px; height: 1px; opa
 .controls.stacked { display: flex; flex-direction: column; align-items: stretch; gap: 10px; max-width: 640px }
 .controls.stacked label { display: flex; flex-direction: column; gap: 4px }
 .controls.stacked label.check, label.check { flex-direction: row; align-items: center; gap: 6px }
+/* A feature page's own element (MOD-09): a scope for its styles, no box. */
+[class^="feature-"] { display: contents }
+.plan-edit { border: 0; margin: 0; padding: 0; min-width: 0 }
+.plan-edit:disabled { opacity: .6 }
 .controls.stacked fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px }
 .controls.stacked fieldset legend { padding: 0 4px; color: var(--muted); font-size: 13px }
 .specs .pair { display: flex; gap: 6px; flex-wrap: wrap }

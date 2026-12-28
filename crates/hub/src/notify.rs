@@ -8,11 +8,14 @@ use std::time::Duration;
 use uuid::Uuid;
 
 mod api;
+mod cameras;
 mod delivery;
 mod evidence;
 pub mod homeassistant;
 #[cfg(test)]
 mod isolation;
+mod nodes;
+mod plants;
 mod power;
 mod routes;
 mod scales;
@@ -75,7 +78,7 @@ impl Settings {
 /// The enum, [`Rule::id`], [`RULES`] and the serialisation all come from here,
 /// so a new rule is one line. Never change an id: stored episodes carry it.
 macro_rules! rules {
-    ($($(#[$doc:meta])* $variant:ident => $id:literal,)*) => {
+    ($($(#[$doc:meta])* $variant:ident => $id:literal, [$en:literal, $de:literal, $ru:literal, $es:literal],)*) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         enum Rule {
             $($(#[$doc])* $variant,)*
@@ -87,64 +90,76 @@ macro_rules! rules {
                     $(Self::$variant => $id,)*
                 }
             }
+            /// Its words in outgoing messages: English, German, Russian,
+            /// Spanish, declared with the rule (MOD-16).
+            const fn words(self) -> [&'static str; 4] {
+                match self {
+                    $(Self::$variant => [$en, $de, $ru, $es],)*
+                }
+            }
         }
         /// Every rule, in the order the journal catalog lists them.
         const RULES: &[Rule] = &[$(Rule::$variant,)*];
     };
 }
 
+/// The words of a rule's id, from its declaration.
+pub(crate) fn rule_words(id: &str) -> Option<[&'static str; 4]> {
+    RULES.iter().find(|r| r.id() == id).map(|r| r.words())
+}
+
 rules! {
-    Offline => "node.offline",
-    Leak => "safety.leak",
-    Lockout => "safety.lockout",
-    Empty => "tank.empty",
-    Fault => "component.fault",
-    Threshold => "plant.threshold",
-    Broker => "hub.broker",
-    Sync => "cloud.sync",
-    Camera => "camera.unavailable",
-    Drift => "config.drift",
-    Pump => "pump.fault",
-    Watering => "watering.failure",
-    Watchdog => "node.watchdog",
-    Update => "ota.failure",
-    Config => "config.failure",
-    Clock => "node.clock",
-    Telemetry => "node.telemetry",
-    Modbus => "component.modbus",
-    Crc => "component.crc",
-    Timeout => "component.timeout",
-    I2c => "component.i2c",
-    Calibration => "component.calibration",
-    Power => "power.fault",
-    Voltage => "power.voltage",
-    Current => "power.current",
-    Timer => "pump.timer",
-    Supply => "pump.supply_cut",
-    Unprocessed => "observer.unprocessed",
-    ScaleUnavailable => "scale.unavailable",
-    ScaleOverload => "scale.overload",
-    ScaleUnstable => "scale.unstable",
-    ReservoirLow => "reservoir.low",
-    ReservoirLoss => "reservoir.unusual_loss",
-    NotDelivered => "watering.not_delivered",
-    DoseMismatch => "dose.mismatch",
+    Offline => "node.offline", ["Node unreachable", "Node nicht erreichbar", "Node недоступен", "Node sin conexión"],
+    Leak => "safety.leak", ["Leak", "Leck", "Протечка", "Fuga"],
+    Lockout => "safety.lockout", ["Lockout", "Sperre", "Блокировка", "Bloqueo"],
+    Empty => "tank.empty", ["Tank empty", "Tank leer", "Резервуар пуст", "Depósito vacío"],
+    Fault => "component.fault", ["Sensor fault", "Sensorfehler", "Ошибка датчика", "Fallo del sensor"],
+    Threshold => "plant.threshold", ["Plant limits", "Pflanzengrenzen", "Пороги растения", "Límites de planta"],
+    Broker => "hub.broker", ["MQTT offline", "MQTT getrennt", "Нет связи с MQTT", "MQTT desconectado"],
+    Sync => "cloud.sync", ["Cloud sync", "Cloud-Sync", "Синхронизация Cloud", "Sincronización Cloud"],
+    Camera => "camera.unavailable", ["Camera offline", "Kamera offline", "Камера недоступна", "Cámara sin conexión"],
+    Drift => "config.drift", ["Configuration mismatch", "Konfiguration weicht ab", "Конфигурация отличается", "Configuración distinta"],
+    Pump => "pump.fault", ["Pump fault", "Pumpenfehler", "Ошибка насоса", "Fallo de bomba"],
+    Watering => "watering.failure", ["Watering failed or interrupted", "Bewässerung fehlgeschlagen oder unterbrochen", "Полив не удался или прерван", "Riego fallido o interrumpido"],
+    Watchdog => "node.watchdog", ["Watchdog reset", "Watchdog-Neustart", "Перезапуск по watchdog", "Reinicio por watchdog"],
+    Update => "ota.failure", ["Update failed or rolled back", "Update fehlgeschlagen oder zurückgesetzt", "Ошибка или откат обновления", "Actualización fallida o revertida"],
+    Config => "config.failure", ["Configuration rejected", "Konfiguration abgelehnt", "Конфигурация отклонена", "Configuración rechazada"],
+    Clock => "node.clock", ["Clock out of sync", "Uhr nicht synchron", "Время не синхронизировано", "Reloj sin sincronizar"],
+    Telemetry => "node.telemetry", ["Telemetry overdue", "Messdaten überfällig", "Нет свежей телеметрии", "Telemetría atrasada"],
+    Modbus => "component.modbus", ["Modbus fault", "Modbus-Fehler", "Ошибка Modbus", "Fallo de Modbus"],
+    Crc => "component.crc", ["Repeated CRC errors", "Wiederholte CRC-Fehler", "Повторные ошибки CRC", "Errores CRC repetidos"],
+    Timeout => "component.timeout", ["Repeated timeouts", "Wiederholte Zeitüberschreitungen", "Повторные тайм-ауты", "Tiempos de espera agotados"],
+    I2c => "component.i2c", ["I2C fault", "I2C-Fehler", "Ошибка I2C", "Fallo de I2C"],
+    Calibration => "component.calibration", ["Calibration required", "Kalibrierung erforderlich", "Нужна калибровка", "Se necesita calibración"],
+    Power => "power.fault", ["Power sensor fault", "Fehler der Leistungsmessung", "Ошибка датчика питания", "Fallo del sensor de energía"],
+    Voltage => "power.voltage", ["Voltage outside limits", "Spannung außerhalb der Grenzen", "Напряжение вне диапазона", "Tensión fuera de rango"],
+    Current => "power.current", ["Current outside limits", "Strom außerhalb der Grenzen", "Ток вне диапазона", "Corriente fuera de rango"],
+    Timer => "pump.timer", ["Pump timer tripped", "Pumpentimer ausgelöst", "Сработал таймер насоса", "Temporizador de bomba activado"],
+    Supply => "pump.supply_cut", ["Pump supply cut", "Pumpenstrom abgeschaltet", "Питание насоса отключено", "Alimentación de bomba cortada"],
+    Unprocessed => "observer.unprocessed", ["Record could not be processed", "Eintrag nicht verarbeitet", "Запись не обработана", "Registro sin procesar"],
+    ScaleUnavailable => "scale.unavailable", ["Scale not answering", "Waage antwortet nicht", "Весы не отвечают", "La balanza no responde"],
+    ScaleOverload => "scale.overload", ["Scale overloaded", "Waage überlastet", "Весы перегружены", "Balanza sobrecargada"],
+    ScaleUnstable => "scale.unstable", ["Scale reading unstable", "Waagenwert instabil", "Показания весов нестабильны", "Lectura de balanza inestable"],
+    ReservoirLow => "reservoir.low", ["Reservoir almost empty", "Vorratsbehälter fast leer", "Резервуар почти пуст", "Depósito casi vacío"],
+    ReservoirLoss => "reservoir.unusual_loss", ["Unusual loss of reservoir water", "Ungewöhnlicher Wasserverlust im Behälter", "Необычная потеря воды в резервуаре", "Pérdida inusual de agua del depósito"],
+    NotDelivered => "watering.not_delivered", ["Expected water not detected", "Erwartetes Wasser nicht festgestellt", "Ожидаемая подача воды не обнаружена", "No se detectó el agua esperada"],
+    DoseMismatch => "dose.mismatch", ["Measured dose differs from the estimate", "Gemessene Menge weicht von der Schätzung ab", "Измеренная доза отличается от расчётной", "La dosis medida difiere de la estimada"],
     /// A measuring module changed something on its own (a KIT0176 button):
     /// the Hub's calibration stays in use but needs a check with a known mass.
-    ScaleCheck => "scale.check_calibration",
+    ScaleCheck => "scale.check_calibration", ["Scale module changed by its buttons: check the calibration", "Waagenmodul über seine Tasten geändert: Kalibrierung prüfen", "Модуль весов изменён кнопками: проверьте калибровку", "Módulo de balanza cambiado con sus botones: compruebe la calibración"],
     /// The estimated remaining energy of a stored-energy source is below the
     /// owner's level (PRD 210). An estimate, labelled so; never a watering input.
-    EnergyLow => "power.energy_low",
+    EnergyLow => "power.energy_low", ["Estimated energy of the power source is low", "Geschätzte Energie der Stromquelle ist niedrig", "Расчётный запас энергии источника питания низкий", "La energía estimada de la fuente de alimentación es baja"],
     /// Several wakes in a row delivered nothing (Wi-Fi, broker or Hub).
-    WakeFailures => "node.wake_failures",
+    WakeFailures => "node.wake_failures", ["Node woke several times without reaching the Hub", "Node ist mehrmals aufgewacht, ohne den Hub zu erreichen", "Node несколько раз просыпался и не смог связаться с Hub", "El Node despertó varias veces sin llegar al Hub"],
     /// Measured energy of the last 24 hours above the owner's budget.
-    Budget => "power.budget",
+    Budget => "power.budget", ["Energy use above the daily budget", "Energieverbrauch über dem Tagesbudget", "Потребление энергии выше суточного бюджета", "Consumo de energía por encima del presupuesto diario"],
     /// Supply voltage outside the owner's range on the source's monitor.
-    SupplyRange => "power.supply_range",
+    SupplyRange => "power.supply_range", ["Supply voltage outside the set range", "Versorgungsspannung außerhalb des Bereichs", "Напряжение питания вне заданного диапазона", "Tensión de alimentación fuera del rango"],
     /// A fuel gauge watches the battery with the wrong parameters: sealed
     /// with an unknown key, another chemistry variant, or an update given up
     /// (ADR-036). Its readings may be off; nothing else depends on them.
-    Gauge => "power.gauge",
+    Gauge => "power.gauge", ["Battery gauge not set up for this battery", "Akkumesser nicht für diesen Akku eingerichtet", "Измеритель заряда не настроен под этот аккумулятор", "Medidor de batería no configurado para esta batería"],
 }
 
 impl Serialize for Rule {
@@ -426,116 +441,9 @@ pub(crate) async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result
         now,
     )
     .await?;
-    let rows = sqlx::query("SELECT node_id,simulated,status,drift_since,applied_config_version,desired_config_version,connectivity_mode,last_seen_at,telemetry_interval_seconds,wake_interval_seconds,power_mode FROM nodes JOIN observer_nodes USING(node_id)").fetch_all(pool).await?;
-    for r in rows {
-        let node = || Object {
-            node: r.get("node_id"),
-            simulated: r.get("simulated"),
-            ..Object::default()
-        };
-        let status: &str = r.get("status");
-        let interval = crate::node::health::liveness_interval_seconds(
-            r.get("power_mode"),
-            r.get("telemetry_interval_seconds"),
-            r.get("wake_interval_seconds"),
-        );
-        let stale = r.get::<Option<i64>, _>("last_seen_at").is_some_and(|at| {
-            now - at >= crate::node::health::max_sample_age_seconds(interval) * 1000
-        });
-        if matches!(status, "online" | "offline")
-            && r.get::<&str, _>("connectivity_mode") != "sleeping"
-        {
-            observe(
-                pool,
-                &s,
-                Rule::Offline,
-                node(),
-                status == "offline" || stale,
-                false,
-                now,
-            )
-            .await?;
-        }
-        if status == "online" && !stale && r.get::<&str, _>("connectivity_mode") != "sleeping" {
-            evidence::node_health(pool, &s, node(), now, interval).await?;
-        }
-        if let Some(version) = r.get::<Option<i64>, _>("applied_config_version") {
-            let drift = version != r.get::<i64, _>("desired_config_version");
-            if !drift
-                || (r.get::<&str, _>("connectivity_mode") != "sleeping"
-                    && r.get::<Option<i64>, _>("drift_since").is_some_and(|t| {
-                        now - t >= 2000 * r.get::<i64, _>("telemetry_interval_seconds")
-                    }))
-            {
-                observe(pool, &s, Rule::Drift, node(), drift, false, now).await?;
-            }
-        }
-    }
-    let rows = sqlx::query("SELECT plant_id,kind,severity,coalesce(simulated,0) simulated FROM plant_threshold_state LEFT JOIN observer_plants USING(plant_id)").fetch_all(pool).await?;
-    for r in rows {
-        let severity: &str = r.get("severity");
-        if matches!(severity, "warning" | "critical" | "normal") {
-            observe(
-                pool,
-                &s,
-                match r.get::<&str, _>("kind") {
-                    "load_voltage" => Rule::Voltage,
-                    "load_current" => Rule::Current,
-                    _ => Rule::Threshold,
-                },
-                Object {
-                    plant: r.get("plant_id"),
-                    metric: r.get("kind"),
-                    simulated: r.get("simulated"),
-                    ..Object::default()
-                },
-                severity != "normal",
-                severity == "critical",
-                now,
-            )
-            .await?;
-        }
-    }
-    let rows = sqlx::query("SELECT plant_id,reason,coalesce(simulated,0) simulated FROM plant_lockouts LEFT JOIN observer_plants USING(plant_id)").fetch_all(pool).await?;
-    for r in rows {
-        observe(
-            pool,
-            &s,
-            Rule::Lockout,
-            Object {
-                plant: r.get("plant_id"),
-                component: r.get("reason"),
-                simulated: r.get("simulated"),
-                ..Object::default()
-            },
-            true,
-            true,
-            now,
-        )
-        .await?;
-    }
-    let rows = sqlx::query("SELECT * FROM alert_episodes e WHERE resolved IS NULL AND kind='safety.lockout' AND NOT EXISTS(SELECT 1 FROM plant_lockouts p WHERE p.plant_id=e.plant_id AND p.reason=e.component_id)").fetch_all(pool).await?;
-    for r in rows {
-        observe(pool, &s, Rule::Lockout, Object::from(&r), false, true, now).await?;
-    }
-    let rows = sqlx::query("SELECT camera_id,node_id,last_check_ok,provider='simulated' OR coalesce(simulated,0) simulated FROM cameras LEFT JOIN observer_nodes USING(node_id) WHERE last_check_ok IS NOT NULL").fetch_all(pool).await?;
-    for r in rows {
-        observe(
-            pool,
-            &s,
-            Rule::Camera,
-            Object {
-                node: r.get("node_id"),
-                component: r.get("camera_id"),
-                simulated: r.get("simulated"),
-                ..Object::default()
-            },
-            !r.get::<bool, _>("last_check_ok"),
-            false,
-            now,
-        )
-        .await?;
-    }
+    nodes::pass(pool, &s, now).await?;
+    plants::pass(pool, &s, now).await?;
+    cameras::pass(pool, &s, now).await?;
     let failing: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM pending_cloud_events WHERE status='pending' AND attempts>0)",
     )
@@ -808,6 +716,29 @@ where
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
+    /// MOD-16: a rule is its declaration (id and outgoing words in `rules!`)
+    /// and its evaluation in its subject's module; no provider or delivery
+    /// code names a rule, so a new rule edits none of them.
+    #[test]
+    fn no_provider_names_a_rule() {
+        let providers = [
+            ("delivery.rs", include_str!("notify/delivery.rs")),
+            ("smtp.rs", include_str!("notify/smtp.rs")),
+            ("webhook.rs", include_str!("notify/webhook.rs")),
+            ("routes.rs", include_str!("notify/routes.rs")),
+        ];
+        for (file, text) in providers {
+            let code = text.split("\n#[cfg(test)]").next().unwrap_or("");
+            for r in RULES {
+                assert!(
+                    !code.contains(&format!("\"{}\"", r.id())),
+                    "{file} names the rule {}",
+                    r.id()
+                );
+            }
+        }
+    }
+
     /// MOD-16: every rule has a unique durable id, its words in the four
     /// languages of outgoing messages, and its `notice_<id>` text in the four
     /// UI catalogs (their own files and all feature files). A new rule fails
@@ -829,6 +760,14 @@ mod tests {
             .map(|e| e.unwrap().path())
             .filter(|p| p.extension().is_some_and(|x| x == "json"))
             .collect();
+        // A feature directory's own messages too (MOD-15).
+        let owned = locales.parent().unwrap().join("features");
+        for e in std::fs::read_dir(owned).unwrap() {
+            let file = e.unwrap().path().join("messages.json");
+            if file.is_file() {
+                features.push(file);
+            }
+        }
         features.sort();
         let read = |path: &std::path::Path| -> serde_json::Map<String, Value> {
             serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()

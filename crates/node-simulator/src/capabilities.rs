@@ -47,17 +47,6 @@ impl SensorSpec {
                 ComponentHardware::new("sen0601", "rs485_modbus", answering)
             }
             SensorGroup::Par => ComponentHardware::new("sen0641", "rs485_modbus", answering),
-            SensorGroup::Air => ComponentHardware::new("sht45", "i2c", answering),
-            SensorGroup::Lux => ComponentHardware::new("veml7700", "i2c", answering),
-            SensorGroup::Rain => ComponentHardware::new(
-                "sen0575",
-                "i2c",
-                if answers {
-                    Evidence::Detected
-                } else {
-                    Evidence::Configured
-                },
-            ),
             SensorGroup::Power if self.kinds.contains(&MeasurementKind::LoadPower) => {
                 ComponentHardware::new(
                     "ina260",
@@ -70,11 +59,8 @@ impl SensorSpec {
                 )
             }
             SensorGroup::Power => ComponentHardware::unverifiable("pwm"),
-            SensorGroup::Tank | SensorGroup::Leak | SensorGroup::TankHigh => {
-                ComponentHardware::unverifiable("contact")
-            }
             SensorGroup::Future => ComponentHardware::new("scd41", "i2c", answering),
-            SensorGroup::Scale | SensorGroup::ScaleB => ComponentHardware::new(
+            SensorGroup::ScaleB => ComponentHardware::new(
                 "nau7802",
                 "i2c",
                 if answers {
@@ -87,6 +73,25 @@ impl SensorSpec {
             // The model and its firmware come from `Capabilities::gauge`.
             SensorGroup::Gauge => ComponentHardware::new("max17043", "i2c", answering),
             SensorGroup::Weight | SensorGroup::Battery => ComponentHardware::unverifiable("analog"),
+            // A switched group's wiring is in its row (MOD-12), so a new one
+            // adds no arm here.
+            other => match crate::components::switched(other) {
+                Some(row) => match row.hardware {
+                    crate::components::Wiring::Bus { bus, detected } => ComponentHardware::new(
+                        row.model,
+                        bus,
+                        match (answers, detected) {
+                            (false, _) => Evidence::Configured,
+                            (true, true) => Evidence::Detected,
+                            (true, false) => Evidence::Responding,
+                        },
+                    ),
+                    crate::components::Wiring::Unverifiable(how) => {
+                        ComponentHardware::unverifiable(how)
+                    }
+                },
+                None => ComponentHardware::unverifiable("unknown"),
+            },
         }
     }
 }
@@ -94,32 +99,19 @@ impl SensorSpec {
 /// The sensor of a monitoring-only group that `node.config` may switch.
 #[must_use]
 pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
+    // A switched group's own sensor is in its row (MOD-12).
+    if let Some((id, at, kinds)) = crate::components::switched(group).and_then(|r| r.sensor) {
+        return Some(SensorSpec {
+            sensor_id: local_id(id),
+            point: point(at),
+            group,
+            kinds: kinds.to_vec(),
+            calibrated: None,
+        });
+    }
     let (id, at, kinds) = match group {
-        SensorGroup::Air => (
-            "air-0",
-            "air",
-            vec![
-                MeasurementKind::AmbientTemperature,
-                MeasurementKind::AmbientHumidity,
-            ],
-        ),
-        SensorGroup::Lux => ("lux-0", "canopy", vec![MeasurementKind::Illuminance]),
         // As the firmware names it, `par-<Modbus address>`; 10 as in bring-up.
         SensorGroup::Par => ("par-10", "canopy", vec![MeasurementKind::Ppfd]),
-        SensorGroup::Rain => (
-            "rain-0",
-            "rain",
-            vec![
-                MeasurementKind::RainfallTotal,
-                MeasurementKind::RainTips,
-                MeasurementKind::RainGaugeUptime,
-            ],
-        ),
-        SensorGroup::Scale => (
-            "scale-0",
-            "scale",
-            vec![MeasurementKind::ScaleRaw, MeasurementKind::ScaleSpread],
-        ),
         SensorGroup::ScaleB => (
             "scale-1",
             "scale-b",

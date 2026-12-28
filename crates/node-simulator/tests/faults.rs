@@ -47,6 +47,7 @@ fn settings(extra: &[&str]) -> Cli {
     let state_file = scratch_state_file().display().to_string();
     let mut args = vec![
         "node-simulator",
+        "--armed-at-start",
         "--node-id",
         "node-01",
         "--telemetry-interval",

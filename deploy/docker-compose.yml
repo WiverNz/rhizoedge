@@ -101,6 +101,9 @@ services:
     # three distinct, separately authenticated Nodes rather than three clients
     # fighting over one client id. See `deploy/node-simulator-entrypoint.sh`.
     command:
+      # The simulated topology doses before any configuration arms the pump,
+      # as it did before the simulator started disarmed like the firmware.
+      - --armed-at-start
       - --broker
       - mqtt://mosquitto:1883
       - --telemetry-interval

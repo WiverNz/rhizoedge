@@ -267,9 +267,7 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::GrowLights => view! { <crate::grow_view::GrowLights ctx/> }.into_any(),
         Route::GrowLight(id) => view! { <crate::grow_view::GrowLightPage id ctx/> }.into_any(),
         Route::Cameras => view! { <crate::grow_view::Cameras ctx/> }.into_any(),
-        Route::Rain => view! { <crate::rain_view::RainGauges ctx/> }.into_any(),
-        Route::Energy => view! { <crate::energy_view::Energy ctx/> }.into_any(),
-        Route::NodeEnergy(node) => view! { <crate::energy_view::NodeEnergy node ctx/> }.into_any(),
+        Route::Feature(key, ids) => crate::features::render(key, &ids, ctx),
         Route::AddNode => view! { <crate::setup_view::AddNode ctx/> }.into_any(),
         Route::NodeSetup(id) => view! { <crate::setup_view::NodeSetup id ctx/> }.into_any(),
         Route::Wiring(id) => view! { <crate::setup_view::WiringPage id ctx/> }.into_any(),
@@ -831,7 +829,7 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                 <a class="button details" href=move || Route::NodeConfig(id.get_value()).href()>{t("o_change_config")}</a>
                 <a class="button details" href=move || Route::NodeSetup(id.get_value()).href()>{t("s_open")}</a>
                 <a class="button details" href=move || Route::NodeDiagnostics(id.get_value()).href()>{t("dg_open")}</a>
-                <a class="button details" href=move || Route::NodeEnergy(id.get_value()).href()>{t("en_title")}</a>
+                <a class="button details" href=move || crate::features::energy::of_node(&id.get_value()).href()>{t("en_title")}</a>
                 <a class="button details" href=Route::EquipmentItem("new".into()).href()
                     on:click=move |_| crate::owner::prefill(json!({"node_id": id.get_value()}))>{t("o_add_equipment")}</a>
             </h2>{components}</section>

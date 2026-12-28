@@ -44,11 +44,6 @@ pub enum Route {
     GrowLight(String),
     /// Plant cameras and photo settings (PRD 180).
     Cameras,
-    /// Rain gauges (PRD 190).
-    Rain,
-    /// Energy and autonomy of every Node, and of one (PRD 210).
-    Energy,
-    NodeEnergy(String),
     /// Adding a Node, its guided setup, wiring, diagnostics and calibration
     /// (M13-057).
     AddNode,
@@ -56,6 +51,9 @@ pub enum Route {
     Wiring(String),
     NodeDiagnostics(String),
     Calibration(String, String),
+    /// A page a feature declares (MOD-15, [`crate::features`]): its key and
+    /// the ids of its address.
+    Feature(&'static str, Vec<String>),
 }
 
 /// Every page's address, in the order addresses are matched (MOD-15): a
@@ -64,17 +62,32 @@ pub enum Route {
 /// The sections of the devices menu, in menu order, with their title keys
 /// (MOD-15): the sub-navigation is built from this, and each section's pages
 /// name it in [`Route::menu`].
-pub const DEVICE_SECTIONS: [(Route, &str); 9] = [
+const BUILT_IN_SECTIONS: [(Route, &str); 7] = [
     (Route::Hub, "h_hub"),
     (Route::Nodes, "h_nodes"),
     (Route::Diagrams, "d_diagram"),
     (Route::Equipment, "o_equipment"),
     (Route::GrowLights, "g_lighting"),
-    (Route::Rain, "rain_title"),
-    (Route::Energy, "en_title"),
     (Route::Catalog, "c_title"),
     (Route::Firmware, "firmware"),
 ];
+
+/// The sections of the devices menu, in menu order: the built-in ones, with
+/// the feature pages declared as sections after the grow lights, in the order
+/// of [`crate::features::PAGES`].
+pub fn device_sections() -> Vec<(Route, &'static str)> {
+    let features = crate::features::PAGES
+        .iter()
+        .filter(|p| p.menu == Menu::Section)
+        .map(|p| (p.route(&[]), p.label));
+    let (before, after) = BUILT_IN_SECTIONS.split_at(5);
+    before
+        .iter()
+        .cloned()
+        .chain(features)
+        .chain(after.iter().cloned())
+        .collect()
+}
 
 /// An address pattern and the page it makes from the ids in it.
 /// One page: its address pattern, the page it makes from the ids, and where
@@ -83,7 +96,7 @@ type Page = (&'static str, fn(&[String]) -> Route, Menu);
 
 /// Where a page sits in the menu.
 #[derive(Clone, Debug, PartialEq)]
-enum Menu {
+pub enum Menu {
     /// A top-level entry of its own.
     Top,
     /// Under a top-level entry (a plant under Plants).
@@ -125,13 +138,6 @@ const PAGES: &[Page] = &[
         "hardware/cameras",
         |_| Route::Cameras,
         Menu::Device(Route::GrowLights),
-    ),
-    ("hardware/rain", |_| Route::Rain, Menu::Section),
-    ("hardware/energy", |_| Route::Energy, Menu::Section),
-    (
-        "hardware/nodes/{}/energy",
-        |i| Route::NodeEnergy(i[0].clone()),
-        Menu::Device(Route::Energy),
     ),
     (
         "hardware/equipment/{}",
@@ -212,9 +218,19 @@ impl Route {
                 && s.bytes()
                     .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
         };
-        PAGES
-            .iter()
-            .find_map(|(pattern, make, _)| {
+        // A feature's page first: each is one declaration (MOD-15).
+        let features = crate::features::PAGES.iter().map(|p| {
+            let make: Box<dyn Fn(&[String]) -> Self> =
+                Box::new(move |ids: &[String]| Self::Feature(p.key, ids.to_vec()));
+            (p.address, make)
+        });
+        let built_in = PAGES.iter().map(|(pattern, make, _)| {
+            let make: Box<dyn Fn(&[String]) -> Self> = Box::new(*make);
+            (*pattern, make)
+        });
+        features
+            .chain(built_in)
+            .find_map(|(pattern, make)| {
                 let want: Vec<&str> = pattern.split('/').collect();
                 let mut ids = Vec::new();
                 if want.last() == Some(&"**") {
@@ -254,11 +270,11 @@ impl Route {
             | Self::NodeConfig(a)
             | Self::Species(a)
             | Self::GrowLight(a)
-            | Self::NodeEnergy(a)
             | Self::NodeSetup(a)
             | Self::Wiring(a)
             | Self::NodeDiagnostics(a) => vec![a.clone()],
             Self::Component(a, b) | Self::Calibration(a, b) => vec![a.clone(), b.clone()],
+            Self::Feature(_, ids) => ids.clone(),
             _ => Vec::new(),
         }
     }
@@ -267,10 +283,13 @@ impl Route {
     /// page from its ids, with the ids in place.
     pub fn href(&self) -> String {
         let ids = self.ids();
-        let pattern = PAGES
-            .iter()
-            .find(|row| self.made_by(row))
-            .map_or("", |(p, ..)| *p);
+        let pattern = match self {
+            Self::Feature(key, _) => crate::features::page(key).map_or("", |p| p.address),
+            _ => PAGES
+                .iter()
+                .find(|row| self.made_by(row))
+                .map_or("", |(p, ..)| *p),
+        };
         let mut out = String::from("#/");
         let mut next = ids.iter();
         for (i, part) in pattern.split('/').enumerate() {
@@ -298,10 +317,15 @@ impl Route {
     /// The entry of the menu this page belongs to, and the entry below it for
     /// a page of the devices: from the page's own row of [`PAGES`].
     pub fn menu(&self) -> (Self, Option<Self>) {
-        let place = PAGES
-            .iter()
-            .find(|row| self.made_by(row))
-            .map_or(Menu::Top, |(.., m)| m.clone());
+        let place = match self {
+            Self::Feature(key, _) => {
+                crate::features::page(key).map_or(Menu::Top, |p| p.menu.clone())
+            }
+            _ => PAGES
+                .iter()
+                .find(|row| self.made_by(row))
+                .map_or(Menu::Top, |(.., m)| m.clone()),
+        };
         match place {
             Menu::Top => (self.clone(), None),
             Menu::Under(top) => (top, None),
@@ -817,15 +841,21 @@ mod tests {
     /// declared by a page (what `menu` used to assert at run time).
     #[test]
     fn section_rows_are_the_device_sections() {
-        let declared: Vec<Route> = PAGES
+        let mut declared: Vec<Route> = PAGES
             .iter()
             .filter(|(p, _, m)| *m == Menu::Section && !p.ends_with("**"))
             .map(|(_, make, _)| make(&[]))
             .collect();
-        for (route, _) in DEVICE_SECTIONS {
+        declared.extend(
+            crate::features::PAGES
+                .iter()
+                .filter(|p| p.menu == Menu::Section)
+                .map(|p| p.route(&[])),
+        );
+        for (route, _) in device_sections() {
             assert!(declared.contains(&route), "{}", route.href());
         }
-        assert_eq!(declared.len(), DEVICE_SECTIONS.len());
+        assert_eq!(declared.len(), device_sections().len());
     }
 
     /// MOD-15 baseline, written before the menu moved into `PAGES`: every
@@ -851,8 +881,14 @@ mod tests {
             (Route::Catalog, dev(Route::Catalog)),
             (Route::Equipment, dev(Route::Equipment)),
             (Route::GrowLights, dev(Route::GrowLights)),
-            (Route::Rain, dev(Route::Rain)),
-            (Route::Energy, dev(Route::Energy)),
+            (
+                crate::features::rain::GAUGES.route(&[]),
+                dev(crate::features::rain::GAUGES.route(&[])),
+            ),
+            (
+                crate::features::energy::overview(),
+                dev(crate::features::energy::overview()),
+            ),
             (Route::Hardware(s()), dev(Route::Catalog)),
             (Route::Model(s()), dev(Route::Catalog)),
             (Route::Node(s()), dev(Route::Nodes)),
@@ -867,7 +903,10 @@ mod tests {
             (Route::GrowLight(s()), dev(Route::GrowLights)),
             (Route::Cameras, dev(Route::GrowLights)),
             (Route::Diagram(s()), dev(Route::Diagrams)),
-            (Route::NodeEnergy(s()), dev(Route::Energy)),
+            (
+                crate::features::energy::of_node(&s()),
+                dev(crate::features::energy::overview()),
+            ),
         ];
         assert_eq!(cases.len(), 32, "every page");
         for (route, want) in cases {
@@ -907,9 +946,12 @@ mod tests {
             (Route::GrowLights, "#/hardware/lights"),
             (Route::GrowLight(x()), "#/hardware/lights/x-1"),
             (Route::Cameras, "#/hardware/cameras"),
-            (Route::Rain, "#/hardware/rain"),
-            (Route::Energy, "#/hardware/energy"),
-            (Route::NodeEnergy(n()), "#/hardware/nodes/node-01/energy"),
+            (crate::features::rain::GAUGES.route(&[]), "#/hardware/rain"),
+            (crate::features::energy::overview(), "#/hardware/energy"),
+            (
+                crate::features::energy::of_node(&n()),
+                "#/hardware/nodes/node-01/energy",
+            ),
             (Route::AddNode, "#/hardware/add"),
             (Route::NodeSetup(n()), "#/hardware/nodes/node-01/setup"),
             (Route::Wiring(n()), "#/hardware/nodes/node-01/wiring"),
@@ -946,7 +988,7 @@ mod tests {
     /// twice.
     #[test]
     fn device_sections_match_the_menu() {
-        for (route, _) in DEVICE_SECTIONS {
+        for (route, _) in device_sections() {
             assert_eq!(route.menu(), (Route::Hub, Some(route.clone())));
         }
         let n = || "node-01".to_owned();
@@ -965,19 +1007,19 @@ mod tests {
             Route::GrowLight(n()),
             Route::Cameras,
             Route::Diagram(n()),
-            Route::NodeEnergy(n()),
+            crate::features::energy::of_node(&n()),
         ] {
             let (top, below) = page.menu();
             assert_eq!(top, Route::Hub);
             assert!(
-                DEVICE_SECTIONS
+                device_sections()
                     .iter()
                     .any(|(r, _)| Some(r) == below.as_ref()),
                 "{page:?}"
             );
         }
-        for (i, (a, _)) in DEVICE_SECTIONS.iter().enumerate() {
-            assert!(DEVICE_SECTIONS[i + 1..].iter().all(|(b, _)| a != b));
+        for (i, (a, _)) in device_sections().iter().enumerate() {
+            assert!(device_sections()[i + 1..].iter().all(|(b, _)| a != b));
         }
     }
 
@@ -1066,5 +1108,42 @@ mod tests {
             }
         }
         assert!(found > 20, "{found}");
+    }
+
+    /// MOD-15: a feature page is one declaration. Its address parses to it,
+    /// its link is that address, its menu place is its own, and no feature
+    /// address is also a built-in page's (feature pages are matched first).
+    #[test]
+    fn a_feature_page_is_one_declaration() {
+        for p in crate::features::PAGES {
+            let ids: Vec<&str> = (0..p.address.matches("{}").count())
+                .map(|_| "node-01")
+                .collect();
+            let route = p.route(&ids);
+            let href = route.href();
+            assert_eq!(Route::parse(&href), route, "{}", p.key);
+            assert_eq!(href, format!("#/{}", p.address.replace("{}", "node-01")));
+            let (top, below) = route.menu();
+            assert_eq!(top, Route::Hub, "{}: under the devices", p.key);
+            assert!(below.is_some(), "{}", p.key);
+            // No built-in page claims the address (other than a `**` fallback).
+            let claimed = PAGES.iter().any(|(pattern, make, _)| {
+                !pattern.ends_with("**")
+                    && *pattern == p.address
+                    && make(&ids.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>()) != route
+            });
+            assert!(!claimed, "{} shadows a built-in page", p.address);
+            assert_eq!(
+                crate::features::PAGES
+                    .iter()
+                    .filter(|q| q.key == p.key)
+                    .count(),
+                1,
+                "{} declared twice",
+                p.key
+            );
+        }
+        // An unknown feature key links nowhere and renders the Hub page.
+        assert!(crate::features::page("nope").is_none());
     }
 }

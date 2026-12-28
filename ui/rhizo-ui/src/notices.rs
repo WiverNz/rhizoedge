@@ -87,12 +87,20 @@ pub fn Summary(ctx: Ctx) -> impl IntoView {
 
 pub fn context(ctx: Ctx, route: Route) -> AnyView {
     let query = match route {
-        Route::Node(n)
-        | Route::NodeSetup(n)
-        | Route::NodeConfig(n)
-        | Route::NodeDiagnostics(n)
-        | Route::NodeEnergy(n) => {
+        Route::Node(n) | Route::NodeSetup(n) | Route::NodeConfig(n) | Route::NodeDiagnostics(n) => {
             format!("node_id={n}")
+        }
+        // A feature page about a Node says which of its ids names it.
+        Route::Feature(key, ids)
+            if crate::features::page(key)
+                .and_then(|p| p.node_id)
+                .and_then(|i| ids.get(i))
+                .is_some() =>
+        {
+            let i = crate::features::page(key)
+                .and_then(|p| p.node_id)
+                .unwrap_or(0);
+            format!("node_id={}", ids[i])
         }
         Route::Component(n, c) | Route::Calibration(n, c) => {
             format!("node_id={n}&component_id={c}")

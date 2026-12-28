@@ -1,0 +1,10 @@
+/* Energy and autonomy (PRD 210): the page's own styles (MOD-09). Loaded after
+   style.css, in the order index.html lists the feature styles; shared tokens,
+   layout and components stay in style.css. Every rule is scoped under
+   .feature-energy, the element its pages render in (MOD-09). */
+.feature-energy .profiles { list-style: none; padding: 0; }
+.feature-energy .profiles > li { padding: .4rem 0; border-bottom: 1px solid var(--line, #8883); }
+.feature-energy .profiles > li > label { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.feature-energy .profiles > li.refused > label { opacity: .6; }
+.feature-energy .profiles ul { margin: .2rem 0 0 1.6rem; padding: 0; }
+.feature-energy .bars i.missing { outline: 1px dashed currentColor; opacity: .35; height: 100% !important; background: none; }

@@ -68,5 +68,25 @@ class Boards(unittest.TestCase):
                 self.assertIn(f'board-{name}', known, name)
 
 
+    def test_ci_builds_every_release_board_with_its_target(self):
+        """MOD-18: the firmware image jobs of CI cover exactly the release
+        boards, each with its release target; a board added to the release
+        list without a CI image, or a CI profile for no release board, fails."""
+        ci = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        matrix = dict(re.findall(r'- profile: (board-[a-z0-9-]+)\n\s+target: ([a-z0-9_.-]+)', ci))
+        # The RP2350 image has its own job.
+        rp = set(re.findall(r'cargo build --locked --release --features (board-[a-z0-9-]+)', ci))
+        built = dict(matrix)
+        for f in rp:
+            built.setdefault(f, 'thumbv8m.main-none-eabihf')
+        for name, b in release.BOARDS.items():
+            feature = next((f for f in b['features'] if f.startswith('board-')), f'board-{name}')
+            self.assertIn(feature, built, f'{name}: no CI image')
+            self.assertEqual(built[feature], b['target'], f'{name}: CI target')
+        released = {next((f for f in b['features'] if f.startswith('board-')), f'board-{n}')
+                    for n, b in release.BOARDS.items()}
+        self.assertFalse(set(built) - released, 'a CI image for no release board')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -173,7 +173,7 @@ pub fn Energy(ctx: Ctx) -> impl IntoView {
                     <tbody>{nodes.into_iter().map(|n| {
                         let id = text(&n["node_id"]);
                         let name = n["name"].as_str().map(bounded).unwrap_or_else(|| id.clone());
-                        let href = Route::NodeEnergy(id.clone()).href();
+                        let href = super::of_node(&id).href();
                         let profile = n["profile"].as_str().map_or_else(|| t("en_no_profile").to_owned(), |p| coded("en_p", p));
                         let source = n["source"]["kind"].as_str().map_or_else(|| t("en_no_source").to_owned(), |k| coded("en_k", k));
                         let today = &n["today"];
@@ -643,7 +643,7 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
     };
     let id = node.get_value();
     view! {
-        <p class="crumbs"><a href=Route::Hub.href()>{t("h_devices")}</a>" / "<a href=Route::Energy.href()>{t("en_title")}</a>" / "
+        <p class="crumbs"><a href=Route::Hub.href()>{t("h_devices")}</a>" / "<a href=super::overview().href()>{t("en_title")}</a>" / "
             <a href=Route::Node(id.clone()).href()>{id.clone()}</a></p>
         <h2 class="page-title">{t("en_node_title")}" "{id}</h2>
         {live.notice()}

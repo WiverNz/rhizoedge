@@ -43,8 +43,12 @@ impl EffectiveConfig {
             telemetry_interval_seconds: cli.telemetry_interval,
             pump: PumpConfig {
                 ml_per_second: cli.ml_per_second,
-                // A Node with no declared actuator has no pump to enable.
-                enabled: !cli.actuators.specs().is_empty(),
+                // As the firmware: a Node starts disarmed until a configuration
+                // arms it (eighth review P2-03). `--armed-at-start` is the
+                // simulator's own exception, for tests and scenarios that dose
+                // without a Hub; no firmware has it. No declared actuator: no
+                // pump to arm either way.
+                enabled: cli.armed_at_start && !cli.actuators.specs().is_empty(),
                 run_limit_seconds: None,
                 cooldown_seconds: None,
             },

@@ -36,7 +36,8 @@ pub fn scratch_state_file() -> PathBuf {
 /// test never writes into the working directory and never inherits another
 /// test's persisted state.
 pub fn cli(args: &[&str]) -> Cli {
-    let mut full = vec!["node-simulator", "--node-id", "node-01"];
+    // Unit tests dose a Node no Hub has configured.
+    let mut full = vec!["node-simulator", "--node-id", "node-01", "--armed-at-start"];
     full.extend_from_slice(args);
     let scratch;
     if !args.iter().any(|a| a.starts_with("--state-file")) {

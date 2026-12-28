@@ -15,7 +15,6 @@
 use chrono::{DateTime, Utc};
 use rhizo_storage::BeginWrite as _;
 use rhizo_storage::HubDb;
-use serde_json::Value;
 
 use crate::control::command::Commander;
 use crate::control::config::{self, ConfigRejection, PlanDiscard, PlanSent, ServiceMark};
@@ -24,7 +23,7 @@ use crate::hardware::checks::{blocks, check_with};
 use crate::hardware::configuration::peripherals;
 use crate::hardware::diff::{PlanChange, changes_with, pair, reachable};
 use crate::hardware::models::Models;
-use crate::hardware::observed::{observed_plan, remote};
+use crate::hardware::observed::{ObservedNode, observed_plan, remote};
 use crate::hardware::plan::Plan;
 use crate::hardware::store::{self, stored};
 
@@ -73,16 +72,19 @@ async fn revision_now(db: &HubDb, node_id: &str) -> Result<i64, Refusal> {
 
 /// Whether a reported Component is a sensor (only sensors go out of
 /// service).
-pub(crate) fn is_sensor(node: &Value, id: &str) -> bool {
-    node["components"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|c| c["id"] == id && c["class"] == "sensor")
+pub(crate) fn is_sensor(node: &ObservedNode, id: &str) -> bool {
+    node.components
+        .iter()
+        .any(|c| c.id == id && c.class.as_deref() == Some("sensor"))
 }
 
 /// The out-of-service changes the plan wants, for sensors only.
-fn service_marks(resolved: &Models, node: &Value, plan: &Plan, there: &Plan) -> Vec<ServiceMark> {
+fn service_marks(
+    resolved: &Models,
+    node: &ObservedNode,
+    plan: &Plan,
+    there: &Plan,
+) -> Vec<ServiceMark> {
     let keys = resolved.keys(plan);
     pair(plan, there, &keys)
         .into_iter()
@@ -103,7 +105,7 @@ fn service_marks(resolved: &Models, node: &Value, plan: &Plan, there: &Plan) -> 
 pub(crate) async fn apply(
     ctx: &Ctx<'_>,
     node_id: &str,
-    node: &Value,
+    node: &ObservedNode,
     expected: i64,
 ) -> Result<(), Refusal> {
     send(ctx, node_id, node, expected, None).await
@@ -114,7 +116,7 @@ pub(crate) async fn apply(
 async fn send(
     ctx: &Ctx<'_>,
     node_id: &str,
-    node: &Value,
+    node: &ObservedNode,
     expected: i64,
     rollback: Option<&Plan>,
 ) -> Result<(), Refusal> {
@@ -133,7 +135,7 @@ async fn send(
         .and_then(|s| s.applied.clone())
         .unwrap_or_else(|| there.clone());
     // Every model of this operation, resolved once (MOD-13).
-    let resolved = Models::resolve(ctx.db, &[&desired, &there, &applied]).await?;
+    let resolved = Models::load(ctx.db).await?;
     let issues = check_with(ctx.db, &resolved, &desired, node).await?;
     if blocks(&issues) {
         return Err(Refusal::Invalid(issues));
@@ -231,7 +233,7 @@ async fn send(
 pub(crate) async fn rollback(
     ctx: &Ctx<'_>,
     node_id: &str,
-    node: &Value,
+    node: &ObservedNode,
     expected: i64,
 ) -> Result<(), Refusal> {
     let Some(s) = stored(ctx.db, node_id).await? else {
@@ -262,7 +264,7 @@ pub(crate) async fn rollback(
 pub(crate) async fn discard(
     ctx: &Ctx<'_>,
     node_id: &str,
-    node: &Value,
+    node: &ObservedNode,
     expected: i64,
 ) -> Result<(), Refusal> {
     if stored(ctx.db, node_id).await?.is_none() {

@@ -880,7 +880,7 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
         </header>
         <Show when=move || menu.with(|m| m.1.is_some())>
             <crate::subnav::SubNav label="h_devices">
-                {crate::hardware::DEVICE_SECTIONS.into_iter().map(|(route, key)| below(route, key)).collect_view()}
+                {crate::hardware::device_sections().into_iter().map(|(route, key)| below(route, key)).collect_view()}
             </crate::subnav::SubNav>
         </Show>
     }

@@ -96,7 +96,24 @@ pub const LOAD_CELLS: &[LoadCell] = &[
 /// The catalog entry of a load cell key.
 #[must_use]
 pub fn load_cell(key: &str) -> Option<&'static LoadCell> {
-    LOAD_CELLS.iter().find(|c| c.key == key)
+    load_cell_in(LOAD_CELLS, key)
+}
+
+/// [`load_cell`] in `table` (MOD-06: the code takes any table, so a new row
+/// is all a new cell needs; `extension_tests` adds one).
+#[must_use]
+pub fn load_cell_in<'a>(table: &'a [LoadCell], key: &str) -> Option<&'a LoadCell> {
+    table.iter().find(|c| c.key == key)
+}
+
+/// The cells of `table` that go on `module`, as setup and calibration offer
+/// them.
+#[must_use]
+pub fn cells_for<'a>(table: &'a [LoadCell], module: &str) -> Vec<&'a LoadCell> {
+    table
+        .iter()
+        .filter(|c| c.modules.contains(&module))
+        .collect()
 }
 
 /// The settings of one scale.

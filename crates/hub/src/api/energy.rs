@@ -164,14 +164,19 @@ pub async fn batteries() -> Response {
     Json(hub::gauge::batteries()).into_response()
 }
 
+/// The profile list as `/energy/profiles` serves it, from any preset table
+/// (MOD-06: a new row is all a new preset needs; `extension_tests` adds one).
+pub(crate) fn presets_json(table: &[e::Preset]) -> Vec<Value> {
+    table
+        .iter()
+        .map(|p| json!({"profile": p.id, "settings": p.settings}))
+        .collect()
+}
+
 /// `GET /energy/profiles`.
 pub async fn profiles() -> Response {
-    let presets: Vec<Value> = e::PROFILES
-        .iter()
-        .map(|p| json!({"profile": p, "settings": p.preset()}))
-        .collect();
     Json(json!({
-        "profiles": presets,
+        "profiles": presets_json(e::PRESETS),
         "suggested_intervals": e::SUGGESTED_INTERVALS,
         "boards": e::BOARDS,
         "limits": {"min_interval_seconds": e::MIN_INTERVAL_SECONDS, "max_interval_seconds": e::MAX_INTERVAL_SECONDS},

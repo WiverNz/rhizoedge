@@ -380,15 +380,13 @@ pub async fn suggest(
         });
     }
     let mut plan = Plan { components: list };
-    let mut keys = Vec::new();
-    for w in &plan.components {
-        match crate::hardware::models::model_key(&state.db, &w.model).await {
-            Ok(k) => keys.push((w.id.clone(), k)),
-            Err(_) => return storage_error(),
-        }
-    }
+    let Ok(resolved) = crate::hardware::models::Models::load(&state.db).await else {
+        return storage_error();
+    };
+    let keys = resolved.keys(&plan);
     let mut notes: Vec<Value> = Vec::new();
-    if let Some(table) = crate::hardware::board::board_table(&node) {
+    let observed = crate::hardware::observed::ObservedNode::from_view(&node);
+    if let Some(table) = crate::hardware::board::board_table(&observed) {
         let checked = crate::hardware::board::resource_check(table, &plan, &keys, true);
         for p in &checked.placements {
             if let Some(w) = plan
@@ -549,18 +547,19 @@ pub async fn wiring(
     let Ok(plan) = components::desired(&state, &id, &node).await else {
         return storage_error();
     };
-    let Ok(placements) = crate::hardware::board::placements(&state.db, &plan, &node).await else {
+    // One resolution for the whole page (MOD-13): placements and steps.
+    let Ok(resolved) = crate::hardware::models::Models::load(&state.db).await else {
         return storage_error();
     };
-    let table = crate::hardware::board::board_table(&node);
+    let observed = crate::hardware::observed::ObservedNode::from_view(&node);
+    let placements = crate::hardware::board::placements_with(&resolved, &plan, &observed);
+    let table = crate::hardware::board::board_table(&observed);
     let mut steps = Vec::new();
     let mut extra: Vec<String> = Vec::new();
     let mut generic: Vec<String> = Vec::new();
     let mut warnings: Vec<Value> = Vec::new();
     for w in plan.components.iter().filter(|w| w.enabled) {
-        let Ok(key) = crate::hardware::models::model_key(&state.db, &w.model).await else {
-            return storage_error();
-        };
+        let key = resolved.get(&w.model).key;
         let entry = catalog::known(&key).map(|(_, e)| e);
         let setup = entry.map_or(&Value::Null, |e| &e["setup"]);
         let placed = placements

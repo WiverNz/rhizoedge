@@ -1,14 +1,14 @@
 //! Where a plan goes on a Node's board (MOD-13): the board table, the shared
 //! resource check the Node runs at boot, placements and pins.
 use crate::hardware::models::{Models, key};
+use crate::hardware::observed::ObservedNode;
 use crate::hardware::plan::Plan;
 use rhizo_board_resources::{Unit, boards, models};
-use rhizo_storage::HubDb;
 use serde_json::{Value, json};
 
 /// The board table a Node runs, by the board it reports.
-pub(crate) fn board_table(node: &Value) -> Option<&'static boards::Board> {
-    node["board"]["id"].as_str().and_then(boards::by_id)
+pub(crate) fn board_table(node: &ObservedNode) -> Option<&'static boards::Board> {
+    node.board.as_deref().and_then(boards::by_id)
 }
 
 /// The shared check of a plan against a board, as the Node checks it at boot.
@@ -36,18 +36,9 @@ pub(crate) fn resource_check(
 }
 
 /// Where each wanted Component goes on the board: its group, pins and the
-/// address it ends up with. Empty without a board table.
-pub(crate) async fn placements(
-    db: &HubDb,
-    plan: &Plan,
-    node: &Value,
-) -> Result<Vec<Value>, sqlx::Error> {
-    let models = Models::resolve(db, &[plan]).await?;
-    Ok(placements_with(&models, plan, node))
-}
-
-/// [`placements`] with the models of the operation resolved already.
-pub(crate) fn placements_with(resolved: &Models, plan: &Plan, node: &Value) -> Vec<Value> {
+/// address it ends up with, with the models of the operation resolved
+/// already. Empty without a board table.
+pub(crate) fn placements_with(resolved: &Models, plan: &Plan, node: &ObservedNode) -> Vec<Value> {
     let Some(table) = board_table(node) else {
         return Vec::new();
     };

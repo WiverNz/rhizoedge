@@ -5,7 +5,7 @@
 //! stay in [`crate::model`]; this module only says which parts exist.
 use crate::capabilities::Capabilities;
 use crate::cli::SensorGroup;
-use rhizo_mqtt_contract::payload::PeripheralConfig;
+use rhizo_mqtt_contract::payload::{MeasurementKind, PeripheralConfig};
 
 /// A sensor group a block switches with one Boolean field.
 pub struct Switched {
@@ -19,6 +19,26 @@ pub struct Switched {
     pub use_id: &'static str,
     /// Its role in the resource check, where the model has more than one.
     pub role: Option<&'static str>,
+    /// How it is wired, for the capabilities (MOD-12: with its row).
+    pub hardware: Wiring,
+    /// The sensor it declares when switched on alone, if the group has one
+    /// fixed sensor: id, point and kinds, as the firmware names them.
+    pub sensor: Option<(&'static str, &'static str, &'static [MeasurementKind])>,
+}
+
+/// How a switched group's part is wired.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wiring {
+    /// On a bus, under its row's model; `detected` when the firmware only
+    /// sees it answer (no identity), else responding.
+    Bus {
+        /// The bus, as the capabilities name it.
+        bus: &'static str,
+        /// Seen answering only, no identity checked.
+        detected: bool,
+    },
+    /// A contact or input whose part the Node cannot identify.
+    Unverifiable(&'static str),
 }
 
 /// Every group switched by one Boolean, in the order the resource check adds
@@ -30,6 +50,8 @@ pub const SWITCHED: &[Switched] = &[
         model: "ls03",
         use_id: "tank",
         role: None,
+        hardware: Wiring::Unverifiable("contact"),
+        sensor: None,
     },
     Switched {
         group: SensorGroup::Leak,
@@ -37,6 +59,8 @@ pub const SWITCHED: &[Switched] = &[
         model: "sen0454",
         use_id: "leak",
         role: None,
+        hardware: Wiring::Unverifiable("contact"),
+        sensor: None,
     },
     Switched {
         group: SensorGroup::TankHigh,
@@ -44,6 +68,8 @@ pub const SWITCHED: &[Switched] = &[
         model: "sen0368",
         use_id: "tank-high",
         role: Some("tank_high"),
+        hardware: Wiring::Unverifiable("contact"),
+        sensor: None,
     },
     Switched {
         group: SensorGroup::Rain,
@@ -51,6 +77,19 @@ pub const SWITCHED: &[Switched] = &[
         model: "sen0575",
         use_id: "rain",
         role: None,
+        hardware: Wiring::Bus {
+            bus: "i2c",
+            detected: true,
+        },
+        sensor: Some((
+            "rain-0",
+            "rain",
+            &[
+                MeasurementKind::RainfallTotal,
+                MeasurementKind::RainTips,
+                MeasurementKind::RainGaugeUptime,
+            ],
+        )),
     },
     // Channel B is the same chip at the same address: one use.
     Switched {
@@ -59,6 +98,15 @@ pub const SWITCHED: &[Switched] = &[
         model: "nau7802",
         use_id: "scale",
         role: None,
+        hardware: Wiring::Bus {
+            bus: "i2c",
+            detected: true,
+        },
+        sensor: Some((
+            "scale-0",
+            "scale",
+            &[MeasurementKind::ScaleRaw, MeasurementKind::ScaleSpread],
+        )),
     },
     Switched {
         group: SensorGroup::Air,
@@ -66,6 +114,18 @@ pub const SWITCHED: &[Switched] = &[
         model: "sht45",
         use_id: "air",
         role: None,
+        hardware: Wiring::Bus {
+            bus: "i2c",
+            detected: false,
+        },
+        sensor: Some((
+            "air-0",
+            "air",
+            &[
+                MeasurementKind::AmbientTemperature,
+                MeasurementKind::AmbientHumidity,
+            ],
+        )),
     },
     Switched {
         group: SensorGroup::Lux,
@@ -73,6 +133,11 @@ pub const SWITCHED: &[Switched] = &[
         model: "veml7700",
         use_id: "lux",
         role: None,
+        hardware: Wiring::Bus {
+            bus: "i2c",
+            detected: false,
+        },
+        sensor: Some(("lux-0", "canopy", &[MeasurementKind::Illuminance])),
     },
 ];
 

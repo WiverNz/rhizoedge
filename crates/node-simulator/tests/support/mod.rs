@@ -400,8 +400,11 @@ impl SimulatedNode {
         // assertion that reports it.
         let state_file = scratch_state_file();
         let state_file = state_file.display().to_string();
+        // As before the firmware-parity default (eighth review P2-03): these
+        // tests dose a Node the Hub may not have configured yet.
         let mut args = vec![
             "node-simulator",
+            "--armed-at-start",
             "--node-id",
             node_id,
             "--broker",

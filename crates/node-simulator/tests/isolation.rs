@@ -41,6 +41,7 @@ fn scratch_state_file() -> PathBuf {
 fn settings_at(state_file: &str, extra: &[&str]) -> Cli {
     let mut args = vec![
         "node-simulator",
+        "--armed-at-start",
         "--node-id",
         "node-01",
         "--telemetry-interval",
@@ -582,6 +583,7 @@ fn commanded_actuation_still_works_after_an_isolation() {
 fn quiet_isolated_node(state_file: &str, cooldown_ms: u64) -> Node {
     let args = [
         "node-simulator",
+        "--armed-at-start",
         "--node-id",
         "node-01",
         "--telemetry-interval",

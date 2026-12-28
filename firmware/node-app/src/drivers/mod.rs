@@ -14,6 +14,8 @@ use crate::prelude::*;
 use rhizo_mqtt_contract::payload::{MeasurementKind, Quality};
 
 pub mod husb238;
+pub mod ina260;
+pub mod sen0641;
 pub mod sht4x;
 pub mod veml7700;
 

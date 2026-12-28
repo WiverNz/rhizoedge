@@ -52,88 +52,17 @@ pub use crate::drivers::sht4x as sht45;
 /// callers.
 pub use crate::drivers::veml7700;
 
-/// INA260 driver.
-pub mod ina260 {
-    use crate::ports::{I2cBus, SensorError};
+/// INA260 driver, in [`crate::drivers::ina260`]; this path stays for its
+/// callers.
+pub use crate::drivers::ina260;
 
-    /// Averaging 16, 1.1 ms conversions, continuous shunt and bus.
-    pub const CONFIG: u16 = 0x6527;
-
-    /// Volts, amps and watts from the three measurement registers.
-    #[must_use]
-    pub fn decode(current: u16, bus_voltage: u16, power: u16) -> (f64, f64, f64) {
-        let amps = f64::from(current as i16) * 0.001_25;
-        let volts = f64::from(bus_voltage) * 0.001_25;
-        let watts = f64::from(power) * 0.01;
-        (volts, amps, watts)
-    }
-
-    fn register(bus: &mut dyn I2cBus, address: u8, reg: u8) -> Result<u16, SensorError> {
-        let mut out = [0u8; 2];
-        bus.write_read(address, &[reg], &mut out)?;
-        Ok(u16::from_be_bytes(out))
-    }
-
-    /// Checks the IDs and writes the configuration.
-    pub fn configure(bus: &mut dyn I2cBus, address: u8) -> Result<(), SensorError> {
-        if register(bus, address, 0xFE)? != 0x5449 || register(bus, address, 0xFF)? >> 4 != 0x227 {
-            return Err(SensorError::NotPresent);
-        }
-        let [msb, lsb] = CONFIG.to_be_bytes();
-        bus.write(address, &[0x00, msb, lsb])
-    }
-
-    /// Volts, amps, watts.
-    pub fn read(bus: &mut dyn I2cBus, address: u8) -> Result<(f64, f64, f64), SensorError> {
-        let current = register(bus, address, 0x01)?;
-        let voltage = register(bus, address, 0x02)?;
-        let power = register(bus, address, 0x03)?;
-        Ok(decode(current, voltage, power))
-    }
-}
-
-/// HUSB238 USB Power Delivery sink (Adafruit 5807, 5991), read only.
-///
-/// Register map and fields as the Adafruit_HUSB238 library reads them
-/// (`PD_STATUS0` 0x00: source voltage bits 7-4, current bits 3-0;
-/// `PD_STATUS1` 0x01: attach bit 6, 5 V contract voltage bit 2 and current
-/// bits 1-0). This driver **never writes**: it sends no request, selection or
-/// reset, so the contract stays whatever the board's own jumpers or switch
-/// chose. What it reports is the agreed contract, not a measured voltage, and
-/// husb238 driver, in [`crate::drivers::husb238`]; this path stays for its
+/// HUSB238 driver, in [`crate::drivers::husb238`]; this path stays for its
 /// callers.
 pub use crate::drivers::husb238;
 
-/// SEN0641 PAR sensor over the shared Modbus exchange.
-pub mod sen0641 {
-    use crate::ports::SensorError;
-    use crate::sensors::crc16;
-
-    /// Datasheet measuring range.
-    pub const MAX_PPFD: u16 = 2500;
-
-    /// Reads one register (PPFD) at 0x0000.
-    #[must_use]
-    pub fn request(address: u8) -> [u8; 8] {
-        let mut frame = [address, 3, 0, 0, 0, 1, 0, 0];
-        let crc = crc16(&frame[..6]).to_le_bytes();
-        frame[6..].copy_from_slice(&crc);
-        frame
-    }
-
-    /// PPFD from a complete reply.
-    pub fn decode(address: u8, frame: &[u8]) -> Result<u16, SensorError> {
-        if frame.len() != 7
-            || frame[0] != address
-            || frame[1] != 3
-            || frame[2] != 2
-            || crc16(&frame[..5]) != u16::from_le_bytes([frame[5], frame[6]])
-        {
-            return Err(SensorError::ReadFailed);
-        }
-        Ok(u16::from_be_bytes([frame[3], frame[4]]))
-    }
-}
+/// SEN0641 driver, in [`crate::drivers::sen0641`]; this path stays for its
+/// callers.
+pub use crate::drivers::sen0641;
 
 /// Scale front ends (NAU7802 board, DFRobot KIT0176): [`crate::scale`].
 pub use crate::scale::{kit0176, nau7802};

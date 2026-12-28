@@ -59,6 +59,9 @@ services:
     # (ADR-012); the overlay changes the clock and the control-API bind, and
     # nothing about who the Node is to the broker.
     command:
+      # Doses before any configuration arms the pump (the simulator starts
+      # disarmed like the firmware otherwise).
+      - --armed-at-start
       - --broker
       - mqtt://mosquitto:1883
       - --telemetry-interval
@@ -153,6 +156,9 @@ services:
       # like any other Node's (ADR-012).
       RHIZO_SIM_NODE_ID: battery-node-01
     command:
+      # Doses before any configuration arms the pump (the simulator starts
+      # disarmed like the firmware otherwise).
+      - --armed-at-start
       - --broker
       - mqtt://mosquitto:1883
       - --power-mode

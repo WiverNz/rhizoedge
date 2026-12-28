@@ -14,7 +14,8 @@ class Categories(unittest.TestCase):
     def test_first_rule_wins(self):
         for path, code in [
             ('ui/rhizo-ui/src/locales/en.json', 'L'),
-            ('ui/rhizo-ui/src/locales/features/energy.json', 'L'),
+            ('ui/rhizo-ui/src/locales/features/scales.json', 'L'),
+            ('ui/rhizo-ui/src/features/energy/messages.json', 'L'),
             ('Cargo.lock', 'G'),
             ('.sqlx/query-1.json', 'G'),
             ('docs/wiring/current-bench-state.json', 'W'),

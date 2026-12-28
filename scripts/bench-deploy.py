@@ -49,7 +49,7 @@ IMAGES = {
                   'paths': ['Cargo.toml', 'crates/build-info', 'docs/licensing/assets.json', 'ui/rhizo-ui/Cargo.toml',
                             'ui/rhizo-ui/Cargo.lock', 'ui/rhizo-ui/Trunk.toml', 'ui/rhizo-ui/build.rs',
                             'ui/rhizo-ui/src', 'ui/rhizo-ui/plants', 'ui/rhizo-ui/src-tauri/icons',
-                            'ui/rhizo-ui/index.html', 'ui/rhizo-ui/style.css', 'ui/rhizo-ui/styles', 'ui/rhizo-ui/Caddyfile',
+                            'ui/rhizo-ui/index.html', 'ui/rhizo-ui/style.css', 'ui/rhizo-ui/Caddyfile',
                             'ui/rhizo-ui/Dockerfile']},
     # The Bench Wiring bridge (crates/wiring): drawings and walkthrough history.
     'wiring-sync': {'image': 'rhizo-wiring-sync', 'compose': WIRING, 'service': 'sync', 'package': 'rhizo-wiring',

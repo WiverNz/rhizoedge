@@ -52,7 +52,12 @@ pub(crate) struct Model {
     pub(crate) key: String,
 }
 
-pub(crate) async fn model(db: &HubDb, id: &str) -> Result<Model, sqlx::Error> {
+/// An owner's model as stored: its linked driver and its interfaces.
+type OwnRow = (Option<String>, String);
+
+/// What `id` stands for: the built-in catalog first, else the owner's model
+/// `own` (unknown without one). No storage access.
+fn resolve_one(id: &str, own: Option<&OwnRow>) -> Model {
     // A commercial module on a known chip (DFR0563 on the MAX17043) stands
     // for that chip's driver: `driver_model` in its catalog entry.
     let from = |key: &str, e: &Value| Model {
@@ -67,57 +72,59 @@ pub(crate) async fn model(db: &HubDb, id: &str) -> Result<Model, sqlx::Error> {
         bench_type: e["bench_type"].as_str().map(str::to_owned),
     };
     if let Some((_, e)) = catalog::known(id) {
-        return Ok(from(id, e));
+        return from(id, e);
     }
-    let row: Option<(Option<String>, String)> = sqlx::query_as(
-        "SELECT driver_model, interfaces_json FROM hardware_models WHERE model_id=? AND deleted_at IS NULL",
-    )
-    .bind(id)
-    .fetch_optional(db.pool())
-    .await?;
-    Ok(match row {
+    match own {
         None => Model::default(),
-        Some((Some(driver), _)) if catalog::known(&driver).is_some() => {
-            let (_, e) = catalog::known(&driver).unwrap_or(("", &Value::Null));
-            from(&driver, e)
+        Some((Some(driver), _)) if catalog::known(driver).is_some() => {
+            let (_, e) = catalog::known(driver).unwrap_or(("", &Value::Null));
+            from(driver, e)
         }
         Some((_, interfaces)) => Model {
             known: true,
             class: "part".into(),
-            bus: serde_json::from_str::<Vec<String>>(&interfaces)
+            bus: serde_json::from_str::<Vec<String>>(interfaces)
                 .ok()
                 .and_then(|i| i.into_iter().next()),
             key: id.to_owned(),
             ..Model::default()
         },
-    })
+    }
 }
 
-/// Every model one operation's plans name, each resolved once (MOD-13):
-/// the plan view and the hardware service resolve the wanted, observed and
-/// confirmed plans together, and the checks, the diff, the placements and
-/// the service marks read from this instead of resolving per stage.
+/// The models one operation resolves (MOD-13): the built-in catalog and
+/// every owner's model, read with one query, so the checks, the diff, the
+/// placements, the service marks, the wiring steps and the plan view of one
+/// operation all see the same catalog and resolve any id without storage.
 #[derive(Debug, Default)]
-pub(crate) struct Models(std::collections::HashMap<String, Model>);
+pub(crate) struct Models(std::collections::HashMap<String, OwnRow>);
 
 impl Models {
-    /// Resolves every distinct model of `plans`.
+    /// Every owner's model, once.
     ///
     /// # Errors
-    /// Storage failures (an owner's model is read from storage).
-    pub(crate) async fn resolve(db: &HubDb, plans: &[&Plan]) -> Result<Self, sqlx::Error> {
-        let mut map = std::collections::HashMap::new();
-        for w in plans.iter().flat_map(|p| &p.components) {
-            if !map.contains_key(&w.model) {
-                map.insert(w.model.clone(), model(db, &w.model).await?);
-            }
-        }
-        Ok(Self(map))
+    /// Storage failures.
+    pub(crate) async fn load(db: &HubDb) -> Result<Self, sqlx::Error> {
+        let rows: Vec<(String, Option<String>, String)> = sqlx::query_as(
+            "SELECT model_id, driver_model, interfaces_json FROM hardware_models WHERE deleted_at IS NULL",
+        )
+        .fetch_all(db.pool())
+        .await?;
+        Ok(Self(
+            rows.into_iter()
+                .map(|(id, driver, interfaces)| (id, (driver, interfaces)))
+                .collect(),
+        ))
     }
 
-    /// What a model stands for: unknown when not resolved here.
+    /// The owner's models, by id.
+    pub(crate) fn own_ids(&self) -> impl Iterator<Item = &str> {
+        self.0.keys().map(String::as_str)
+    }
+
+    /// What a model stands for.
     pub(crate) fn get(&self, id: &str) -> Model {
-        self.0.get(id).cloned().unwrap_or_default()
+        resolve_one(id, self.0.get(id))
     }
 
     /// The resolved driver-level key of every Component of `plan`, by id,
@@ -128,12 +135,6 @@ impl Models {
             .map(|w| (w.id.clone(), self.get(&w.model).key))
             .collect()
     }
-}
-
-/// The built-in model a model stands for: itself, or the driver an own model
-/// links to.
-pub(crate) async fn model_key(db: &HubDb, id: &str) -> Result<String, sqlx::Error> {
-    Ok(model(db, id).await?.key)
 }
 
 /// The driver-level model a wanted Component stands for, from the keys

@@ -31,7 +31,8 @@ fn main() {
 }
 
 /// The four embedded catalogs (MOD-09): each language's own file plus every
-/// feature file under `src/locales/features/`, which holds one key in all four
+/// feature file under `src/locales/features/` and every feature directory's
+/// `src/features/<name>/messages.json`, which hold one key in all four
 /// languages side by side. Written to `OUT_DIR/locales/<code>.json`. Refuses a
 /// key that two files define, a feature key without all four languages, and a
 /// translation whose `{}` placeholders differ from the English one.
@@ -63,6 +64,15 @@ fn catalogs() {
         .map(|e| e.expect("unreadable folder").path())
         .filter(|p| p.extension().is_some_and(|x| x == "json"))
         .collect();
+    // A feature directory's own messages (MOD-15): `src/features/<name>/messages.json`.
+    let owned = Path::new("src/features");
+    println!("cargo::rerun-if-changed={}", owned.display());
+    for e in std::fs::read_dir(owned).expect("src/features is missing") {
+        let file = e.expect("unreadable folder").path().join("messages.json");
+        if file.is_file() {
+            features.push(file);
+        }
+    }
     features.sort();
     for file in features {
         println!("cargo::rerun-if-changed={}", file.display());

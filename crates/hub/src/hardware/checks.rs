@@ -3,7 +3,7 @@
 use crate::hardware::board::{board_table, group_pins, resource_check};
 use crate::hardware::catalog;
 use crate::hardware::models::{Models, battery_profile, key, module_facts};
-use crate::hardware::observed::{observed_ids, remote};
+use crate::hardware::observed::{ObservedNode, observed_ids, remote};
 use crate::hardware::plan::{Plan, Wanted};
 use rhizo_board_resources::models;
 use rhizo_storage::HubDb;
@@ -70,8 +70,8 @@ pub(crate) async fn check(
     plan: &Plan,
     node: &Value,
 ) -> Result<Vec<PlanIssue>, sqlx::Error> {
-    let models = Models::resolve(db, &[plan]).await?;
-    check_with(db, &models, plan, node).await
+    let models = Models::load(db).await?;
+    check_with(db, &models, plan, &ObservedNode::from_view(node)).await
 }
 
 /// [`check`] with the models of the operation resolved already.
@@ -79,12 +79,10 @@ pub(crate) async fn check_with(
     db: &HubDb,
     resolved: &Models,
     plan: &Plan,
-    node: &Value,
+    node: &ObservedNode,
 ) -> Result<Vec<PlanIssue>, sqlx::Error> {
     let mut issues = Vec::new();
-    let board = node["board"]["id"]
-        .as_str()
-        .and_then(|b| catalog::entry("board", Some(b)));
+    let board = catalog::entry("board", node.board.as_deref());
     if board.is_none() {
         issues.push(issue("warning", "board_unknown", None, Value::Null));
     }
@@ -323,17 +321,17 @@ pub(crate) async fn check_with(
         }
     }
     // A sensor that a plant needs for watering, removed or out of service.
-    for c in node["components"].as_array().into_iter().flatten() {
-        let id = c["id"].as_str().unwrap_or_default();
+    for c in &node.components {
+        let id = c.id.as_str();
         let wanted = plan.components.iter().find(|w| w.id == id);
-        if wanted.is_some_and(|w| w.enabled) || c["plants"].as_array().is_none_or(Vec::is_empty) {
+        if wanted.is_some_and(|w| w.enabled) || c.plants.is_empty() {
             continue;
         }
         issues.push(issue(
             "warning",
             "plants_affected",
             Some(id),
-            json!({"plants": c["plants"]}),
+            json!({"plants": c.plants}),
         ));
     }
     Ok(issues)

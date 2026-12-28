@@ -102,6 +102,7 @@ fn simulator(name: &str) -> Node {
     let state_file = scratch_state_file(name);
     let cli = Cli::try_parse_from([
         "node-simulator",
+        "--armed-at-start",
         "--node-id",
         "node-01",
         "--ml-per-second",

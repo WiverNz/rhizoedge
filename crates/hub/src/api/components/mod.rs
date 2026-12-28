@@ -54,9 +54,10 @@ pub(super) async fn desired(
     node_id: &str,
     node: &Value,
 ) -> Result<Plan, sqlx::Error> {
-    Ok(stored(&state.db, node_id)
-        .await?
-        .map_or_else(|| observed_plan(node), |s| s.desired))
+    Ok(stored(&state.db, node_id).await?.map_or_else(
+        || observed_plan(&ObservedNode::from_view(node)),
+        |s| s.desired,
+    ))
 }
 
 /// A Node the Hub knows, or one registered by hand that has not connected
@@ -104,11 +105,14 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
     let Some(node) = node_or_expected(state, node_id).await? else {
         return Ok(None);
     };
-    let there = observed_plan(&node);
+    // What the Node reports, read once (MOD-13); `node` stays for the
+    // view's own fields (reported time, refusal).
+    let observed = ObservedNode::from_view(&node);
+    let there = observed_plan(&observed);
     let mut s = stored(&state.db, node_id).await?;
     if let Some(s) = s.as_mut() {
         let seen = Observation {
-            observed: observed_plan(&node),
+            observed: there.clone(),
             reported_at: node["reported_at"]
                 .as_str()
                 .and_then(super::support::parse_timestamp),
@@ -126,19 +130,17 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
         .as_ref()
         .map_or_else(|| there.clone(), |s| s.desired.clone());
     let applied = s.as_ref().and_then(|s| s.applied.clone());
-    let remote = remote(&node);
+    let remote = remote(&observed);
     let before = applied.as_ref().unwrap_or(&there);
     // Every model of this view, resolved once (MOD-13).
-    let resolved = Models::resolve(&state.db, &[&desired, &there, before]).await?;
+    let resolved = Models::load(&state.db).await?;
     let changes = changes_with(&resolved, &desired, &there, before, remote);
-    let issues = check_with(&state.db, &resolved, &desired, &node).await?;
-    let board = node["board"]["id"]
-        .as_str()
-        .and_then(|b| catalog::entry("board", Some(b)));
+    let issues = check_with(&state.db, &resolved, &desired, &observed).await?;
+    let board = catalog::entry("board", observed.board.as_deref());
     let status = plan_status(s.as_ref(), &changes);
     let rejection = (status == "rejected").then(|| node["config"]["rejected"].clone());
-    let placements = placements_with(&resolved, &desired, &node);
-    let table = board_table(&node);
+    let placements = placements_with(&resolved, &desired, &observed);
+    let table = board_table(&observed);
     // The driver each wanted Component stands for, so a form shows a linked
     // owner model the settings of its driver (MOD-02).
     let drivers: serde_json::Map<String, Value> = resolved
@@ -156,14 +158,12 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
             model_drivers.insert(id.to_owned(), Value::String(d.to_owned()));
         }
     }
-    let own: Vec<(String, String)> = sqlx::query_as(
-        "SELECT model_id, driver_model FROM hardware_models WHERE deleted_at IS NULL AND driver_model IS NOT NULL",
-    )
-    .fetch_all(state.db.pool())
-    .await?;
-    for (id, _) in own {
-        let key = model_key(&state.db, &id).await?;
-        model_drivers.insert(id, Value::String(key));
+    // The owner's models from the same resolution as the rest of the view.
+    for id in resolved.own_ids() {
+        let m = resolved.get(id);
+        if m.key != id {
+            model_drivers.insert(id.to_owned(), Value::String(m.key));
+        }
     }
     Ok(Some(json!({
         "drivers": drivers,
@@ -406,14 +406,14 @@ fn ctx(state: &ApiState) -> service::Ctx<'_> {
 /// Runs one plan operation on a connected Node and answers with the plan.
 async fn operate<'a, F, Fut>(state: &'a ApiState, id: &'a str, op: F) -> Response
 where
-    F: FnOnce(service::Ctx<'a>, Value) -> Fut,
+    F: FnOnce(service::Ctx<'a>, ObservedNode) -> Fut,
     Fut: std::future::Future<Output = Result<(), service::Refusal>>,
 {
     let node = match connected(state, id).await {
         Ok(n) => n,
         Err(r) => return r,
     };
-    match op(ctx(state), node).await {
+    match op(ctx(state), ObservedNode::from_view(&node)).await {
         Ok(()) => get(State(state.clone()), Path(id.to_owned())).await,
         Err(r) => refused(r),
     }
@@ -508,7 +508,7 @@ pub async fn take_out(
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     };
-    if !service::is_sensor(&node, &component) {
+    if !service::is_sensor(&ObservedNode::from_view(&node), &component) {
         return error(
             StatusCode::UNPROCESSABLE_ENTITY,
             "not_a_sensor",
@@ -705,7 +705,7 @@ mod tests {
             {"id": "scale-1", "model": "nau7802", "kinds": ["scale_raw"]},
             {"id": "scale-67", "model": "kit0176", "kinds": ["scale_raw"]}
         ]});
-        let seen = observed_plan(&node);
+        let seen = observed_plan(&ObservedNode::from_view(&node));
         assert_eq!(seen.components[0].channel, Some(2));
         assert_eq!(seen.components[1].address, Some(0x67));
     }
@@ -768,6 +768,89 @@ mod tests {
             }
             let key = e["driver_model"].as_str().unwrap_or(id);
             assert!(models::spec(key).is_some(), "{id}: no model row for {key}");
+        }
+    }
+
+    /// MOD-07: the catalog and the model and board tables agree on what
+    /// each part is, in both directions: the bus, the I2C addresses a part
+    /// may have, whether and with which Node feature `node.config` changes
+    /// it, and every board with its chip. Physical evidence stays in the
+    /// catalog's `support` and is not compared.
+    #[test]
+    fn the_catalog_and_the_tables_agree_on_every_fact() {
+        use rhizo_board_resources::models::{Need, Remote};
+        for m in models::MODELS {
+            let Some((_, e)) = catalog::known(m.key) else {
+                continue; // `fake`: listed, never shown.
+            };
+            let setup = &e["setup"];
+            let (how, feature) = (setup["how"].as_str(), setup["feature"].as_str());
+            let expected = match m.remote {
+                Remote::Peripherals => (Some("node_config"), Some("config.peripherals")),
+                Remote::Hardware => (Some("node_config"), Some("config.hardware")),
+                Remote::Gauge => (Some("node_config"), Some("config.gauge")),
+                Remote::Local | Remote::RemovalOnly => (how.filter(|h| *h != "node_config"), None),
+            };
+            assert_eq!((how, feature), expected, "{}: remote {:?}", m.key, m.remote);
+            match m.need {
+                Need::I2c { allowed, default } => {
+                    assert_eq!(e["bus"], "i2c", "{}", m.key);
+                    let address = setup["parameters"]
+                        .as_array()
+                        .and_then(|p| p.iter().find(|p| p["key"] == "address"))
+                        .unwrap_or_else(|| panic!("{} lists no address", m.key));
+                    let listed: Vec<u64> = address["allowed"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .filter_map(Value::as_u64)
+                        .collect();
+                    let table: Vec<u64> = allowed.iter().map(|a| u64::from(*a)).collect();
+                    assert_eq!(listed, table, "{}: addresses", m.key);
+                    assert_eq!(address["default"], u64::from(default), "{}", m.key);
+                }
+                Need::Rs485 => assert_eq!(e["bus"], "rs485_modbus", "{}", m.key),
+                _ => {}
+            }
+        }
+        // The other direction: a catalog part sent over `node.config` has
+        // its row, with the same class.
+        for (kind, id, e) in catalog::shown() {
+            if kind == "board" || e["setup"]["how"] != "node_config" {
+                continue;
+            }
+            let key = e["driver_model"].as_str().unwrap_or(id);
+            let spec = models::spec(key).unwrap_or_else(|| panic!("{id}: no row for {key}"));
+            assert!(
+                !matches!(spec.remote, Remote::Local),
+                "{id} is sent remotely but its row is local"
+            );
+        }
+        // Boards: every board with a firmware table is in the catalog with
+        // its chip and marked implemented, and every implemented board has
+        // a table.
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../../../docs/hardware/catalog.json"))
+                .unwrap();
+        let listed = catalog["boards"].as_array().unwrap();
+        for b in rhizo_board_resources::boards::ALL {
+            let entry = listed
+                .iter()
+                .find(|e| e["board"] == b.id)
+                .unwrap_or_else(|| panic!("{} is not in the catalog", b.id));
+            assert_eq!(entry["chip"], b.chip.as_str(), "{}", b.id);
+        }
+        for e in listed {
+            let implemented = e["support"]
+                .as_array()
+                .is_some_and(|s| s.iter().any(|v| v == "implemented"));
+            let id = e["board"].as_str().unwrap();
+            if implemented {
+                assert!(
+                    rhizo_board_resources::boards::by_id(id).is_some(),
+                    "{id} is implemented but has no board table"
+                );
+            }
         }
     }
 
@@ -963,7 +1046,8 @@ mod tests {
             .await;
         assert_eq!(status, axum::http::StatusCode::CREATED, "{made}");
         let own = made["model_id"].as_str().unwrap().to_owned();
-        assert_eq!(model_key(&a.db, &own).await.unwrap(), "nau7802");
+        let resolved = crate::hardware::models::Models::load(&a.db).await.unwrap();
+        assert_eq!(resolved.get(&own).key, "nau7802");
         let node = json!({"board": null, "components": []});
         let chan = |id: &str, model: &str, ch: Option<u8>, cell: &str, mv: Option<u16>| {
             let mut x = w(id, model);

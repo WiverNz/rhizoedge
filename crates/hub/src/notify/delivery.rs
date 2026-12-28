@@ -80,18 +80,46 @@ pub(super) struct Channel {
     pub(super) enabled: fn(&Settings) -> bool,
     /// Every destination configured for it, on or not.
     pub(super) recipients: fn(&Settings) -> Vec<String>,
+    /// Its supervised delivery worker, built from what all providers share.
+    pub(super) start:
+        fn(Workers) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>,
 }
 
-const fn channel<P: Provider>() -> Channel {
+/// What every provider's worker is started with.
+#[derive(Clone)]
+pub(super) struct Workers {
+    pub(super) db: rhizo_storage::HubDb,
+    pub(super) clock: std::sync::Arc<dyn rhizo_domain::Clock>,
+    pub(super) stop: tokio::sync::watch::Receiver<bool>,
+    /// The HTTP client the HTTP providers share (TLS 1.3, no redirects).
+    pub(super) client: reqwest::Client,
+    pub(super) hub_id: String,
+}
+
+/// A provider made from what the workers share (MOD-17): its own client
+/// settings and secrets stay in its constructor.
+pub(super) trait Build: Provider + Send + Sync + Sized + 'static {
+    fn build(w: &Workers) -> Self;
+}
+
+fn start<P: Build>(w: Workers) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
+    let provider = Arc::new(P::build(&w));
+    Box::pin(supervised(w.db, w.clock, w.stop, provider))
+}
+
+const fn channel<P: Build>() -> Channel {
     Channel {
         name: P::CHANNEL,
         enabled: P::enabled,
         recipients: P::recipients,
+        start: start::<P>,
     }
 }
 
 /// Every channel, the default (a route with no channel) first. A new
-/// provider is its module, its `Provider` impl, one row here and its worker.
+/// provider is its module, its `Provider` and `Build` impls, and one row
+/// here: routing, validation, test dispatch, the settings page's options and
+/// its worker all come from the row.
 pub(super) const CHANNELS: &[Channel] = &[
     channel::<Telegram>(),
     channel::<Email>(),
@@ -380,23 +408,46 @@ pub async fn run(
         .timeout(Duration::from_secs(8))
         .build()
         .map_err(|e| e.to_string())?;
-    let telegram = Arc::new(Telegram::new(client));
-    let email = Arc::new(Email {
-        roots: None,
-        timeout: Duration::from_secs(30),
-    });
-    let webhook = Arc::new(Webhook {
+    let shared = Workers {
+        db,
+        clock,
+        stop,
+        client,
         hub_id,
-        #[cfg(test)]
-        pinned: None,
-        timeout: Duration::from_secs(8),
-    });
-    tokio::join!(
-        supervised(db.clone(), clock.clone(), stop.clone(), telegram),
-        supervised(db.clone(), clock.clone(), stop.clone(), email),
-        supervised(db, clock, stop, webhook),
-    );
+    };
+    // One supervised worker per registered channel, each its own task.
+    let mut workers = tokio::task::JoinSet::new();
+    for c in CHANNELS {
+        workers.spawn((c.start)(shared.clone()));
+    }
+    while workers.join_next().await.is_some() {}
     Ok(())
+}
+
+impl Build for Telegram {
+    fn build(w: &Workers) -> Self {
+        Self::new(w.client.clone())
+    }
+}
+
+impl Build for Email {
+    fn build(_: &Workers) -> Self {
+        Self {
+            roots: None,
+            timeout: Duration::from_secs(30),
+        }
+    }
+}
+
+impl Build for Webhook {
+    fn build(w: &Workers) -> Self {
+        Self {
+            hub_id: w.hub_id.clone(),
+            #[cfg(test)]
+            pinned: None,
+            timeout: Duration::from_secs(8),
+        }
+    }
 }
 
 /// Restart a channel's worker after a panic, after a pause, so one broken
@@ -443,244 +494,19 @@ impl<P: Provider + Send + Sync> Provider for ArcProvider<P> {
 /// The words of an alert or observer kind in English, German, Russian and
 /// Spanish, for a message that leaves the Hub. `None` for a kind without its
 /// own words; the message then names the Hub.
+/// The words of a message kind: a rule's come from its declaration
+/// ([`super::rule_words`], MOD-16); the few kinds that are no rule (a test
+/// message, a measuring module's own events) are listed here.
 pub(super) fn label(kind: &str) -> Option<[&'static str; 4]> {
+    if let Some(words) = super::rule_words(kind) {
+        return Some(words);
+    }
     Some(match kind {
-        "node.offline" => [
-            "Node unreachable",
-            "Node nicht erreichbar",
-            "Node недоступен",
-            "Node sin conexión",
-        ],
-        "tank.empty" => [
-            "Tank empty",
-            "Tank leer",
-            "Резервуар пуст",
-            "Depósito vacío",
-        ],
-        "safety.leak" => ["Leak", "Leck", "Протечка", "Fuga"],
-        "safety.lockout" => ["Lockout", "Sperre", "Блокировка", "Bloqueo"],
-        "component.fault" => [
-            "Sensor fault",
-            "Sensorfehler",
-            "Ошибка датчика",
-            "Fallo del sensor",
-        ],
-        "plant.threshold" => [
-            "Plant limits",
-            "Pflanzengrenzen",
-            "Пороги растения",
-            "Límites de planta",
-        ],
-        "hub.broker" => [
-            "MQTT offline",
-            "MQTT getrennt",
-            "Нет связи с MQTT",
-            "MQTT desconectado",
-        ],
-        "cloud.sync" => [
-            "Cloud sync",
-            "Cloud-Sync",
-            "Синхронизация Cloud",
-            "Sincronización Cloud",
-        ],
-        "camera.unavailable" => [
-            "Camera offline",
-            "Kamera offline",
-            "Камера недоступна",
-            "Cámara sin conexión",
-        ],
-        "config.drift" => [
-            "Configuration mismatch",
-            "Konfiguration weicht ab",
-            "Конфигурация отличается",
-            "Configuración distinta",
-        ],
-        "pump.fault" => [
-            "Pump fault",
-            "Pumpenfehler",
-            "Ошибка насоса",
-            "Fallo de bomba",
-        ],
-        "watering.failure" => [
-            "Watering failed or interrupted",
-            "Bewässerung fehlgeschlagen oder unterbrochen",
-            "Полив не удался или прерван",
-            "Riego fallido o interrumpido",
-        ],
-        "node.watchdog" => [
-            "Watchdog reset",
-            "Watchdog-Neustart",
-            "Перезапуск по watchdog",
-            "Reinicio por watchdog",
-        ],
-        "ota.failure" => [
-            "Update failed or rolled back",
-            "Update fehlgeschlagen oder zurückgesetzt",
-            "Ошибка или откат обновления",
-            "Actualización fallida o revertida",
-        ],
-        "config.failure" => [
-            "Configuration rejected",
-            "Konfiguration abgelehnt",
-            "Конфигурация отклонена",
-            "Configuración rechazada",
-        ],
-        "node.clock" => [
-            "Clock out of sync",
-            "Uhr nicht synchron",
-            "Время не синхронизировано",
-            "Reloj sin sincronizar",
-        ],
-        "node.telemetry" => [
-            "Telemetry overdue",
-            "Messdaten überfällig",
-            "Нет свежей телеметрии",
-            "Telemetría atrasada",
-        ],
-        "component.modbus" => [
-            "Modbus fault",
-            "Modbus-Fehler",
-            "Ошибка Modbus",
-            "Fallo de Modbus",
-        ],
-        "component.crc" => [
-            "Repeated CRC errors",
-            "Wiederholte CRC-Fehler",
-            "Повторные ошибки CRC",
-            "Errores CRC repetidos",
-        ],
-        "component.timeout" => [
-            "Repeated timeouts",
-            "Wiederholte Zeitüberschreitungen",
-            "Повторные тайм-ауты",
-            "Tiempos de espera agotados",
-        ],
-        "component.i2c" => ["I2C fault", "I2C-Fehler", "Ошибка I2C", "Fallo de I2C"],
-        "component.calibration" => [
-            "Calibration required",
-            "Kalibrierung erforderlich",
-            "Нужна калибровка",
-            "Se necesita calibración",
-        ],
-        "power.fault" => [
-            "Power sensor fault",
-            "Fehler der Leistungsmessung",
-            "Ошибка датчика питания",
-            "Fallo del sensor de energía",
-        ],
-        "power.voltage" => [
-            "Voltage outside limits",
-            "Spannung außerhalb der Grenzen",
-            "Напряжение вне диапазона",
-            "Tensión fuera de rango",
-        ],
-        "power.current" => [
-            "Current outside limits",
-            "Strom außerhalb der Grenzen",
-            "Ток вне диапазона",
-            "Corriente fuera de rango",
-        ],
-        "pump.timer" => [
-            "Pump timer tripped",
-            "Pumpentimer ausgelöst",
-            "Сработал таймер насоса",
-            "Temporizador de bomba activado",
-        ],
-        "pump.supply_cut" => [
-            "Pump supply cut",
-            "Pumpenstrom abgeschaltet",
-            "Питание насоса отключено",
-            "Alimentación de bomba cortada",
-        ],
-        "observer.unprocessed" => [
-            "Record could not be processed",
-            "Eintrag nicht verarbeitet",
-            "Запись не обработана",
-            "Registro sin procesar",
-        ],
         "hub.test" => [
             "Test message",
             "Testnachricht",
             "Проверочное сообщение",
             "Mensaje de prueba",
-        ],
-        "scale.unavailable" => [
-            "Scale not answering",
-            "Waage antwortet nicht",
-            "Весы не отвечают",
-            "La balanza no responde",
-        ],
-        "scale.overload" => [
-            "Scale overloaded",
-            "Waage überlastet",
-            "Весы перегружены",
-            "Balanza sobrecargada",
-        ],
-        "scale.unstable" => [
-            "Scale reading unstable",
-            "Waagenwert instabil",
-            "Показания весов нестабильны",
-            "Lectura de balanza inestable",
-        ],
-        "reservoir.low" => [
-            "Reservoir almost empty",
-            "Vorratsbehälter fast leer",
-            "Резервуар почти пуст",
-            "Depósito casi vacío",
-        ],
-        "reservoir.unusual_loss" => [
-            "Unusual loss of reservoir water",
-            "Ungewöhnlicher Wasserverlust im Behälter",
-            "Необычная потеря воды в резервуаре",
-            "Pérdida inusual de agua del depósito",
-        ],
-        "watering.not_delivered" => [
-            "Expected water not detected",
-            "Erwartetes Wasser nicht festgestellt",
-            "Ожидаемая подача воды не обнаружена",
-            "No se detectó el agua esperada",
-        ],
-        "power.energy_low" => [
-            "Estimated energy of the power source is low",
-            "Geschätzte Energie der Stromquelle ist niedrig",
-            "Расчётный запас энергии источника питания низкий",
-            "La energía estimada de la fuente de alimentación es baja",
-        ],
-        "node.wake_failures" => [
-            "Node woke several times without reaching the Hub",
-            "Node ist mehrmals aufgewacht, ohne den Hub zu erreichen",
-            "Node несколько раз просыпался и не смог связаться с Hub",
-            "El Node despertó varias veces sin llegar al Hub",
-        ],
-        "power.budget" => [
-            "Energy use above the daily budget",
-            "Energieverbrauch über dem Tagesbudget",
-            "Потребление энергии выше суточного бюджета",
-            "Consumo de energía por encima del presupuesto diario",
-        ],
-        "power.gauge" => [
-            "Battery gauge not set up for this battery",
-            "Akkumesser nicht für diesen Akku eingerichtet",
-            "Измеритель заряда не настроен под этот аккумулятор",
-            "Medidor de batería no configurado para esta batería",
-        ],
-        "power.supply_range" => [
-            "Supply voltage outside the set range",
-            "Versorgungsspannung außerhalb des Bereichs",
-            "Напряжение питания вне заданного диапазона",
-            "Tensión de alimentación fuera del rango",
-        ],
-        "scale.check_calibration" => [
-            "Scale module changed by its buttons: check the calibration",
-            "Waagenmodul über seine Tasten geändert: Kalibrierung prüfen",
-            "Модуль весов изменён кнопками: проверьте калибровку",
-            "Módulo de balanza cambiado con sus botones: compruebe la calibración",
-        ],
-        "scale.module_tare" => [
-            "Tare button pressed on the scale module",
-            "Tara-Taste am Waagenmodul gedrückt",
-            "На модуле весов нажата кнопка tare",
-            "Botón de tara pulsado en el módulo de balanza",
         ],
         "scale.module_calibrated" => [
             "Scale module calibrated itself",
@@ -688,11 +514,11 @@ pub(super) fn label(kind: &str) -> Option<[&'static str; 4]> {
             "Модуль весов откалибровал себя сам",
             "El módulo de balanza se calibró a sí mismo",
         ],
-        "dose.mismatch" => [
-            "Measured dose differs from the estimate",
-            "Gemessene Menge weicht von der Schätzung ab",
-            "Измеренная доза отличается от расчётной",
-            "La dosis medida difiere de la estimada",
+        "scale.module_tare" => [
+            "Tare button pressed on the scale module",
+            "Tara-Taste am Waagenmodul gedrückt",
+            "На модуле весов нажата кнопка tare",
+            "Botón de tara pulsado en el módulo de balanza",
         ],
         _ => return None,
     })

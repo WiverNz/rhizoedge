@@ -31,7 +31,7 @@ CODE = ('.rs', '.css', '.html', '.c', '.h')
 def category(path: str) -> str:
     """The audit's category code of one path."""
     name = path.rsplit('/', 1)[-1]
-    if '/locales/' in f'/{path}':
+    if '/locales/' in f'/{path}' or (path.startswith('ui/rhizo-ui/src/features/') and path.endswith('/messages.json')):
         return 'L'
     if name == 'Cargo.lock' or path.startswith('.sqlx/') or '/.sqlx/' in path:
         return 'G'
