@@ -1680,3 +1680,53 @@ async fn a_killed_hub_process_leaves_its_change_for_the_next_one() {
     assert_eq!(all[0].json()["data"]["pump"]["enabled"], false);
     support::clear_node_retained(&broker, "node-01").await;
 }
+
+/// Seventh review P1-04: the broker still holds a retained configuration
+/// that enables the pump, and a Node that lost its stored state (or a new one
+/// under that id) receives it at connect. It applies it, but the permission
+/// may be obsolete, so the pump stays disarmed; a newer configuration arms as
+/// ever, and losing the state again disarms again. The Hub plays no part: the
+/// broker delivers the retained message on its own.
+#[tokio::test]
+async fn a_retained_pump_permission_does_not_arm_a_node_that_lost_its_state() {
+    let Some(broker) = support::broker("retained_pump_permission_after_lost_state").await else {
+        return;
+    };
+    let node_id = "node-02";
+    support::clear_node_retained(&broker, node_id).await;
+    let hub = broker
+        .hub_subscriber("test-retained-pump", "rhizo/v1/nodes/node-02/status")
+        .await;
+    let topic = "rhizo/v1/nodes/node-02/config";
+    let config = |version: u32| {
+        format!(
+            r#"{{"v":1,"kind":"node.config","message_id":"018fd7a0-0000-7000-8000-0000000000{version}","node_id":"{node_id}","data":{{"config_version":{version},"telemetry_interval_seconds":60,"pump":{{"ml_per_second":8.2,"enabled":true}},"tank":{{"min_percent":15.0}},"sensors":{{"soil":true,"tank":true,"leak":true}}}}}}"#
+        )
+    };
+    support::publish(&hub.client(), topic, &config(12), true).await;
+    let start =
+        || support::SimulatedNode::start(&broker, node_id, &["--sensors", "soil,tank,leak"]);
+    let applied =
+        |node: &support::SimulatedNode, v: u32| node.core().config().applied_version == Some(v);
+
+    // No stored state: the retained permission is applied, not armed.
+    let node = start().await;
+    assert!(support::eventually(Duration::from_secs(10), || applied(&node, 12)).await);
+    assert!(
+        !node.core().config().pump.enabled,
+        "a retained permission armed a Node without stored state"
+    );
+
+    // A newer configuration arms.
+    support::publish(&hub.client(), topic, &config(13), true).await;
+    assert!(support::eventually(Duration::from_secs(10), || applied(&node, 13)).await);
+    assert!(node.core().config().pump.enabled, "a newer permission arms");
+    node.stop_cleanly().await;
+
+    // The state is lost again (a new scratch state file): disarmed again.
+    let node = start().await;
+    assert!(support::eventually(Duration::from_secs(10), || applied(&node, 13)).await);
+    assert!(!node.core().config().pump.enabled);
+    node.stop_cleanly().await;
+    support::clear_node_retained(&broker, node_id).await;
+}

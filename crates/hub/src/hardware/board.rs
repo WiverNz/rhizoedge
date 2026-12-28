@@ -1,6 +1,6 @@
 //! Where a plan goes on a Node's board (MOD-13): the board table, the shared
 //! resource check the Node runs at boot, placements and pins.
-use crate::hardware::models::{key, keys_of};
+use crate::hardware::models::{Models, key};
 use crate::hardware::plan::Plan;
 use rhizo_board_resources::{Unit, boards, models};
 use rhizo_storage::HubDb;
@@ -42,12 +42,18 @@ pub(crate) async fn placements(
     plan: &Plan,
     node: &Value,
 ) -> Result<Vec<Value>, sqlx::Error> {
+    let models = Models::resolve(db, &[plan]).await?;
+    Ok(placements_with(&models, plan, node))
+}
+
+/// [`placements`] with the models of the operation resolved already.
+pub(crate) fn placements_with(resolved: &Models, plan: &Plan, node: &Value) -> Vec<Value> {
     let Some(table) = board_table(node) else {
-        return Ok(Vec::new());
+        return Vec::new();
     };
-    let keys = keys_of(db, plan).await?;
+    let keys = resolved.keys(plan);
     let checked = resource_check(table, plan, &keys, false);
-    Ok(checked
+    checked
         .placements
         .iter()
         .map(|p| {
@@ -56,7 +62,7 @@ pub(crate) async fn placements(
                 "pins": p.group.map(|g| group_pins(table, g)).unwrap_or_default(),
             })
         })
-        .collect())
+        .collect()
 }
 
 /// The pins a placed Component gets, with what each does and what to know.

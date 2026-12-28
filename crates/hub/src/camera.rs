@@ -21,6 +21,7 @@
 use crate::api::photos::{Processed, process};
 use crate::error::HubError;
 use image::{DynamicImage, Rgb, RgbImage};
+use rhizo_storage::BeginWrite as _;
 use sqlx::Row as _;
 
 /// Most pictures kept per plant from cameras: ten years of one a day.
@@ -310,11 +311,7 @@ pub async fn capture_and_store(
             }
         };
         let id = format!("photo-{}", uuid::Uuid::now_v7().simple());
-        let mut tx = db
-            .pool()
-            .begin_with("BEGIN IMMEDIATE")
-            .await
-            .map_err(storage)?;
+        let mut tx = db.pool().begin_write().await.map_err(storage)?;
         sqlx::query("INSERT INTO photos(photo_id,subject_kind,subject_id,taken_at,created_at,mime,width,height,size_bytes,sha256,caption,source,camera_id) VALUES(?,'plant',?,?,?,'image/jpeg',?,?,?,?,?,'camera',?)")
             .bind(&id)
             .bind(&plant)

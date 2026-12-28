@@ -3,6 +3,7 @@
 //! them to HTTP, and the configuration that carries a plan is committed by
 //! [`crate::control::config`].
 
+use rhizo_storage::BeginWrite as _;
 use rhizo_storage::HubDb;
 use serde_json::json;
 
@@ -192,6 +193,20 @@ pub struct PlanDiscard<'a> {
     pub service: &'a [ServiceMark],
 }
 
+/// Whether a hardware block was sent that the Node has not confirmed.
+///
+/// # Errors
+/// Storage failures.
+pub async fn hardware_pending(db: &HubDb, node_id: &str) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar::<_, bool>(
+        "SELECT coalesce(peripherals_sent_version > coalesce(peripherals_confirmed_version,0),0) FROM nodes WHERE node_id=?",
+    )
+    .bind(node_id)
+    .fetch_optional(db.pool())
+    .await
+    .map(|p| p.unwrap_or(false))
+}
+
 /// Writes a discard into the plan and its history inside `tx`. Returns
 /// whether the plan still stood at the discard's revision (else nothing is
 /// written).
@@ -355,7 +370,7 @@ pub async fn save(
 ) -> Result<Result<i64, Changed>, sqlx::Error> {
     // One transaction (fifth review P2-04): the plan and its history entry
     // are stored together or not at all.
-    let mut tx = db.pool().begin_with("BEGIN IMMEDIATE").await?;
+    let mut tx = db.pool().begin_write().await?;
     let now_rev: i64 =
         sqlx::query_scalar("SELECT revision FROM node_component_plans WHERE node_id=?")
             .bind(node_id)
@@ -522,7 +537,7 @@ pub async fn reconcile(
             history.push(("failed", s.sent.clone(), Some(p.to_owned())));
         }
     }
-    let mut tx = db.pool().begin_with("BEGIN IMMEDIATE").await?;
+    let mut tx = db.pool().begin_write().await?;
     let done = sqlx::query("UPDATE node_component_plans SET sent_version=?1,sent_json=?2,sent_at=?3,applied_json=?4,applied_at=?5,previous_json=?6,problem=?7,sent_block_json=CASE WHEN ?1 IS NULL THEN NULL ELSE sent_block_json END WHERE node_id=?8 AND revision=?9 AND sent_version IS ?10")
         .bind(s.sent_version)
         .bind(s.sent.as_ref().map(Plan::text))

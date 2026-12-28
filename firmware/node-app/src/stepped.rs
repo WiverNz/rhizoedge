@@ -400,6 +400,8 @@ mod tests {
         faulted: bool,
         ended: Option<Result<u32, PumpError>>,
         aborted: bool,
+        /// As the RP2350 step: a stuck acknowledgement also ends the run.
+        watch: Option<&'c crate::pump_run::AckWatch>,
     }
     impl<'c> FakeStepped<'c> {
         fn new(clock: &'c Cell<u64>, arming: &'c PumpArming) -> Self {
@@ -410,6 +412,7 @@ mod tests {
                 faulted: false,
                 ended: None,
                 aborted: false,
+                watch: None,
             }
         }
     }
@@ -422,13 +425,10 @@ mod tests {
             Ok(Drive::new(dose.allowed_ms(), 0))
         }
         fn step(&mut self, run: &mut Drive) -> Step {
-            let arming = self.arming;
-            run.step(
-                &mut self.output,
-                &mut AlwaysPowered,
-                self.clock.get(),
-                &mut || arming.is_armed(),
-            )
+            let (arming, watch, now) = (self.arming, self.watch, self.clock.get());
+            run.step(&mut self.output, &mut AlwaysPowered, now, &mut || {
+                arming.is_armed() && watch.is_none_or(|w| !w.stalled(now))
+            })
         }
         fn end(&mut self, outcome: Result<u32, PumpError>) -> Result<u32, PumpError> {
             self.ended = Some(outcome);
@@ -828,6 +828,77 @@ mod tests {
             }
             assert!(writes_tried.get() > 0, "the PUBACK is stuck in its write");
             assert!(!arming.is_armed(), "disarmed although nothing was sent");
+        }
+
+        /// Seventh review P2-01: the whole dose path, `run_dose` with the
+        /// real client as its reader and the RP2350's checks. An ordinary
+        /// QoS 1 publication's PUBACK never leaves and a stop waits behind
+        /// it: the run ends once the acknowledgement has waited the limit,
+        /// the pump still armed (the stop was never read).
+        #[test]
+        fn a_whole_dose_ends_behind_a_stuck_acknowledgement() {
+            let clock = Cell::new(0u64);
+            let arming = armed();
+            let own = NodeId::parse("node-01").unwrap();
+            let watch = AckWatch::new();
+            let hook = |p: &Publish<'_, 0, 0>| receipt::gate(&arming, &watch, &own, p, clock.get());
+            let script = RefCell::new(vec![0x20, 0x03, 0x00, 0x00, 0x00]);
+            let (blocked, writes_tried) = (Cell::new(false), Cell::new(0));
+            let mut buffer = AllocBuffer;
+            let mut client: Client<'_, '_, Socket<'_>, AllocBuffer, 1, 4, 16, 0, 0, 0, 0> =
+                Client::new(&mut buffer);
+            client.ack_manually_when(&hook);
+            let socket = Socket {
+                script: &script,
+                blocked: &blocked,
+                writes_tried: &writes_tried,
+            };
+            block_on(client.connect(
+                socket,
+                &ConnectOptions::new().clean_start(),
+                Some(MqttString::try_from("node-01").unwrap()),
+            ))
+            .unwrap();
+            blocked.set(true);
+            {
+                let mut s = script.borrow_mut();
+                s.extend(publish_packet("rhizo/v1/nodes/node-01/cmd/water", b"{}", 1));
+                s.extend(publish_packet(OWN_CONFIG, &config(6, false), 2));
+            }
+            let (mut state, mut nvs) = (PersistedState::default(), FakeNvs::new());
+            let d = dose(&mut state, &mut nvs, 1, 80.0);
+            let mut pump = FakeStepped::new(&clock, &arming);
+            pump.watch = Some(&watch);
+            watch.reset();
+            let reader = async {
+                loop {
+                    let Ok(header) = client.poll_header().await else {
+                        return;
+                    };
+                    let body = client.poll_body(header).await;
+                    watch.delivered(clock.get());
+                    if body.is_err() {
+                        return;
+                    }
+                    yield_now().await;
+                }
+            };
+            let (outcome, _) = block_on(run_dose(
+                &mut pump,
+                &d,
+                |ms| wait(&clock, ms),
+                || !may_continue(&arming, &watch, clock.get()),
+                reader,
+            ));
+            let ran = outcome.unwrap();
+            let limit = ACK_STALL_MS;
+            assert!(
+                (limit..=limit + POLL_MS).contains(&ran),
+                "ran {ran} ms of 10 000"
+            );
+            assert!(writes_tried.get() > 0, "the PUBACK is stuck");
+            assert!(!pump.output.running && !pump.aborted);
+            assert!(arming.is_armed(), "the stop behind it was never read");
         }
 
         /// The case the receipt hook alone cannot cover: an ordinary QoS 1

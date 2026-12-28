@@ -17,6 +17,7 @@
 //! `deleted_at` is set, and every read filters on it. Nullifying the reference
 //! would keep the rows but lose which plant they belonged to.
 #![allow(missing_docs)]
+use crate::BeginWrite as _;
 use sqlx::Row as _;
 
 use crate::{HubDb, StorageError};
@@ -278,7 +279,7 @@ pub async fn put_moisture_reference(
 ) -> Result<(), StorageError> {
     let mut tx = db
         .pool()
-        .begin_with("BEGIN IMMEDIATE")
+        .begin_write()
         .await
         .map_err(StorageError::from_sqlx)?;
     sqlx::query("DELETE FROM plant_moisture_reference WHERE plant_id=?")

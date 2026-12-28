@@ -13,16 +13,17 @@
 //! - **discard** forgets pending wishes and withdraws an unapplied change.
 
 use chrono::{DateTime, Utc};
+use rhizo_storage::BeginWrite as _;
 use rhizo_storage::HubDb;
 use serde_json::Value;
 
 use crate::control::command::Commander;
 use crate::control::config::{self, ConfigRejection, PlanDiscard, PlanSent, ServiceMark};
 use crate::error::HubError;
-use crate::hardware::checks::{blocks, check};
+use crate::hardware::checks::{blocks, check_with};
 use crate::hardware::configuration::peripherals;
-use crate::hardware::diff::{PlanChange, changes, pair, reachable};
-use crate::hardware::models::keys_of;
+use crate::hardware::diff::{PlanChange, changes_with, pair, reachable};
+use crate::hardware::models::Models;
 use crate::hardware::observed::{observed_plan, remote};
 use crate::hardware::plan::Plan;
 use crate::hardware::store::{self, stored};
@@ -45,7 +46,7 @@ pub(crate) enum Refusal {
     /// the current revision.
     Changed(i64),
     /// The plan has errors; the issues.
-    Invalid(Vec<Value>),
+    Invalid(Vec<crate::hardware::checks::PlanIssue>),
     /// A dose of this Node is open.
     Watering,
     /// A soil probe needs its Modbus address; the Component.
@@ -81,14 +82,9 @@ pub(crate) fn is_sensor(node: &Value, id: &str) -> bool {
 }
 
 /// The out-of-service changes the plan wants, for sensors only.
-async fn service_marks(
-    db: &HubDb,
-    node: &Value,
-    plan: &Plan,
-    there: &Plan,
-) -> Result<Vec<ServiceMark>, sqlx::Error> {
-    let keys = keys_of(db, plan).await?;
-    Ok(pair(plan, there, &keys)
+fn service_marks(resolved: &Models, node: &Value, plan: &Plan, there: &Plan) -> Vec<ServiceMark> {
+    let keys = resolved.keys(plan);
+    pair(plan, there, &keys)
         .into_iter()
         .filter_map(|(w, o)| {
             let (w, o) = (w?, o?);
@@ -97,7 +93,7 @@ async fn service_marks(
                 in_service: w.enabled,
             })
         })
-        .collect())
+        .collect()
 }
 
 /// Apply: sends the stored plan (or, with no plan stored, what is there).
@@ -132,7 +128,13 @@ async fn send(
         s.as_ref()
             .map_or_else(|| there.clone(), |s| s.desired.clone())
     });
-    let issues = check(ctx.db, &desired, node).await?;
+    let applied = s
+        .as_ref()
+        .and_then(|s| s.applied.clone())
+        .unwrap_or_else(|| there.clone());
+    // Every model of this operation, resolved once (MOD-13).
+    let resolved = Models::resolve(ctx.db, &[&desired, &there, &applied]).await?;
+    let issues = check_with(ctx.db, &resolved, &desired, node).await?;
     if blocks(&issues) {
         return Err(Refusal::Invalid(issues));
     }
@@ -151,15 +153,11 @@ async fn send(
         }
     }
     let revision = if s.is_none() { 1 } else { revision };
-    let applied = s
-        .as_ref()
-        .and_then(|s| s.applied.clone())
-        .unwrap_or_else(|| there.clone());
-    let pending = changes(ctx.db, &desired, &there, &applied, remote(node)).await?;
+    let pending = changes_with(&resolved, &desired, &there, &applied, remote(node));
     let reached = reachable(&desired, &there, &pending);
-    let marks = service_marks(ctx.db, node, &desired, &there).await?;
+    let marks = service_marks(&resolved, node, &desired, &there);
     if pending.iter().any(PlanChange::by_config) {
-        let keys = keys_of(ctx.db, &desired).await?;
+        let keys = resolved.keys(&desired);
         let block = peripherals(&desired, &keys, &pending, remote(node).hardware)
             .map_err(Refusal::SoilAddress)?;
         // The plan's sent revision and history are written with the version,
@@ -171,13 +169,11 @@ async fn send(
             service: &marks,
             desired: rollback,
         };
-        // A rollback replaces a pending block instead of merging with it, so
-        // no withdrawn change rides along with the one it needs.
-        let committed = if rollback.is_some() {
-            config::replace_peripherals(ctx.commander, node_id, block, Some(plan), ctx.now).await
-        } else {
-            config::set_peripherals(ctx.commander, node_id, block, Some(plan), ctx.now).await
-        };
+        // The plan is the whole wanted setup (seventh review P1-02): its block
+        // replaces a pending one instead of merging with it, so nothing the
+        // plan no longer wants rides along. Apply and rollback alike.
+        let committed =
+            config::replace_peripherals(ctx.commander, node_id, block, Some(plan), ctx.now).await;
         return match committed {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(rejection)) => Err(Refusal::Contract(rejection)),
@@ -197,11 +193,17 @@ async fn send(
         // superseded), with the service marks, in one transaction.
         return withdraw(ctx, node_id, revision, target, "rollback", &marks).await;
     }
+    if store::hardware_pending(ctx.db, node_id).await? {
+        // The Node needs no change for this plan, but one it has not applied
+        // is still waiting (a part added and taken out again before the Node
+        // came back): it is withdrawn, with the marks, in one transaction.
+        return withdraw(ctx, node_id, revision, &desired, "sent", &marks).await;
+    }
     if marks.is_empty() {
         return Ok(());
     }
     // Hub-side changes alone: one transaction, over the revision read.
-    let mut tx = ctx.db.pool().begin_with("BEGIN IMMEDIATE").await?;
+    let mut tx = ctx.db.pool().begin_write().await?;
     let current: i64 =
         sqlx::query_scalar("SELECT revision FROM node_component_plans WHERE node_id=?")
             .bind(node_id)

@@ -26,6 +26,7 @@
     reason = "row structs mirror table columns one for one; the columns are \n              documented in the migration and the module header, and repeating \n              them per field would drown the rules that matter"
 )]
 
+use crate::BeginWrite as _;
 use sqlx::Row as _;
 use sqlx::{Sqlite, Transaction};
 
@@ -300,7 +301,7 @@ pub async fn issue(
 ) -> Result<IssueOutcome, StorageError> {
     let mut tx = db
         .pool()
-        .begin_with("BEGIN IMMEDIATE")
+        .begin_write()
         .await
         .map_err(StorageError::from_sqlx)?;
     if let Some(plant_id) = command.plant_id.as_deref() {
@@ -387,7 +388,7 @@ pub async fn authorize_publish(
 ) -> Result<PublishAuthorization, StorageError> {
     let mut tx = db
         .pool()
-        .begin_with("BEGIN IMMEDIATE")
+        .begin_write()
         .await
         .map_err(StorageError::from_sqlx)?;
     let row: Option<(String, Option<String>)> =

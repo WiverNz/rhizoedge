@@ -20,6 +20,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use rhizo_storage::BeginWrite as _;
 use rhizo_storage::HubDb;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value, json};
@@ -552,7 +553,7 @@ pub async fn patch_species(
 pub async fn delete_species(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
     let now = state.clock.now().timestamp_millis();
     let done = async {
-        let mut tx = state.db.pool().begin_with("BEGIN IMMEDIATE").await?;
+        let mut tx = state.db.pool().begin_write().await?;
         let gone = sqlx::query(
             "UPDATE user_species SET deleted_at=? WHERE species_id=? AND deleted_at IS NULL",
         )
@@ -951,7 +952,7 @@ pub async fn delete_model(State(state): State<ApiState>, Path(id): Path<String>)
     }
     let now = state.clock.now().timestamp_millis();
     let done = async {
-        let mut tx = state.db.pool().begin_with("BEGIN IMMEDIATE").await?;
+        let mut tx = state.db.pool().begin_write().await?;
         let gone = sqlx::query(
             "UPDATE hardware_models SET deleted_at=? WHERE model_id=? AND deleted_at IS NULL",
         )
@@ -1257,7 +1258,7 @@ async fn store_equipment(
     create: bool,
 ) -> Result<u64, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
-    let mut tx = state.db.pool().begin_with("BEGIN IMMEDIATE").await?;
+    let mut tx = state.db.pool().begin_write().await?;
     let [manufacturer, model, notes, location] = c.texts;
     let sql = if create {
         "INSERT INTO equipment(name,category,catalog_id,model_id,manufacturer,model,specs_json,notes,location,at_hub,node_id,connection_json,plan_state,photo_id,updated_at,created_at,equipment_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
@@ -1357,7 +1358,7 @@ pub async fn put_equipment(
 pub async fn delete_equipment(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
     let now = state.clock.now().timestamp_millis();
     let done = async {
-        let mut tx = state.db.pool().begin_with("BEGIN IMMEDIATE").await?;
+        let mut tx = state.db.pool().begin_write().await?;
         sqlx::query("DELETE FROM equipment_plants WHERE equipment_id=?")
             .bind(&id)
             .execute(&mut *tx)

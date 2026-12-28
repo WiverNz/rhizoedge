@@ -127,26 +127,22 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
         .map_or_else(|| there.clone(), |s| s.desired.clone());
     let applied = s.as_ref().and_then(|s| s.applied.clone());
     let remote = remote(&node);
-    let changes = changes(
-        &state.db,
-        &desired,
-        &there,
-        applied.as_ref().unwrap_or(&there),
-        remote,
-    )
-    .await?;
-    let issues = check(&state.db, &desired, &node).await?;
+    let before = applied.as_ref().unwrap_or(&there);
+    // Every model of this view, resolved once (MOD-13).
+    let resolved = Models::resolve(&state.db, &[&desired, &there, before]).await?;
+    let changes = changes_with(&resolved, &desired, &there, before, remote);
+    let issues = check_with(&state.db, &resolved, &desired, &node).await?;
     let board = node["board"]["id"]
         .as_str()
         .and_then(|b| catalog::entry("board", Some(b)));
     let status = plan_status(s.as_ref(), &changes);
     let rejection = (status == "rejected").then(|| node["config"]["rejected"].clone());
-    let placements = placements(&state.db, &desired, &node).await?;
+    let placements = placements_with(&resolved, &desired, &node);
     let table = board_table(&node);
     // The driver each wanted Component stands for, so a form shows a linked
     // owner model the settings of its driver (MOD-02).
-    let drivers: serde_json::Map<String, Value> = keys_of(&state.db, &desired)
-        .await?
+    let drivers: serde_json::Map<String, Value> = resolved
+        .keys(&desired)
         .into_iter()
         .map(|(id, k)| (id, Value::String(k)))
         .collect();
@@ -556,6 +552,7 @@ pub async fn put_back(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use crate::hardware::checks::{PlanIssue, Severity};
     use crate::hardware::configuration::{gauge_block, peripherals};
     use crate::hardware::usb::provision;
     use rhizo_board_resources::boards;
@@ -734,7 +731,7 @@ mod tests {
         };
         let issues = check(&a.db, &ok, &node).await.unwrap();
         assert!(
-            !issues.iter().any(|i| i["severity"] == "error"),
+            !issues.iter().any(|i| i.severity == Severity::Error),
             "{issues:?}"
         );
         let two = Plan {
@@ -744,7 +741,7 @@ mod tests {
         assert!(
             issues
                 .iter()
-                .any(|i| i["code"] == "i2c_conflict" || i["code"] == "interface_limit"),
+                .any(|i| i.code == "i2c_conflict" || i.code == "interface_limit"),
             "{issues:?}"
         );
     }
@@ -978,11 +975,11 @@ mod tests {
             });
             x
         };
-        let codes = |issues: Vec<Value>| {
+        let codes = |issues: Vec<PlanIssue>| {
             let mut c: Vec<String> = issues
                 .iter()
-                .filter(|i| i["severity"] == "error")
-                .map(|i| i["code"].as_str().unwrap().to_owned())
+                .filter(|i| i.severity == Severity::Error)
+                .map(|i| i.code.clone())
                 .collect();
             c.sort();
             c
@@ -1063,7 +1060,7 @@ mod tests {
             excitation(&plan, &[], &mut issues);
             issues
                 .into_iter()
-                .map(|i| i["code"].as_str().unwrap().to_owned())
+                .map(|i| i.code.clone())
                 .collect::<Vec<_>>()
         };
         let tal = Some("sparkfun-tal220b");
@@ -1231,8 +1228,8 @@ mod tests {
         assert!(
             issues
                 .iter()
-                .any(|i| i["severity"] == "error"
-                    && i["detail"]["code"] == "gauge_chemistry_mismatch"),
+                .any(|i| i.severity == Severity::Error
+                    && i.detail["code"] == "gauge_chemistry_mismatch"),
             "{issues:?}"
         );
         let mut issues = Vec::new();
@@ -1244,13 +1241,13 @@ mod tests {
             &mut issues,
         );
         assert!(
-            issues.iter().all(|i| i["severity"] != "error"),
+            issues.iter().all(|i| i.severity != Severity::Error),
             "{issues:?}"
         );
         assert!(
             issues
                 .iter()
-                .any(|i| i["detail"]["code"] == "connector_polarity_check")
+                .any(|i| i.detail["code"] == "connector_polarity_check")
         );
         // A configurable gauge without a battery warns.
         let mut issues = Vec::new();
@@ -1261,7 +1258,7 @@ mod tests {
             &[],
             &mut issues,
         );
-        assert_eq!(issues[0]["code"], "gauge_battery_missing");
+        assert_eq!(issues[0].code, "gauge_battery_missing");
     }
 
     #[test]
@@ -1306,7 +1303,7 @@ mod tests {
         assert!(
             issues
                 .iter()
-                .any(|i| i["code"] == "gauge_address_moved_on_bench")
+                .any(|i| i.code == "gauge_address_moved_on_bench")
         );
         // An address the table does not offer is refused by the plan check.
         hat.address = Some(0x30);

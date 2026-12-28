@@ -25,6 +25,7 @@ use rhizo_mqtt_contract::payload::{
 };
 use rhizo_mqtt_contract::safety::{FIRMWARE_MAX_DAILY_ML, FIRMWARE_MAX_ML_PER_RUN};
 use rhizo_mqtt_contract::{Envelope, MessageId, MessageKind, Topic, UtcMillis};
+use rhizo_storage::BeginWrite as _;
 use rhizo_storage::HubDb;
 
 use crate::error::HubError;
@@ -328,7 +329,7 @@ pub async fn commit(
     let at = now.timestamp_millis();
     let version = i64::from(config.config_version);
     let pool = commander.db().pool();
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_error)?;
+    let mut tx = pool.begin_write().await.map_err(db_error)?;
     let before = sqlx::query(
         "SELECT desired_config_version,telemetry_interval_seconds,desired_config_json,peripherals_sent_version FROM nodes WHERE node_id=?",
     )
@@ -424,7 +425,7 @@ pub async fn commit(
     if let Err(e) = put(commander, node, payload).await {
         if config.pump.enabled {
             // Taken back: a pump permission is never delivered later.
-            let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_error)?;
+            let mut tx = pool.begin_write().await.map_err(db_error)?;
             super::versions::take_back(&mut tx, node_id, version)
                 .await
                 .map_err(db_error)?;
@@ -836,7 +837,7 @@ pub async fn discard_plan(
         let mut tx = commander
             .db()
             .pool()
-            .begin_with("BEGIN IMMEDIATE")
+            .begin_write()
             .await
             .map_err(db_error)?;
         withdrawn(&mut tx, node_id, discard, None, now.timestamp_millis()).await?;

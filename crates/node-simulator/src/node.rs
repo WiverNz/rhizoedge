@@ -1713,9 +1713,20 @@ impl Node {
         if let Some(why) = self.over_the_limits(&envelope.data) {
             return self.refuse_config(offered, why);
         }
+        let had_config = self.config.applied_version.is_some();
         match self.config.consider(&envelope.data) {
             ConfigOutcome::Applied { version } => {
                 tracing::info!(config_version = version, "configuration applied");
+                // As the firmware's `PumpArming::applied_after`: with no
+                // configuration stored before, a retained pump permission may
+                // be an obsolete one, so it does not arm; a newer one must.
+                if !had_config && self.config.pump.enabled {
+                    tracing::warn!(
+                        config_version = version,
+                        "first configuration since no stored one: pump stays disarmed until a newer one enables it"
+                    );
+                    self.config.pump.enabled = false;
+                }
                 self.config_rejected = None;
                 // The Hub owns the wake cycle from here (M5-019). A
                 // configuration changes what the *next* cycle does; it cannot

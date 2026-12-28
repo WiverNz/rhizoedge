@@ -379,6 +379,21 @@ impl PumpArming {
         }
     }
 
+    /// [`Self::applied`] for a configuration the Node applied with or
+    /// without one stored before it. A Node with no stored configuration
+    /// (new, or its stored state lost) cannot tell a fresh permission from an
+    /// obsolete one the broker kept retained, so the first configuration it
+    /// applies never arms: a newer one must (seventh review P1-04). A plain
+    /// reboot keeps its stored version, so the retained copy is not newer
+    /// and arms nothing either.
+    pub fn applied_after(&self, config: &NodeConfig, had_config: bool) {
+        if had_config {
+            self.applied(config);
+        } else {
+            self.armed.store(false, Ordering::SeqCst);
+        }
+    }
+
     /// Whether a run may start or continue.
     #[must_use]
     pub fn is_armed(&self) -> bool {
@@ -401,6 +416,10 @@ pub const ACK_STALL_MS: u32 = 500;
 pub struct AckWatch {
     pending: AtomicBool,
     since: AtomicU32,
+    /// An acknowledgement waited the limit, seen while waiting or only when
+    /// it completed (seventh review P2-01): it stays so until [`Self::reset`],
+    /// so a completion observed between two pump steps cannot hide it.
+    tripped: AtomicBool,
 }
 
 impl AckWatch {
@@ -410,6 +429,7 @@ impl AckWatch {
         Self {
             pending: AtomicBool::new(false),
             since: AtomicU32::new(0),
+            tripped: AtomicBool::new(false),
         }
     }
 
@@ -421,19 +441,34 @@ impl AckWatch {
         self.pending.store(true, Ordering::SeqCst);
     }
 
-    /// The client handed the publication over (or gave up on it): nothing
-    /// is waiting.
-    pub fn delivered(&self) {
+    /// The client handed the publication over (or gave up on it) at
+    /// `now_ms`: nothing is waiting. One that took the limit or longer trips
+    /// the watch.
+    pub fn delivered(&self, now_ms: u64) {
+        if self.waited_out(now_ms) {
+            self.tripped.store(true, Ordering::SeqCst);
+        }
         self.pending.store(false, Ordering::SeqCst);
     }
 
-    /// Whether an acknowledgement has waited [`ACK_STALL_MS`] or longer.
-    #[must_use]
-    pub fn stalled(&self, now_ms: u64) -> bool {
+    /// Nothing waiting and nothing tripped: at the start of a run.
+    pub fn reset(&self) {
+        self.pending.store(false, Ordering::SeqCst);
+        self.tripped.store(false, Ordering::SeqCst);
+    }
+
+    fn waited_out(&self, now_ms: u64) -> bool {
         #[allow(clippy::cast_possible_truncation)]
         let now = now_ms as u32;
         self.pending.load(Ordering::SeqCst)
             && now.wrapping_sub(self.since.load(Ordering::SeqCst)) >= ACK_STALL_MS
+    }
+
+    /// Whether an acknowledgement has waited [`ACK_STALL_MS`] or longer, now
+    /// or since the last [`Self::reset`].
+    #[must_use]
+    pub fn stalled(&self, now_ms: u64) -> bool {
+        self.tripped.load(Ordering::SeqCst) || self.waited_out(now_ms)
     }
 }
 
@@ -1169,8 +1204,8 @@ mod tests {
         watch.decoded(10_000);
         assert!(!watch.stalled(10_000 + u64::from(ACK_STALL_MS) - 1));
         assert!(watch.stalled(10_000 + u64::from(ACK_STALL_MS)));
-        watch.delivered();
-        assert!(!watch.stalled(60_000), "handed over: nothing waits");
+        watch.delivered(10_100);
+        assert!(!watch.stalled(60_000), "handed over in time: nothing waits");
         // Across the 32-bit wrap of the millisecond count.
         let near = u64::from(u32::MAX) - 100;
         watch.decoded(near);
@@ -1196,10 +1231,39 @@ mod tests {
             &watch,
             1_000 + u64::from(ACK_STALL_MS)
         ));
-        watch.delivered();
+        watch.reset();
         assert!(
             may_continue(&arming, &watch, 9_000),
             "armed still: only the run ended"
         );
+    }
+
+    #[test]
+    fn the_first_configuration_after_a_loss_never_arms() {
+        let arming = PumpArming::new();
+        // No stored configuration: a retained pump permission may be old.
+        arming.applied_after(&config(12, true), false);
+        assert!(!arming.is_armed());
+        // The next, newer one arms as ever.
+        arming.applied_after(&config(13, true), true);
+        assert!(arming.is_armed());
+        // And a first one never disarms less than a stop would.
+        arming.applied_after(&config(14, false), false);
+        assert!(!arming.is_armed());
+    }
+
+    #[test]
+    fn a_late_completion_still_trips_the_watch_until_reset() {
+        let limit = u64::from(ACK_STALL_MS);
+        for (done_after, trips) in [(limit - 1, false), (limit, true), (limit + 10, true)] {
+            let watch = AckWatch::new();
+            watch.decoded(1_000);
+            // No pump step looked while it waited; it completes now.
+            watch.delivered(1_000 + done_after);
+            assert_eq!(watch.stalled(1_000 + done_after + 1), trips, "{done_after}");
+            assert_eq!(watch.stalled(90_000), trips, "latched: {done_after}");
+            watch.reset();
+            assert!(!watch.stalled(90_000));
+        }
     }
 }

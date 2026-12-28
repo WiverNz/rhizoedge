@@ -51,3 +51,6 @@ pub mod state;
 pub mod supervisor;
 pub mod vision;
 pub mod watering_detector;
+
+#[cfg(test)]
+mod extension_tests;

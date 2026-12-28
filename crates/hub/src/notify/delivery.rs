@@ -333,7 +333,7 @@ pub(super) async fn process<P: Provider>(pool: &SqlitePool, now: i64, provider: 
         Outcome::Retry(after) if attempts < 7 => ("pending", after.max(30 << attempts)),
         _ => ("failed", 0),
     };
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let mut tx = pool.begin_write().await?;
     sqlx::query("INSERT INTO notification_log(delivery,at,outcome) VALUES(?,?,?)")
         .bind(id)
         .bind(now)

@@ -29,6 +29,7 @@
 //! is not an absent one (SAFETY-012), and a hold would expire on its own. It is
 //! cleared by its exact stored name, which [`active`] reports.
 
+use crate::BeginWrite as _;
 use sqlx::Row as _;
 use sqlx::{Sqlite, Transaction};
 
@@ -256,7 +257,7 @@ pub async fn clear_latch(
 ) -> Result<ClearOutcome, StorageError> {
     let mut tx = db
         .pool()
-        .begin_with("BEGIN IMMEDIATE")
+        .begin_write()
         .await
         .map_err(StorageError::from_sqlx)?;
     if reason == "leak" {

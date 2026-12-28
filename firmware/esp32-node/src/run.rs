@@ -711,6 +711,8 @@ fn dispatch<N: NvsStore, P: Pump>(
                 // Checked against this board's own resource table, and never
                 // while a dose is recorded as in flight (M13-057).
                 let dose_open = context.state.in_flight_dose.is_some();
+                #[cfg(not(feature = "bench-virtual-actuator"))]
+                let had_config = context.state.config_version.is_some();
                 let (outcome, rebuild) = config::apply_with_peripherals(
                     context.state,
                     &envelope.data,
@@ -730,7 +732,7 @@ fn dispatch<N: NvsStore, P: Pump>(
                 }
                 #[cfg(not(feature = "bench-virtual-actuator"))]
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
-                    crate::hal::pump::ARMING.applied(&envelope.data);
+                    crate::hal::pump::ARMING.applied_after(&envelope.data, had_config);
                 }
                 log::info!("config: {outcome:?}; pump armed: {}", pump_armed());
                 if cycle.set_mode(config::power_mode(context.state), now_mono) {

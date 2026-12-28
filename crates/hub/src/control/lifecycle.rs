@@ -97,7 +97,9 @@ pub enum Transition {
     Commit,
     /// The MQTT client queue took it (`versions::enqueue`).
     Enqueue,
-    /// Claimed for one more try, counted (`versions::claim`).
+    /// Claimed for one more try, counted (`versions::claim`); from
+    /// `applied` when the Node reports another version (it lost this one),
+    /// as the first try of putting it back.
     Claim,
     /// A hardware change withdrawn before the Node applied it
     /// (`versions::withdraw`).
@@ -126,15 +128,17 @@ impl Transition {
     ];
 
     /// The states it may start from (none for `Commit`: the row is new).
-    /// `applied` is in none of them: nothing moves a version the Node
-    /// applied, and `superseded` only the Node's own report of applying it.
+    /// Of `applied` only a claim moves on (the Node lost that version: its
+    /// `ever_applied` stays as evidence), and `superseded` only the Node's
+    /// own report of applying it.
     #[must_use]
     pub const fn from(self) -> &'static [State] {
-        use State::{Enqueued, Pending, Rejected, Superseded};
+        use State::{Applied, Enqueued, Pending, Rejected, Superseded};
         match self {
             Self::Commit => &[],
             Self::Enqueue | Self::TakeBack => &[Pending],
-            Self::Claim | Self::Withdraw | Self::Refuse => &[Pending, Enqueued, Rejected],
+            Self::Claim => &[Pending, Enqueued, Rejected, Applied],
+            Self::Withdraw | Self::Refuse => &[Pending, Enqueued, Rejected],
             Self::Apply => &[Pending, Enqueued, Rejected, Superseded],
         }
     }
@@ -238,22 +242,25 @@ pub fn restorable(
     if !newest.block_fits {
         return Err("unsupported_peripherals");
     }
-    if is_attempt(newest, applied) && attempts >= MAX_ATTEMPTS {
+    // Putting back a version the Node lost starts its tries again.
+    if is_attempt(newest, applied) && newest.state != State::Applied && attempts >= MAX_ATTEMPTS {
         return Err("retries_spent");
     }
     Ok(())
 }
 
-/// Whether sending `newest` again is a try of an unconfirmed version (counted
-/// against [`MAX_ATTEMPTS`], claimed first) rather than putting back one the
-/// Node applied. A version the Node once applied stays `applied` when the
-/// Node later reports an older one or none (reflashed, reprovisioned, its
-/// stored configuration lost): putting it back is delivery again, no try,
-/// and changes no state (sixth review P1-02). Whether a pump permission is
-/// put back still goes by what the Node reports now ([`restorable`]).
+/// Whether sending `newest` again is a try (claimed first, counted against
+/// [`MAX_ATTEMPTS`]) rather than putting back on the broker what the Node
+/// holds. A version the Node applied and then lost (it reports an older one
+/// or none) is a try too, the first of a new count (seventh review P1-01): it
+/// goes back to `pending`, so the Node's refusal is kept, a refusal for now is
+/// retried and a failed hand-over is tried again without a new connection,
+/// while `ever_applied` keeps that the Node held it once. Whether a pump
+/// permission is put back still goes by what the Node reports now
+/// ([`restorable`]).
 #[must_use]
-pub fn is_attempt(newest: Newest<'_>, applied: i64) -> bool {
-    newest.state != State::Applied && applied != newest.version
+pub const fn is_attempt(newest: Newest<'_>, applied: i64) -> bool {
+    applied != newest.version
 }
 
 /// Whether the retry may re-send the newest version now: it is pending or
@@ -375,9 +382,9 @@ mod tests {
         assert!(is_attempt(newest(State::Enqueued), 7));
         assert!(!is_attempt(newest(State::Applied), 8));
         // Applied once, lost since (the Node reports an older version or
-        // none): delivery again, no try, also past the budget.
+        // none): a try again, the first of a new count, also past the budget.
         for reported in [0, 7] {
-            assert!(!is_attempt(newest(State::Applied), reported));
+            assert!(is_attempt(newest(State::Applied), reported));
             assert_eq!(
                 restorable(newest(State::Applied), reported, true, MAX_ATTEMPTS),
                 Ok(())

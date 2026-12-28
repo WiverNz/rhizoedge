@@ -852,7 +852,7 @@ hiding in the sleep state indefinitely.
 | `config_version` | integer | monotonically increasing, Hub-owned |
 | `telemetry_interval_seconds` | integer | 10 - 3600 |
 | `pump.ml_per_second` | float | 0.1 - 100.0; firmware treats a rate outside the range set over USB as no pump |
-| `pump.enabled` | boolean | `false` stops a running dose on receipt |
+| `pump.enabled` | boolean | `false` stops a running dose on receipt; `true` arms only from a configuration newer than one the Node had stored (after every boot, and never from the first one a Node with no stored configuration applies) |
 | `pump.run_limit_seconds` | integer, optional | 1 - 20; can only shorten a run |
 | `pump.cooldown_seconds` | integer, optional | 0 - 86400; can only lengthen the compiled 60 s |
 | `tank.min_percent` | float | 0.0 - 100.0 |
@@ -2059,6 +2059,11 @@ refuse a dose; the firmware maxima stay compile-time constants. A Node acts on
 `pump.enabled = false` as it arrives, ending a dose in progress, and requires a
 newer configuration with `enabled = true` after every boot before it will pump.
 A dose that ends early reports the volume for the time it actually ran.
+Since 2026-12-28 (seventh review P1-04) also: a Node with **no stored
+configuration** (new, or its stored state lost) applies the first one it
+receives, typically the broker's retained copy, without arming, because it
+cannot tell a fresh permission from an obsolete one. Arming takes a newer
+configuration, which the Hub sends when the owner enables the pump again.
 
 **2026-09-02 - the pending-result ledger's refusal reason (M9-011).** Additive;
 **no version bump, and none was needed.**

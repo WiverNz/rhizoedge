@@ -73,7 +73,9 @@ atomic is one transaction. What stays required, whoever writes:
   published, under one lock per Node; a version names one payload, a failed publish
   stays pending and goes out at the next broker connection or the bounded retry, except a
   pump permission, which is taken back and is never restored or retried before the Node
-  reports that very version; a withdrawn hardware change is replaced by a newer version and
+  reports that very version; a version the Node applied and then lost is put back as a new
+  try (`pending` again, so a refusal, a retry or a failed hand-over shows) while
+  `ever_applied` keeps that it held it; a withdrawn hardware change is replaced by a newer version and
   its versions are marked superseded in the same transaction. Every state change of a
   version has one owner and starts only from the states `lifecycle::Transition` lists: the
   Hub's are made only by `control/versions.rs`, the Node's reports by the triggers on

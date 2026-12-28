@@ -11,7 +11,7 @@
 
 use sqlx::SqliteConnection;
 
-use super::lifecycle::{Newest, Transition};
+use super::lifecycle::{Newest, State, Transition};
 
 /// [`Transition::Commit`]: the new version, `pending`, its first try one
 /// [`super::lifecycle::retry_delay`] after `at`.
@@ -84,10 +84,10 @@ pub(crate) async fn claim(
         return Ok(false);
     }
     let done = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "UPDATE node_config_versions SET state='pending',attempts=attempts+1,next_attempt_at=? WHERE node_id=? AND version=? AND state=? AND rejection IS ? AND attempts=? AND {}",
+        "UPDATE node_config_versions SET state='pending',attempts=CASE WHEN state='applied' THEN 1 ELSE attempts+1 END,next_attempt_at=? WHERE node_id=? AND version=? AND state=? AND rejection IS ? AND attempts=? AND {}",
         t.from_sql()
     )))
-    .bind(now + super::lifecycle::retry_delay(attempts + 1))
+    .bind(now + super::lifecycle::retry_delay(if seen.state == State::Applied { 1 } else { attempts + 1 }))
     .bind(node)
     .bind(seen.version)
     .bind(seen.state.as_str())

@@ -2,11 +2,12 @@
 #![allow(missing_docs)]
 use crate::hardware::board::{board_table, group_pins, resource_check};
 use crate::hardware::catalog;
-use crate::hardware::models::{battery_profile, key, model, module_facts};
+use crate::hardware::models::{Models, battery_profile, key, module_facts};
 use crate::hardware::observed::{observed_ids, remote};
 use crate::hardware::plan::{Plan, Wanted};
 use rhizo_board_resources::models;
 use rhizo_storage::HubDb;
+use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -24,16 +25,62 @@ pub(crate) fn limit(model: &str) -> Option<usize> {
     models::spec(model)?.max_per_node.map(usize::from)
 }
 
-pub(crate) fn issue(severity: &str, code: &str, component: Option<&str>, detail: Value) -> Value {
-    json!({"severity": severity, "code": code, "component_id": component, "detail": detail})
+/// How much a plan issue matters: an `error` keeps the plan from being sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Severity {
+    Error,
+    Warning,
+    Info,
 }
 
-/// Checks a plan against the board, the drivers, addresses, pins and limits.
+/// One finding of the plan checks (MOD-13: typed, serialised as before:
+/// `severity`, `code`, `component_id`, `detail`).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub(crate) struct PlanIssue {
+    pub severity: Severity,
+    pub code: String,
+    pub component_id: Option<String>,
+    pub detail: Value,
+}
+
+pub(crate) fn issue(
+    severity: &str,
+    code: &str,
+    component: Option<&str>,
+    detail: Value,
+) -> PlanIssue {
+    PlanIssue {
+        severity: match severity {
+            "error" => Severity::Error,
+            "warning" => Severity::Warning,
+            _ => Severity::Info,
+        },
+        code: code.to_owned(),
+        component_id: component.map(str::to_owned),
+        detail,
+    }
+}
+
+/// Checks a plan against the board, the drivers, addresses, pins and limits
+/// (tests; an operation resolves its models once and calls [`check_with`]).
+#[cfg(test)]
 pub(crate) async fn check(
     db: &HubDb,
     plan: &Plan,
     node: &Value,
-) -> Result<Vec<Value>, sqlx::Error> {
+) -> Result<Vec<PlanIssue>, sqlx::Error> {
+    let models = Models::resolve(db, &[plan]).await?;
+    check_with(db, &models, plan, node).await
+}
+
+/// [`check`] with the models of the operation resolved already.
+pub(crate) async fn check_with(
+    db: &HubDb,
+    resolved: &Models,
+    plan: &Plan,
+    node: &Value,
+) -> Result<Vec<PlanIssue>, sqlx::Error> {
     let mut issues = Vec::new();
     let board = node["board"]["id"]
         .as_str()
@@ -61,7 +108,7 @@ pub(crate) async fn check(
         if w.model == "unknown" && observed_ids(node).contains(&id) {
             continue;
         }
-        let m = model(db, &w.model).await?;
+        let m = resolved.get(&w.model);
         if !m.known {
             issues.push(issue(
                 "error",
@@ -257,7 +304,7 @@ pub(crate) async fn check(
         .iter()
         .filter(|w| !observed.contains(&w.id.as_str()))
     {
-        let m = model(db, &w.model).await?;
+        let m = resolved.get(&w.model);
         let Some(bench) = m.bench_type else { continue };
         let supply: Option<String> = sqlx::query_scalar(
             "SELECT json_extract(details_json,'$.supply.text') FROM part_details WHERE bench_type=?",
@@ -296,7 +343,7 @@ pub(crate) async fn check(
 /// A gauge and its battery, before anything is sent (ADR-036): what the
 /// domain refuses blocks the plan, what needs a bench check warns. A module
 /// whose board charges is checked against the battery's limits too.
-pub(crate) fn gauge_issues(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<Value>) {
+pub(crate) fn gauge_issues(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<PlanIssue>) {
     for w in plan.components.iter().filter(|w| w.enabled) {
         // An owner's model linked to a gauge driver has the driver's facts,
         // as in the block sent to the Node (MOD-02).
@@ -356,7 +403,7 @@ pub(crate) fn gauge_issues(plan: &Plan, keys: &[(String, String)], issues: &mut 
 /// with two load cells their current must stay within 10 mA, and a cell
 /// with a rated minimum excitation must get it. A bridge whose resistance is
 /// neither published nor measured blocks a second channel until measured.
-pub(crate) fn excitation(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<Value>) {
+pub(crate) fn excitation(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<PlanIssue>) {
     let chans: Vec<&Wanted> = plan
         .components
         .iter()
@@ -414,6 +461,6 @@ pub(crate) fn excitation(plan: &Plan, keys: &[(String, String)], issues: &mut Ve
 }
 
 /// Whether any issue is an error, which stops a plan from being sent.
-pub(crate) fn blocks(issues: &[Value]) -> bool {
-    issues.iter().any(|i| i["severity"] == "error")
+pub(crate) fn blocks(issues: &[PlanIssue]) -> bool {
+    issues.iter().any(|i| i.severity == Severity::Error)
 }

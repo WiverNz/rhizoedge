@@ -12,7 +12,16 @@ threads-required = 'num-test-threads'
 # they run one at a time.
 [test-groups]
 cloud-postgres = { max-threads = 1 }
+mqtt-broker = { max-threads = 1 }
 
 [[profile.default.overrides]]
 filter = 'package(cloud-api) & test(/^tests::postgres_/)'
 test-group = 'cloud-postgres'
+
+# Broker tests drive the same Node accounts and retained topics on the one
+# throwaway broker of `scripts/test-broker.sh`. `BROKER_LOCK` serialises them
+# inside one process only, and nextest runs every test as a process of its
+# own, so they run one at a time here as well (seventh review, MOD-18).
+[[profile.default.overrides]]
+filter = '(package(rhizo-hub) & (binary(=irrigation) | binary(=integration))) | (package(node-simulator) & (binary(=integration) | binary(=battery_wake_cycle) | binary(=safety_007)))'
+test-group = 'mqtt-broker'

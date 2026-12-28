@@ -706,6 +706,12 @@ Hub re-evaluate with fresh soil data.
   `status = interrupted` and `delivered_ml = null`.
 - The Hub treats `interrupted` as a terminal, non-crediting outcome and moves
   to `Recheck` rather than assuming success or failure.
+- After a boot the pump stays disarmed until a configuration newer than the
+  stored one enables it; a Node with no stored configuration (new, or its
+  stored state lost) never arms from the first one it applies, which may be an
+  obsolete retained permission (2026-12-28, `PumpArming::applied_after`;
+  `the_first_configuration_after_a_loss_never_arms`, broker test
+  `a_retained_pump_permission_does_not_arm_a_node_that_lost_its_state`).
 
 **Planned tests.**
 

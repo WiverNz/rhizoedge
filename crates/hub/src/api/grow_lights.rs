@@ -24,6 +24,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use rhizo_domain::lighting::{self as light, Confidence, LightingTargets};
+use rhizo_storage::BeginWrite as _;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::Row as _;
@@ -630,7 +631,7 @@ pub async fn put(
         // Leaving the mode withdraws the yes; it is asked again next time.
         confirmed = None;
     }
-    let mut tx = match state.db.pool().begin_with("BEGIN IMMEDIATE").await {
+    let mut tx = match state.db.pool().begin_write().await {
         Ok(tx) => tx,
         Err(_) => return storage_error(),
     };
@@ -686,7 +687,11 @@ pub async fn put(
             )
         })
         .collect();
-    let old = lamps::sensors(&state.db, &id).await.unwrap_or_default();
+    // Read in this transaction: a failed read is an error, never an empty
+    // list whose rewrite would drop the stored calibrations.
+    let Ok(old) = lamps::sensors_on(&mut tx, &id).await else {
+        return storage_error();
+    };
     if sqlx::query("DELETE FROM grow_light_sensors WHERE equipment_id=?")
         .bind(&id)
         .execute(&mut *tx)

@@ -12,10 +12,10 @@ this file.
 
 ## Status
 
-Revised after the sixth review of 2026-12-28 (of `44278e8`). "Done" means the audit item's
+Revised after the seventh review of 2026-12-28 (of `5a738a4`). "Done" means the audit item's
 acceptance criteria are met, "Pilot" that one representative slice meets them, "Partly" that
 criteria remain open (listed in the item's section and under "Next"). Count, from the table
-below: 7 done, 2 pilots, 9 partly. The RP2350 stop-latency measurement is a hardware
+below: 8 done, 2 pilots, 8 partly. The RP2350 stop-latency measurement is a hardware
 verification of its own (firmware README), not an audit criterion of any item.
 
 | ID | Priority | State | Summary |
@@ -25,19 +25,39 @@ verification of its own (firmware README), not an audit criterion of any item.
 | MOD-03 | P1 | Done | Previewed-draft acceptance; one draft per unit (unique index), every draft write over the draft read, races tested |
 | MOD-04 | P1 | Done | Matrix; saturated client queue on the first connection and after a lost one; Hub-plus-simulator dose; a killed Hub process |
 | MOD-05 | P1 | Done | Measurement metadata and generic UI |
-| MOD-06 | P1 | Partly | Load cells and calculator profiles from the Hub; a power preset is one `PRESETS` row plus its label, identified by its id (the schema keeps no list); the test-only accessory example is open |
+| MOD-06 | P1 | Done | Load cells and calculator profiles from the Hub; a power preset is one `PRESETS` row plus its label, a load cell one `LOAD_CELLS` row plus its catalog entry; `extension_tests` scans every source and fails on a second spelling |
 | MOD-07 | P1 | Partly | Registry parity; blocks fitted to features, plan confirmation by content |
 | MOD-08 | P1 | Pilot | Scale routes feature-owned; exposure matrix for all routes |
 | MOD-09 | P1 | Pilot | Seven feature catalogs; shared prefixes remain in the language files |
 | MOD-10 | P1 | Partly | SHT45, VEML7700, HUSB238 as rows; INA260 and SEN0641 remain |
-| MOD-11 | P1 | Done | One owner per transition (`lifecycle::Transition`, `control/versions.rs`, triggers held to the same table), arrival-stamped stop, atomic discard, rollback as a replacement, claimed tries, a lost applied version put back, `BEGIN IMMEDIATE` writers |
+| MOD-11 | P1 | Done | One owner per transition (`lifecycle::Transition`, `control/versions.rs`, triggers held to the same table), arrival-stamped stop, atomic discard, Apply and rollback as replacements, claimed tries, a lost applied version put back as a new try (`ever_applied` kept), `begin_write` writers |
 | MOD-12 | P1 | Partly | Shared preview incl. gauges; gauge parameters not modelled |
-| MOD-13 | P1 | Partly | `crate::hardware`: plan, catalog, models, observed, board, checks, diff (typed `PlanChange`), configuration, usb, store, service; handlers only translate. Open: models resolved once per operation, typed observed Node and checks |
+| MOD-13 | P1 | Partly | `crate::hardware`: plan, catalog, models (`Models`: resolved once per operation), observed, board, checks (typed `PlanIssue`), diff (typed `PlanChange`), configuration, usb, store, service; handlers only translate. Open: a typed observed Node |
 | MOD-14 | P1 | Done | Decision recorded; migration strategy applies from the first external release |
 | MOD-15 | P1 | Partly | One row per page: address, link and menu place; titles and dispatch are matches; page code not feature-owned |
 | MOD-16 | P1 | Partly | Rule declaration, power rules in their module; other rules central |
 | MOD-17 | P2 | Partly | Channel registry for routing and tests; workers and settings per channel |
-| MOD-18 | P2 | Partly | Scenario split, board and reference checks, change impact; CI and walkthroughs open |
+| MOD-18 | P2 | Partly | Scenario split, board and reference checks, change impact, broker tests serialised under nextest (`mqtt-broker` test group); CI and walkthroughs open |
+
+## Seventh review of 2026-12-28
+
+A review of `5a738a4`. Each finding was checked against the code; all were real. Done in one
+batch at the owner's request.
+
+| Finding | Fix | Tests |
+| --- | --- | --- |
+| P1-01 A restored version stayed `applied`: a refusal was lost, no retry | A version the Node applied and then lost is put back as a new try: `Claim` may start from `applied` (attempts from 1), so it is `pending`, the refusal trigger keeps a refusal, the retry retries one for now and a failed hand-over. New column `node_config_versions.ever_applied`, set by the apply trigger, keeps that the Node held it | `a_restored_version_can_be_refused_or_retried_like_any_other` (for good, for now, failed enqueue), `an_applied_version_the_node_lost_is_put_back_without_the_pump`, `every_move_starts_only_where_the_table_allows` |
+| P1-02 Apply merged its block with a pending one; an empty diff kept it | Apply sends the whole plan: `replace_peripherals` as for rollback; with nothing to send but a block pending, the block is withdrawn (history `sent`) | `a_repeated_apply_to_an_offline_node_sends_only_the_current_plan` (fails with the merge, and without the withdrawal) |
+| P1-03 Save then failed apply left the draft on its old revision | The draft is `PlanDraft { base, rows, saved }`: a save inside Apply moves the base to `saved_revision` and marks those rows saved, so a retry posts again without a second save and a correction saves over the new base | browser check `apply_after_refusal` (duplicate id refused, retried, corrected, applied; fails with the old rule) |
+| P1-04 A retained pump permission arms a Node that lost its stored configuration | `PumpArming::applied_after`: a Node with no stored configuration never arms from the first one it applies (ESP32 and RP2350; the simulator does the same). esp-idf-svc 0.52 does not expose the retain flag, so the rule goes by stored state. Documented in mqtt-v1 and the safety invariants | `the_first_configuration_after_a_loss_never_arms`; broker test `a_retained_pump_permission_does_not_arm_a_node_that_lost_its_state` (fails without the simulator rule) |
+| P2-01 A late acknowledgement completion could hide the timeout | `AckWatch` latches a wait past the limit, also one seen only at completion, until the next dose resets it | `a_late_completion_still_trips_the_watch_until_reset` (before, at, after the limit), `a_whole_dose_ends_behind_a_stuck_acknowledgement` (`run_dose` with the real rust-mqtt client as reader) |
+| P2-02 The suggestion took the revision current when its answer came | The base is taken when the request starts | UI build |
+| P2-03 Grow-light write read sensors on a second connection, defaulting to none | `grow_lights::sensors_on` reads in the transaction; a failed read answers an error. `BEGIN IMMEDIATE` is written once: `rhizo_storage::BeginWrite::begin_write` | Hub suite |
+| MOD-18 Broker tests shared one broker across parallel nextest processes | `.config/nextest.toml`: the broker test binaries are in the `mqtt-broker` group, one at a time | broker suite under nextest |
+
+Also: MOD-06's example (`extension_tests`: a preset id or load cell key spelled anywhere but its
+row fails, with the known other words named), MOD-13's per-operation `Models` and typed
+`PlanIssue`.
 
 ## Sixth review of 2026-12-28
 
@@ -683,8 +703,7 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 1. RP2350: the hardware check of stop latency (`firmware/README.md`, "Stopping a dose on
    the Pico"), when the owner wires a Pico to the scope; include a stop behind a stuck
    acknowledgement (`ACK_STALL_MS`).
-2. MOD-13: one model resolution per operation, a typed observed Node and checks.
-3. MOD-06: the test-only accessory and preset example.
-4. MOD-15, MOD-16, MOD-17, MOD-10, MOD-12, MOD-07, MOD-18.
+2. MOD-13: a typed observed Node.
+3. MOD-15, MOD-16, MOD-17, MOD-10, MOD-12, MOD-07, MOD-18.
 
 Not run: hardware, flashing, physical verification.

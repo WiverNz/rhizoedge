@@ -262,9 +262,23 @@ impl Linked {
 /// # Errors
 /// On a storage failure.
 pub async fn sensors(db: &rhizo_storage::HubDb, id: &str) -> Result<Vec<Linked>, HubError> {
+    let mut conn = db.pool().acquire().await.map_err(storage)?;
+    sensors_on(&mut conn, id).await
+}
+
+/// [`sensors`] on a connection the caller holds, such as its own write
+/// transaction (seventh review P2-03: no second pooled connection while the
+/// write lock is held).
+///
+/// # Errors
+/// On a storage failure.
+pub async fn sensors_on(
+    conn: &mut sqlx::SqliteConnection,
+    id: &str,
+) -> Result<Vec<Linked>, HubError> {
     let rows = sqlx::query("SELECT * FROM grow_light_sensors WHERE equipment_id=? ORDER BY kind,node_id,sensor_id,point")
         .bind(id)
-        .fetch_all(db.pool())
+        .fetch_all(conn)
         .await
         .map_err(storage)?;
     Ok(rows

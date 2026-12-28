@@ -1705,11 +1705,11 @@ async fn service_marks_are_committed_with_the_hardware_change() {
     );
 }
 
-/// Sixth review P1-02: a version the Node applied, and then lost (reflashed,
-/// reprovisioned) while the broker lost its retained message too, is put
-/// back at the next connection, word for word, without counting as a try
-/// and without changing its state. A pump permission is not: only where the
-/// Node reports exactly that version.
+/// Sixth review P1-02, seventh review P1-01: a version the Node applied and
+/// then lost (reflashed, reprovisioned) while the broker lost its retained
+/// message too is put back at the next connection, word for word, as a new
+/// try (`pending`, attempts from 1) that keeps `ever_applied`. A pump
+/// permission is not: only where the Node reports exactly that version.
 #[tokio::test]
 async fn an_applied_version_the_node_lost_is_put_back_without_the_pump() {
     let api = TestApi::start().await;
@@ -1724,17 +1724,16 @@ async fn an_applied_version_the_node_lost_is_put_back_without_the_pump() {
         sqlx::query("UPDATE nodes SET applied_config_version=? WHERE node_id='node-01'")
             .bind(version)
     };
-    report(Some(v)).execute(api.db.pool()).await.unwrap();
     let state = || {
-        sqlx::query_as::<_, (String, i64)>(
-            "SELECT state,attempts FROM node_config_versions WHERE node_id='node-01' AND version=?",
+        sqlx::query_as::<_, (String, i64, i64)>(
+            "SELECT state,attempts,ever_applied FROM node_config_versions WHERE node_id='node-01' AND version=?",
         )
         .bind(v)
         .fetch_one(api.db.pool())
     };
-    let (applied, attempts) = state().await.unwrap();
-    assert_eq!(applied, "applied");
     for lost in [None, Some(0), Some(v - 1)] {
+        report(Some(v)).execute(api.db.pool()).await.unwrap();
+        assert_eq!(state().await.unwrap().0, "applied");
         report(lost).execute(api.db.pool()).await.unwrap();
         api.transport.clear();
         assert_eq!(
@@ -1747,8 +1746,8 @@ async fn an_applied_version_the_node_lost_is_put_back_without_the_pump() {
         assert!(!back.pump.enabled);
         assert_eq!(
             state().await.unwrap(),
-            ("applied".into(), attempts),
-            "no try"
+            ("enqueued".into(), 1, 1),
+            "a new try that keeps the evidence"
         );
     }
 
@@ -1805,4 +1804,159 @@ async fn a_save_names_the_revision_it_committed() {
         )
         .await;
     assert_eq!(status, axum::http::StatusCode::CONFLICT, "{body}");
+}
+
+/// Seventh review P1-01: what happens to a lost version once it is put back.
+/// The Node refuses it for good: the refusal is kept and the next connection
+/// does not send it again. It refuses for now, or the hand-over fails: the
+/// bounded retry sends it again without a new connection. `ever_applied`
+/// stays throughout.
+#[tokio::test]
+async fn a_restored_version_can_be_refused_or_retried_like_any_other() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    let v = i64::from(
+        set_interval(&api.commander, "node-01", 60, now)
+            .await
+            .unwrap()
+            .unwrap(),
+    );
+    let lose = || {
+        sqlx::query(
+            "UPDATE nodes SET applied_config_version=?,status_json=json_remove(status_json,'$.config_rejected') WHERE node_id='node-01'",
+        )
+    };
+    let apply = || sqlx::query("UPDATE nodes SET applied_config_version=? WHERE node_id='node-01'");
+    let refuse = |reason: &'static str| {
+        sqlx::query("UPDATE nodes SET status_json=json_set(status_json,'$.config_rejected',json(?)) WHERE node_id='node-01'")
+            .bind(format!(r#"{{"config_version":{v},"reason":"{reason}"}}"#))
+    };
+    let state = || {
+        sqlx::query_as::<_, (String, i64)>(
+            "SELECT state,ever_applied FROM node_config_versions WHERE node_id='node-01' AND version=?",
+        )
+        .bind(v)
+        .fetch_one(api.db.pool())
+    };
+    let later = |minutes: i64| now + chrono::Duration::minutes(minutes);
+
+    // Lost, put back, refused for good: kept, not sent again.
+    apply().bind(v).execute(api.db.pool()).await.unwrap();
+    lose()
+        .bind(None::<i64>)
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    refuse("resources").execute(api.db.pool()).await.unwrap();
+    assert_eq!(state().await.unwrap(), ("rejected".into(), 1));
+    api.transport.clear();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
+    assert_eq!(retry_pending(&api.commander, later(120)).await.unwrap(), 0);
+    assert!(api.transport.published().is_empty());
+
+    // The Node took it after all; lost again, refused for now: retried.
+    apply().bind(v).execute(api.db.pool()).await.unwrap();
+    lose()
+        .bind(None::<i64>)
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    refuse("watering").execute(api.db.pool()).await.unwrap();
+    api.transport.clear();
+    assert_eq!(retry_pending(&api.commander, later(130)).await.unwrap(), 1);
+    assert_eq!(i64::from(last(&api).config_version), v);
+
+    // Applied, lost again, and the hand-over fails: the retry sends it.
+    apply().bind(v).execute(api.db.pool()).await.unwrap();
+    lose()
+        .bind(None::<i64>)
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    api.transport.clear();
+    api.transport.fail_next(1);
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
+    assert_eq!(state().await.unwrap(), ("pending".into(), 1));
+    assert_eq!(retry_pending(&api.commander, later(140)).await.unwrap(), 1);
+    assert_eq!(i64::from(last(&api).config_version), v);
+    assert_eq!(state().await.unwrap(), ("enqueued".into(), 1));
+}
+
+/// Seventh review P1-02: Apply sends the whole wanted setup, so a part added
+/// and applied while the Node was offline, then taken out of the plan again,
+/// never reaches the Node, whether the second Apply sends something else or
+/// nothing at all. Repeated additions and a changed part go out together.
+#[tokio::test]
+async fn a_repeated_apply_to_an_offline_node_sends_only_the_current_plan() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let plan_url = "/api/v1/nodes/node-01/components/plan";
+    let (_, plan) = api.get(plan_url).await;
+    let base = plan["desired"]["components"].as_array().unwrap().clone();
+    let apply = |extra: Vec<serde_json::Value>| {
+        let mut components = base.clone();
+        components.extend(extra);
+        let api = &api;
+        async move {
+            let (_, saved) = api
+                .json(
+                    "PUT",
+                    plan_url,
+                    serde_json::json!({"components": components}),
+                )
+                .await;
+            let (status, view) = api
+                .json(
+                    "POST",
+                    &format!("{plan_url}/apply"),
+                    serde_json::json!({"revision": saved["saved_revision"]}),
+                )
+                .await;
+            assert_eq!(status, axum::http::StatusCode::OK, "{view}");
+        }
+    };
+    let rain = serde_json::json!({"id": "rain-0", "model": "sen0575"});
+    let air = serde_json::json!({"id": "air-0", "model": "sht45"});
+    let light = serde_json::json!({"id": "lux-0", "model": "veml7700"});
+
+    // A rain gauge, then instead an SHT45: the rain gauge is not carried on.
+    apply(vec![rain.clone()]).await;
+    let first = last(&api);
+    assert_eq!(first.peripherals.and_then(|p| p.rain), Some(true));
+    apply(vec![air.clone()]).await;
+    let second = last(&api);
+    assert_eq!(second.peripherals.and_then(|p| p.sht45), Some(true));
+    assert_ne!(
+        second.peripherals.and_then(|p| p.rain),
+        Some(true),
+        "{second:?}"
+    );
+    assert_eq!(
+        version_state(&api, first.config_version).await.0,
+        "superseded"
+    );
+
+    // Both added, one after the other: both go out.
+    apply(vec![air.clone(), light.clone()]).await;
+    let third = last(&api);
+    assert_eq!(third.peripherals.and_then(|p| p.sht45), Some(true));
+    assert_eq!(third.peripherals.and_then(|p| p.veml7700), Some(true));
+
+    // Everything taken out again: nothing to send, the pending block is
+    // withdrawn by a newer version without it.
+    apply(vec![]).await;
+    let fourth = last(&api);
+    assert_eq!(fourth.config_version, third.config_version + 1);
+    assert_eq!(fourth.peripherals, None, "{fourth:?}");
+    assert_eq!(
+        version_state(&api, third.config_version).await.0,
+        "superseded"
+    );
+    api.transport.clear();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    assert_eq!(last(&api).peripherals, None);
 }

@@ -409,6 +409,44 @@ def two_editors(p):
     step("an edit open across another operator's save is refused, not saved or applied")
 
 
+def apply_after_refusal(p):
+    """Seventh review P1-03: Apply saves, then the Hub refuses to send (here
+    a duplicate id, 422). The edit stays open on the revision it saved: Apply
+    again without a change saves nothing new, and after the correction Apply
+    saves and sends instead of being refused as changed elsewhere."""
+    page = p.page
+    path = "/nodes/node-demo/components/plan"
+    p.go("hardware/nodes/node-demo/config")
+    # Loaded now, so the page shows the newest revision before the edit.
+    page.reload()
+    rows = page.locator("table.list.config tbody tr")
+    expect(rows.nth(1)).to_be_visible(timeout=SLOW)
+    before = api("GET", path)
+    errors = [i for i in before["issues"] if i["severity"] == "error"]
+    assert not errors, errors
+    ids = [c["id"] for c in before["desired"]["components"]]
+    second = rows.nth(1).locator("td").first.locator("input")
+    real = second.input_value()
+    second.fill(rows.nth(0).locator("td").first.locator("input").input_value())
+    second.press("Tab")
+    apply = page.get_by_role("button", name="Apply", exact=True)
+    apply.click()
+    expect(page.get_by_role("alert")).to_be_visible()
+    saved = api("GET", path)["revision"]
+    assert saved == before["revision"] + 1, (saved, before["revision"])
+    apply.click()
+    expect(page.get_by_role("alert")).to_be_visible()
+    assert api("GET", path)["revision"] == saved, "a retry saved again"
+    second.fill(real)
+    second.press("Tab")
+    apply.click()
+    wait("the corrected plan is saved", lambda: api("GET", path)["revision"] > saved)
+    expect(page.get_by_role("alert")).to_have_count(0)
+    after = api("GET", path)
+    assert [c["id"] for c in after["desired"]["components"]] == ids, after["desired"]
+    step("an apply refused after its save is corrected and applied without a reload")
+
+
 def names_and_settings(p):
     page = p.page
     p.go("hardware/nodes/node-soil")
@@ -880,7 +918,7 @@ def main():
     parser.add_argument("--only")
     args = parser.parse_args()
     shots = args.shots
-    checks = (empty, registration, diagrams, components, two_editors, names_and_settings, pump, plants, proxy, outages, stop_all, catalog, activity, many, looks)
+    checks = (empty, registration, diagrams, components, two_editors, apply_after_refusal, names_and_settings, pump, plants, proxy, outages, stop_all, catalog, activity, many, looks)
     if args.only:
         only = args.only.split(",")
         checks = (registration, *(c for c in checks if c.__name__ in only))

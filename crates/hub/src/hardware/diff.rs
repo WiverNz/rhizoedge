@@ -1,11 +1,10 @@
 //! From what is there to what is wanted: pairing, the changes and how each travels, and what the Node can confirm.
 #![allow(missing_docs)]
-use crate::hardware::models::{key, keys_of, model, remote_class};
+use crate::hardware::models::{Models, key, remote_class};
 use crate::hardware::observed::Remote;
 use crate::hardware::plan::{Plan, Wanted};
 use crate::hardware::usb::provision;
 use rhizo_board_resources::models;
-use rhizo_storage::HubDb;
 use serde::{Deserialize, Serialize};
 
 /// What a change does to a Component.
@@ -111,14 +110,15 @@ pub(crate) fn pair<'a>(
     out
 }
 
-/// What has to happen to get from what is there to what is wanted, and how.
-pub(crate) async fn changes(
-    db: &HubDb,
+/// What has to happen to get from what is there to what is wanted, and how,
+/// with the models of the operation resolved already.
+pub(crate) fn changes_with(
+    resolved: &Models,
     plan: &Plan,
     there: &Plan,
     applied: &Plan,
     remote: Remote,
-) -> Result<Vec<PlanChange>, sqlx::Error> {
+) -> Vec<PlanChange> {
     let mut out = Vec::new();
     // A simulator with `--legacy-soil-ids` declares one SEN0601 as two
     // sensors, `soil-0` and its EC channel `ec-0`; the firmware and today's
@@ -136,13 +136,13 @@ pub(crate) async fn changes(
             .collect(),
     };
     let there = &there;
-    let keys = keys_of(db, plan).await?;
+    let keys = resolved.keys(plan);
     for (w, o) in pair(plan, there, &keys) {
         // A module and the chip its Node reports (DFR0563 and `max17043`)
         // are the same part.
         let same = match (w, o) {
             (Some(w), Some(o)) if w.model != o.model => {
-                model(db, &w.model).await?.key == model(db, &o.model).await?.key
+                resolved.get(&w.model).key == resolved.get(&o.model).key
             }
             _ => true,
         };
@@ -178,7 +178,7 @@ pub(crate) async fn changes(
             }
             (None, None) => continue,
         };
-        let m = model(db, &subject.model).await?;
+        let m = resolved.get(&subject.model);
         let how = match (kind, remote_class(&m.key)) {
             (ChangeKind::Enable | ChangeKind::Disable, _) => Delivery::Hub,
             _ if !m.known || !m.driver => Delivery::Firmware,
@@ -218,7 +218,7 @@ pub(crate) async fn changes(
             provision: lines,
         });
     }
-    Ok(out)
+    out
 }
 
 /// What the Node can confirm of a plan: the wanted setup without the changes

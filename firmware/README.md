@@ -170,7 +170,10 @@ is read alongside. How a stop gets through, part by part:
    decoded. For that case the hook also notes when each acknowledgement
    started waiting (`pump_run::AckWatch`), and a run ends as if disarmed once
    one has waited `ACK_STALL_MS` (500 ms), so such a stop takes effect within
-   that bound and never waits for the end of the run. esp-mqtt on ESP32
+   that bound and never waits for the end of the run. One that completes past
+   the bound between two pump steps still ends the run: the watch latches
+   until the next dose resets it. The bound is a software one, subject to
+   scheduling, and not measured. esp-mqtt on ESP32
    delivers before it acknowledges.
 2. **To the output.** The wait in progress ends as soon as the pump is
    disarmed, so the step that stops the output runs in the same executor turn

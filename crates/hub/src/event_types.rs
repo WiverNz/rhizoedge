@@ -8,6 +8,7 @@
 //! **Types starting with `suspected_` are inferences.** The database allows them
 //! only together with the verification `suspected` or `dismissed`, and nothing
 //! else with those, so no entry here can turn a guess into a fact.
+use rhizo_storage::BeginWrite as _;
 use serde_json::{Map, Value, json};
 
 /// The prefix the schema ties to an unconfirmed verification.
@@ -378,7 +379,7 @@ pub fn for_node_event(kind: &str, detail: Option<&Value>) -> Option<&'static Eve
 ///
 /// If the database refuses the write.
 pub async fn sync(pool: &sqlx::SqlitePool) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let mut tx = pool.begin_write().await?;
     sqlx::query("DELETE FROM event_types")
         .execute(&mut *tx)
         .await?;

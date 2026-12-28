@@ -960,7 +960,7 @@ async fn dose(
 ) -> (Result<u32, rhizo_node_app::ports::PumpError>, bool) {
     let in_packet = core::cell::Cell::new(false);
     // Whatever the session loop's last poll left noted was handed over.
-    hw::ACK_WATCH.delivered();
+    hw::ACK_WATCH.reset();
     let reader = async {
         loop {
             let Ok(header) = client.poll_header().await else {
@@ -969,7 +969,7 @@ async fn dose(
             in_packet.set(true);
             let was = ARMING.is_armed();
             let body = client.poll_body(header).await;
-            hw::ACK_WATCH.delivered();
+            hw::ACK_WATCH.delivered(monotonic_ms());
             let Ok(event) = body else {
                 return;
             };
@@ -1029,6 +1029,7 @@ async fn dispatch(
                 // The hardware the Hub sets (M13-057), checked against this
                 // board's table and never while a dose is in flight.
                 let dose_open = node.state.in_flight_dose.is_some();
+                let had_config = node.state.config_version.is_some();
                 let (outcome, rebuild) = config::apply_with_peripherals(
                     &mut node.state,
                     &envelope.data,
@@ -1043,7 +1044,7 @@ async fn dispatch(
                     node.wake.restart(now_mono);
                 }
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
-                    ARMING.applied(&envelope.data);
+                    ARMING.applied_after(&envelope.data, had_config);
                     node.config_rejected = None;
                 } else if let Some(r) = outcome.rejection(envelope.data.config_version) {
                     node.config_rejected = Some(r);

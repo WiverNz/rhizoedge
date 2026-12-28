@@ -1763,6 +1763,17 @@ fn issue_text(i: &Value) -> String {
     out
 }
 
+/// An edit of a Node's plan in progress: the plan revision it started from,
+/// the rows, and whether this page already saved exactly these rows (as
+/// `base`), so an apply that failed after its save is retried without a
+/// second save (sixth review P1-04, seventh review P1-03).
+#[derive(Clone)]
+struct PlanDraft {
+    base: Value,
+    rows: Vec<Value>,
+    saved: bool,
+}
+
 /// The Component setup of a Node: wanted, confirmed and there.
 #[component]
 pub fn NodeConfigPage(
@@ -1778,7 +1789,7 @@ pub fn NodeConfigPage(
     // review P1-04): a background refresh that brings a newer revision never
     // moves the base of an open edit, so saving it over a plan saved
     // elsewhere is refused instead of overwriting it.
-    let draft = RwSignal::new(None::<(Value, Vec<Value>)>);
+    let draft = RwSignal::new(None::<PlanDraft>);
     let advanced = RwSignal::new(setting("advanced").as_deref() == Some("1"));
     let catalog = fetched("/hardware/catalog");
     let models = fetched("/hardware/models");
@@ -1799,13 +1810,23 @@ pub fn NodeConfigPage(
                         .unwrap_or_default()
                 })
             },
-            |(_, list)| list,
+            |d| d.rows,
         )
+    };
+    // The revision every request names: the open edit's base, else the plan
+    // shown.
+    let revision = move || {
+        draft
+            .with_untracked(|d| d.as_ref().map(|d| d.base.clone()))
+            .unwrap_or_else(shown)
     };
     // Starts an edit from what is shown, or goes on with the open one.
     let set_rows = move |list: Vec<Value>| {
-        let base = draft.with_untracked(|d| d.as_ref().map(|(b, _)| b.clone()));
-        draft.set(Some((base.unwrap_or_else(shown), list)));
+        draft.set(Some(PlanDraft {
+            base: revision(),
+            rows: list,
+            saved: false,
+        }));
     };
     let edit = move |f: Box<dyn FnOnce(&mut Vec<Value>)>| {
         let mut list = rows();
@@ -1817,13 +1838,6 @@ pub fn NodeConfigPage(
         draft.set(None);
         live.data.set(Some(v));
     };
-    // The revision every request names: the open edit's base, else the plan
-    // shown.
-    let revision = move || {
-        draft
-            .with_untracked(|d| d.as_ref().map(|(b, _)| b.clone()))
-            .unwrap_or_else(shown)
-    };
     let save = move || {
         let body = json!({"components": rows(), "revision": revision()});
         busy.run(sj(Method::PUT, base(), Some(body)), after);
@@ -1833,17 +1847,32 @@ pub fn NodeConfigPage(
             return;
         }
         let shown = revision();
-        let body = json!({"components": rows(), "revision": shown});
+        let sent_rows = rows();
+        let body = json!({"components": sent_rows.clone(), "revision": shown});
         let (put, post) = (base(), format!("{}/apply", base()));
-        let changed = draft.with_untracked(Option::is_some);
+        // An open edit not saved yet is saved first; one this page already
+        // saved (an apply that failed after its save) is applied as it is.
+        let unsaved = draft.with_untracked(|d| d.as_ref().is_some_and(|d| !d.saved));
         busy.run(
             async move {
                 // Applied over the revision this page saved, or showed: a
                 // plan saved elsewhere since is refused, not sent.
-                let revision = if changed {
+                let revision = if unsaved {
                     // The revision this save committed, not whatever the
                     // view read after it shows.
-                    send_json(Method::PUT, &put, Some(body)).await?["saved_revision"].clone()
+                    let saved =
+                        send_json(Method::PUT, &put, Some(body)).await?["saved_revision"].clone();
+                    // Saved whatever the apply does next (seventh review
+                    // P1-03): the edit goes on from this revision, so a
+                    // correction after a refused apply is not refused as
+                    // changed elsewhere, and a retry sends no second save.
+                    let _ = draft.try_update(|d| {
+                        if let Some(d) = d {
+                            d.base = saved.clone();
+                            d.saved = d.rows == sent_rows;
+                        }
+                    });
+                    saved
                 } else {
                     shown
                 };
@@ -1877,11 +1906,18 @@ pub fn NodeConfigPage(
     // The Hub fills in addresses, channels and ids from the board's table.
     let auto = move |_| {
         let body = json!({"components": rows()});
+        // The revision the suggestion starts from, taken now (seventh review
+        // P2-02): a refresh while it is worked out does not become its base.
+        let started = revision();
         busy.run(
             sj(Method::POST, format!("{}/suggest", base()), Some(body)),
             move |v| {
                 if let Some(list) = v["components"].as_array().cloned() {
-                    set_rows(list);
+                    draft.set(Some(PlanDraft {
+                        base: started,
+                        rows: list,
+                        saved: false,
+                    }));
                 }
             },
         );

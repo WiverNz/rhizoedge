@@ -19,4 +19,4 @@ mod pool;
 pub mod repo;
 
 pub use error::StorageError;
-pub use pool::HubDb;
+pub use pool::{BeginWrite, HubDb};

@@ -93,20 +93,47 @@ pub(crate) async fn model(db: &HubDb, id: &str) -> Result<Model, sqlx::Error> {
     })
 }
 
+/// Every model one operation's plans name, each resolved once (MOD-13):
+/// the plan view and the hardware service resolve the wanted, observed and
+/// confirmed plans together, and the checks, the diff, the placements and
+/// the service marks read from this instead of resolving per stage.
+#[derive(Debug, Default)]
+pub(crate) struct Models(std::collections::HashMap<String, Model>);
+
+impl Models {
+    /// Resolves every distinct model of `plans`.
+    ///
+    /// # Errors
+    /// Storage failures (an owner's model is read from storage).
+    pub(crate) async fn resolve(db: &HubDb, plans: &[&Plan]) -> Result<Self, sqlx::Error> {
+        let mut map = std::collections::HashMap::new();
+        for w in plans.iter().flat_map(|p| &p.components) {
+            if !map.contains_key(&w.model) {
+                map.insert(w.model.clone(), model(db, &w.model).await?);
+            }
+        }
+        Ok(Self(map))
+    }
+
+    /// What a model stands for: unknown when not resolved here.
+    pub(crate) fn get(&self, id: &str) -> Model {
+        self.0.get(id).cloned().unwrap_or_default()
+    }
+
+    /// The resolved driver-level key of every Component of `plan`, by id,
+    /// for [`key`].
+    pub(crate) fn keys(&self, plan: &Plan) -> Vec<(String, String)> {
+        plan.components
+            .iter()
+            .map(|w| (w.id.clone(), self.get(&w.model).key))
+            .collect()
+    }
+}
+
 /// The built-in model a model stands for: itself, or the driver an own model
 /// links to.
 pub(crate) async fn model_key(db: &HubDb, id: &str) -> Result<String, sqlx::Error> {
     Ok(model(db, id).await?.key)
-}
-
-/// The resolved driver-level key of every Component of a plan, by id, for
-/// [`key`]: resolved once, used by every driver-specific decision.
-pub(crate) async fn keys_of(db: &HubDb, plan: &Plan) -> Result<Vec<(String, String)>, sqlx::Error> {
-    let mut keys = Vec::with_capacity(plan.components.len());
-    for w in &plan.components {
-        keys.push((w.id.clone(), model(db, &w.model).await?.key));
-    }
-    Ok(keys)
 }
 
 /// The driver-level model a wanted Component stands for, from the keys

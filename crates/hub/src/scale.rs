@@ -14,6 +14,7 @@ pub use rhizo_domain::scale::{
     Calibration, DoseCheck, EXCITATION_MAX_MA, Mass, RAIL, Raw, check_dose, compute, excitation_ma,
     raw_series, steady,
 };
+use rhizo_storage::BeginWrite as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{Row as _, SqlitePool};
@@ -56,7 +57,7 @@ pub struct LoadCell {
 }
 
 /// The load cells of the hardware catalog.
-pub const LOAD_CELLS: [LoadCell; 4] = [
+pub const LOAD_CELLS: &[LoadCell] = &[
     // Adafruit 4540: "This is a 1 Kg Strain Gauge."
     LoadCell {
         key: "adafruit-4540",
@@ -420,7 +421,7 @@ pub async fn accept_calibration(
     previewed: (&str, &str),
     now: i64,
 ) -> Result<Calibration, AcceptError> {
-    let mut tx = db.pool().begin_with("BEGIN IMMEDIATE").await?;
+    let mut tx = db.pool().begin_write().await?;
     let unit: i64 =
         sqlx::query_scalar("SELECT unit FROM component_units WHERE node_id=? AND component_id=?")
             .bind(node)

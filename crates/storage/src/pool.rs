@@ -15,6 +15,26 @@ pub struct HubDb {
     path: Option<std::path::PathBuf>,
 }
 
+/// A write transaction on a pool, as every Hub writer begins one: it takes
+/// SQLite's one database-wide write lock at once (`BEGIN IMMEDIATE`, waiting
+/// out the busy timeout), so a read inside it never goes stale before its
+/// write (`SQLITE_BUSY_SNAPSHOT`). The one place the statement is written.
+pub trait BeginWrite {
+    /// Begins it.
+    fn begin_write(
+        &self,
+    ) -> impl std::future::Future<Output = Result<Transaction<'static, Sqlite>, sqlx::Error>> + Send;
+}
+
+impl BeginWrite for SqlitePool {
+    fn begin_write(
+        &self,
+    ) -> impl std::future::Future<Output = Result<Transaction<'static, Sqlite>, sqlx::Error>> + Send
+    {
+        self.begin_with("BEGIN IMMEDIATE")
+    }
+}
+
 impl HubDb {
     /// Opens or creates a file database with ADR-004's pragmas.
     pub async fn connect(path: &Path) -> Result<Self, StorageError> {
@@ -70,7 +90,7 @@ impl HubDb {
     /// write transaction starts this way, also those begun on `pool()`.
     pub async fn begin(&self) -> Result<Transaction<'_, Sqlite>, StorageError> {
         self.pool
-            .begin_with("BEGIN IMMEDIATE")
+            .begin_write()
             .await
             .map_err(StorageError::from_sqlx)
     }

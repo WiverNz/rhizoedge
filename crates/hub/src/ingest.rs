@@ -16,6 +16,7 @@
 //!   capture's state is one transaction.
 //! - **Replay.** A stored capture answers 200 to the same bytes with its own
 //!   token (the answer was lost) and 409 to other bytes.
+use rhizo_storage::BeginWrite as _;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -806,12 +807,7 @@ async fn store(
         .fetch_one(ingest.db.pool())
         .await
         .map_err(storage)?;
-    let mut tx = ingest
-        .db
-        .pool()
-        .begin_with("BEGIN IMMEDIATE")
-        .await
-        .map_err(storage)?;
+    let mut tx = ingest.db.pool().begin_write().await.map_err(storage)?;
     let mut ids = Vec::new();
     for (plant, processed) in &cuts {
         // Deterministic: a retry after a crash cannot store the picture twice.

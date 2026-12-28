@@ -867,7 +867,11 @@ CREATE INDEX idx_node_config_history ON node_config_history(node_id, id);
 -- could not be enqueued or was refused for now. `kind` is `change` (a partial
 -- change from the stored intent), `full` (a person's complete configuration)
 -- or `stop` (the minimal pump-off message); `plan_revision` the hardware plan
--- whose block it introduced.
+-- whose block it introduced. `ever_applied` is 1 once the Node reported it
+-- applied this version, and stays 1 whatever the state does afterwards: a
+-- version a Node lost (reflashed, reprovisioned) is put back as a new try,
+-- `pending` again, so a refusal or a failed hand-over shows, while this keeps
+-- the evidence that the Node held it once (seventh review P1-01).
 CREATE TABLE node_config_versions (
     node_id TEXT NOT NULL,
     version INTEGER NOT NULL CHECK (version > 0),
@@ -879,6 +883,7 @@ CREATE TABLE node_config_versions (
     plan_revision INTEGER,
     attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
     next_attempt_at INTEGER,
+    ever_applied INTEGER NOT NULL DEFAULT 0 CHECK (ever_applied IN (0, 1)),
     created_at INTEGER NOT NULL,
     PRIMARY KEY (node_id, version)
 );
@@ -901,7 +906,7 @@ END;
 CREATE TRIGGER nodes_config_applied AFTER UPDATE OF applied_config_version ON nodes
 WHEN NEW.applied_config_version IS NOT NULL
 BEGIN
-    UPDATE node_config_versions SET state = 'applied', rejection = NULL
+    UPDATE node_config_versions SET state = 'applied', rejection = NULL, ever_applied = 1
     WHERE node_id = NEW.node_id AND version = NEW.applied_config_version AND state <> 'applied';
 END;
 -- A Node that applied a version carrying a peripherals block has that block.
