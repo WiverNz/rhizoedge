@@ -1,6 +1,6 @@
 # Third-party assets
 
-Made from [docs/licensing/assets.json](docs/licensing/assets.json) by `scripts/assets.py --write`. Do not edit it by hand.
+Made from [docs/licensing/assets.json](docs/licensing/assets.json) by `scripts/ui/assets.py --write`. Do not edit it by hand.
 The rules stand in [docs/licensing](docs/licensing/README.md). Software libraries are not listed here.
 
 ## In the product

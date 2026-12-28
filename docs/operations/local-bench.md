@@ -22,9 +22,9 @@ T="docker compose -f deploy/docker-compose.telemetry.yml"
 ## First setup
 
 ```bash
-cp .env.example .env                 # fill every change-me-* value, or ./scripts/gen-dev-env.sh
-./scripts/gen-mosquitto-passwd.sh    # broker accounts from .env
-python3 scripts/cloud_token.py       # local/secrets/cloud.env and postgres.env, nothing printed
+cp .env.example .env                 # fill every change-me-* value, or ./scripts/dev/gen-dev-env.sh
+./scripts/mqtt/gen-mosquitto-passwd.sh    # broker accounts from .env
+python3 scripts/dev/cloud_token.py       # local/secrets/cloud.env and postgres.env, nothing printed
 ```
 
 `.env` and `local/secrets/` are ignored by Git. Never print or copy them.
@@ -62,13 +62,13 @@ Never `down -v`: it deletes the databases.
 ## Update
 
 ```bash
-python scripts/bench-deploy.py check     # which images are older than this working tree
-python scripts/bench-deploy.py deploy    # rebuild and restart those, nothing else
+python scripts/bench/bench-deploy.py check     # which images are older than this working tree
+python scripts/bench/bench-deploy.py deploy    # rebuild and restart those, nothing else
 ```
 
 On Windows `check` also prints the P 4390 multimeter bridge, and `deploy` starts it
 when the meter cable is plugged in (`--no-dmm` to skip). By hand:
-`python scripts/bench-dmm.py start|status|stop`; one process only
+`python scripts/bench/bench-dmm.py start|status|stop`; one process only
 ([runbook](../hardware/peaktech-p4390.md#running-the-bridge-with-the-bench)).
 
 The script hashes the files each image is built from (the Hub, the Cloud API and the
@@ -85,7 +85,7 @@ runs. A dashboard tab that stayed open shows *A new version of the dashboard was
 deployed* within a minute and reloads on request. By hand, the same is:
 
 ```bash
-export RHIZO_BUILD_VERSION=$(./scripts/version.sh)
+export RHIZO_BUILD_VERSION=$(./scripts/release/version.sh)
 $C build hub cloud-api && $T build dashboard
 $C up -d --no-build hub && $T up -d --no-build dashboard
 ```
@@ -94,7 +94,7 @@ The pump and lights stay off across a Hub restart; the Node keeps its limits.
 
 - **Hub schema** (`migrations/hub/0001_initial.sql`, one baseline in the
   prototype): back up first (below), rehearse on a copy, then, with the Hub
-  stopped, `scripts/addobjects.py /db/hub.sqlite /m/0001_initial.sql` in a
+  stopped, `scripts/database/addobjects.py /db/hub.sqlite /m/0001_initial.sql` in a
   `python:3-alpine` container with the volume at `/db` and
   `migrations/hub` at `/m`. It adds new objects, replaces changed indexes,
   triggers and views, and rebuilds changed tables, keeping every row;
@@ -149,9 +149,9 @@ an older record of the daily limit.
 
 | Secret | Where | Change |
 | --- | --- | --- |
-| Hub-Cloud token | `local/secrets/cloud.env` | `python3 scripts/cloud_token.py --rotate`, then `$C up -d --force-recreate hub cloud-api` |
+| Hub-Cloud token | `local/secrets/cloud.env` | `python3 scripts/dev/cloud_token.py --rotate`, then `$C up -d --force-recreate hub cloud-api` |
 | PostgreSQL password | `local/secrets/postgres.env` | Write a new value into both lines, run `ALTER USER rhizo PASSWORD '...'` through `docker exec -i ... psql -f -` (never on the command line), then `$C up -d --force-recreate postgres cloud-api` |
-| Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, then `python3 scripts/broker-accounts.py apply --reload` in WSL ([below](#broker-accounts)); a Node needs `provision mqtt` over USB. A new Node: add its id to `NODE_IDS` and its `RHIZO_<ID>_PASSWORD` first |
+| Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, then `python3 scripts/mqtt/broker-accounts.py apply --reload` in WSL ([below](#broker-accounts)); a Node needs `provision mqtt` over USB. A new Node: add its id to `NODE_IDS` and its `RHIZO_<ID>_PASSWORD` first |
 | Wi-Fi and MQTT on the Node | its NVS | `provision` over USB |
 | Telegram bot token | `local/secrets/telegram.rN` in the Hub data volume, mode 0600 | Enter a new token in Notifications, Delivery settings; it is write-only and waiting jobs are cancelled |
 | SMTP password | `local/secrets/smtp.rN`, same | A new password in the e-mail section ([channels](notifications.md)) |
@@ -175,9 +175,9 @@ A new Node or a changed password goes into the running broker without a
 restart. In WSL:
 
 ```bash
-python3 scripts/broker-accounts.py check            # build and test, change nothing
-python3 scripts/broker-accounts.py apply            # install with a backup, no reload
-python3 scripts/broker-accounts.py apply --reload   # and reload (owner's approval)
+python3 scripts/mqtt/broker-accounts.py check            # build and test, change nothing
+python3 scripts/mqtt/broker-accounts.py apply            # install with a backup, no reload
+python3 scripts/mqtt/broker-accounts.py apply --reload   # and reload (owner's approval)
 ```
 
 The script builds the passwd from `.env` with the rules of

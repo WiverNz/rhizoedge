@@ -7,7 +7,7 @@ measurement and correction.
 
 Before any of it:
 
-1. Run the status check (`./scripts/esp-status.sh --json`) and read the local
+1. Run the status check (`./scripts/firmware/esp-status.sh --json`) and read the local
    inventory, as the local agent instructions require.
 2. Get the current bench state from Bench Wiring (`GET /api/state/current`) and
    draw the change as a walkthrough (AGENTS.md §Bench Wiring). Use the catalog
@@ -152,7 +152,7 @@ the board's TX (resolved: T to TX, R to RX).
   `provision node-id`, `provision wifi`, `provision mqtt`, `provision commit`,
   plus `log`, `reboot`, `bootsel` and `watchdog-test`. The Node needs its own
   broker account first (`NODE_IDS` and `RHIZO_<ID>_PASSWORD` in `.env`, then
-  `python3 scripts/broker-accounts.py apply --reload` in WSL, which checks the new password file
+  `python3 scripts/mqtt/broker-accounts.py apply --reload` in WSL, which checks the new password file
   on a throwaway broker before the running one reloads it: see
   [local bench](../operations/local-bench.md#broker-accounts)).
 - Checked on the board: Hub registration as a separate Node, model and chip

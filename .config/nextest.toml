@@ -1,4 +1,4 @@
-# cargo-nextest (scripts/check.py uses it when installed): every test is its own
+# cargo-nextest (scripts/ci/check.py uses it when installed): every test is its own
 # process, all of them in parallel.
 
 # Tests that measure real time get the machine to themselves, so they measure
@@ -19,7 +19,7 @@ filter = 'package(cloud-api) & test(/^tests::postgres_/)'
 test-group = 'cloud-postgres'
 
 # Broker tests drive the same Node accounts and retained topics on the one
-# throwaway broker of `scripts/test-broker.sh`. `BROKER_LOCK` serialises them
+# throwaway broker of `scripts/mqtt/test-broker.sh`. `BROKER_LOCK` serialises them
 # inside one process only, and nextest runs every test as a process of its
 # own, so they run one at a time here as well (seventh review, MOD-18).
 [[profile.default.overrides]]

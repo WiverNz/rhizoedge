@@ -38,7 +38,7 @@ Mosquitto has no rate limit for each client, so the Hub counts and then disables
 ## Verification
 
 ```bash
-./scripts/test-broker.sh
+./scripts/mqtt/test-broker.sh
 ```
 
 ## Tests required

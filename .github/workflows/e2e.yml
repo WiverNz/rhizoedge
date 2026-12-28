@@ -4,7 +4,7 @@ on:
   push:
     paths:
       # Everything `.dockerignore` lets into the images, and the scripts the
-      # job runs. `scripts/test_check.py` fails if this list falls behind.
+      # job runs. `scripts/tests/test_check.py` fails if this list falls behind.
       - "crates/**"
       - "deploy/**"
       - "migrations/**"
@@ -18,15 +18,15 @@ on:
       - "rustfmt.toml"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "scripts/run-scenarios.sh"
-      - "scripts/gen-dev-env.sh"
-      - "scripts/gen-mosquitto-passwd.sh"
-      - "scripts/node-accounts.sh"
+      - "scripts/ci/run-scenarios.sh"
+      - "scripts/dev/gen-dev-env.sh"
+      - "scripts/mqtt/gen-mosquitto-passwd.sh"
+      - "scripts/mqtt/node-accounts.sh"
       - ".github/workflows/e2e.yml"
   pull_request:
     paths:
       # Everything `.dockerignore` lets into the images, and the scripts the
-      # job runs. `scripts/test_check.py` fails if this list falls behind.
+      # job runs. `scripts/tests/test_check.py` fails if this list falls behind.
       - "crates/**"
       - "deploy/**"
       - "migrations/**"
@@ -40,10 +40,10 @@ on:
       - "rustfmt.toml"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "scripts/run-scenarios.sh"
-      - "scripts/gen-dev-env.sh"
-      - "scripts/gen-mosquitto-passwd.sh"
-      - "scripts/node-accounts.sh"
+      - "scripts/ci/run-scenarios.sh"
+      - "scripts/dev/gen-dev-env.sh"
+      - "scripts/mqtt/gen-mosquitto-passwd.sh"
+      - "scripts/mqtt/node-accounts.sh"
       - ".github/workflows/e2e.yml"
 
 concurrency:
@@ -85,8 +85,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./scripts/gen-dev-env.sh
-          ./scripts/gen-mosquitto-passwd.sh
+          ./scripts/dev/gen-dev-env.sh
+          ./scripts/mqtt/gen-mosquitto-passwd.sh
 
       # `COMPOSE_PROFILES` so the scenario runner is in the bake set. It sits
       # behind the `runner` profile - `up` must not start it - and Compose
@@ -135,7 +135,7 @@ jobs:
         # its own budget and bails with its last observed state, so a genuine
         # hang is reported by the scenario rather than by this timeout.
         timeout-minutes: 30
-        run: ./scripts/run-scenarios.sh
+        run: ./scripts/ci/run-scenarios.sh
 
       # Conditioned on the *suite* failing, not on the job failing. A job that
       # fell over during setup has no diagnostics to upload and never claimed

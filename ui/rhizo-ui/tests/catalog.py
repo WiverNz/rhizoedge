@@ -1,7 +1,7 @@
 """The words of one language as the dashboard embeds them (MOD-09): the
 language's own file plus every feature file in `src/locales/features/` and
 every feature directory's `src/features/<name>/messages.json`, merged as
-`build.rs` merges them (`scripts/test_ui_catalog.py` holds the two to the same
+`build.rs` merges them (`scripts/tests/test_ui_catalog.py` holds the two to the same
 sources). Browser tests read texts through this."""
 import json
 from pathlib import Path

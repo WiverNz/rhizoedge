@@ -45,7 +45,7 @@ impl NodeId {
     /// `-` replaced by `_`.
     ///
     /// Two ids never share a variable, because the grammar has neither `_` nor
-    /// upper case. `scripts/node-accounts.sh` holds the same rule for the shell.
+    /// upper case. `scripts/mqtt/node-accounts.sh` holds the same rule for the shell.
     #[must_use]
     pub fn password_env_var(&self) -> String {
         alloc::format!(

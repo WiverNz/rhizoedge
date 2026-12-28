@@ -22,13 +22,13 @@ First physical test: the Bench Wiring walkthrough
 ## Every day
 
 ```bash
-python scripts/firmware-release.py ota NODE --experimental --notes "what changed"
-python scripts/firmware-release.py status NODE        # version, slot, readings, history
-python scripts/firmware-release.py diag NODE --logs   # diagnostics and the last 40 log lines
-python scripts/firmware-release.py log-level NODE debug 30
-python scripts/firmware-release.py restart NODE
-python scripts/firmware-release.py rollback NODE
-python scripts/firmware-release.py cancel NODE
+python scripts/firmware/firmware-release.py ota NODE --experimental --notes "what changed"
+python scripts/firmware/firmware-release.py status NODE        # version, slot, readings, history
+python scripts/firmware/firmware-release.py diag NODE --logs   # diagnostics and the last 40 log lines
+python scripts/firmware/firmware-release.py log-level NODE debug 30
+python scripts/firmware/firmware-release.py restart NODE
+python scripts/firmware/firmware-release.py rollback NODE
+python scripts/firmware/firmware-release.py cancel NODE
 ```
 
 `ota` builds, checks the size, signs, publishes, sends the update and follows it
@@ -46,7 +46,7 @@ apart in `status` and the diagnostics.
 The two signing keys are made once and kept offline:
 
 ```bash
-python scripts/firmware-release.py keygen
+python scripts/firmware/firmware-release.py keygen
 ```
 
 - Ed25519 and SLH-DSA-SHA2-128s, made by OpenSSL 3.5 or later, written to
@@ -70,11 +70,11 @@ python scripts/firmware-release.py keygen
 One command builds, checks the size, signs and imports into the bench Hub:
 
 ```bash
-python scripts/firmware-release.py release --experimental --notes "what changed"
+python scripts/firmware/firmware-release.py release --experimental --notes "what changed"
 ```
 
 For a tagged release with a clean version, use the release script instead:
-`.\scripts\release.ps1 -Push -Firmware` builds and publishes the firmware from the
+`.\scripts\release\release.ps1 -Push -Firmware` builds and publishes the firmware from the
 new tag ([releases](releases.md#firmware-with-the-release)).
 
 - `--experimental` marks the release for Nodes the owner marked experimental only.
@@ -113,11 +113,11 @@ To check a package against the keys an image trusts:
   command (15 minutes); a token for another release or Node gets 401.
 - On Windows the Node reaches the WSL2 Hub through a port proxy and a firewall rule
   for the local subnet only, like the broker on 1883. Once, in an elevated shell:
-  `pwsh -File scripts/ota-lan-port.ps1 -Address <the computer's LAN address>`
+  `pwsh -File scripts/firmware/ota-lan-port.ps1 -Address <the computer's LAN address>`
   (`-Remove` undoes it). Without it every download ends in `hub_unreachable`.
 - Schema: the tables `firmware_releases`, `firmware_images`, `firmware_updates`,
   `node_diagnostics` and `node_roles` are in `migrations/hub/0001_initial.sql`.
-  Bring an existing bench database in line with `scripts/addobjects.py`
+  Bring an existing bench database in line with `scripts/database/addobjects.py`
   ([local bench](local-bench.md#update)).
 
 ## In the dashboard

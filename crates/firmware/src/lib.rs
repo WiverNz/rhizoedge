@@ -13,7 +13,7 @@
 //! - The signatures cover the exact bytes of the manifest. The manifest holds
 //!   the image's size and SHA-256, so they cover the image too.
 //! - There is no signing code here. Keys are made and used offline with
-//!   OpenSSL (`scripts/firmware-release.py`).
+//!   OpenSSL (`scripts/firmware/firmware-release.py`).
 //!
 //! [ADR-026]: ../../../docs/adr/026-node-firmware-updates.md
 //! [ADR-028]: ../../../docs/adr/028-cryptography-and-post-quantum-readiness.md

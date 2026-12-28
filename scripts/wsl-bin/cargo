@@ -1,5 +1,5 @@
 #!/bin/sh
-# cargo for WSL, put first in PATH by scripts/wsl-env.sh. Inside this checkout it
+# cargo for WSL, put first in PATH by scripts/dev/wsl-env.sh. Inside this checkout it
 # builds in ~/.cache/rhizo-target on the ext4 disk of WSL: faster than /mnt/d,
 # and never the target/ folder that Windows builds in. The ESP32 image keeps
 # firmware/esp32-node/target, which esp-flash.sh flashes. A CARGO_TARGET_DIR

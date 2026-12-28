@@ -23,7 +23,7 @@ right of use that somebody checked at the source. This is a technical record, no
    photographer uploaded it, or when a review compared it with the source.
 2. Doubt it when the author is "assumed", when author and uploader differ, when camera data is
    missing in an account with few uploads, or when the account has copyright warnings.
-3. Register it with an evidence file, run `scripts/assets.py --write` and look at the credit in
+3. Register it with an evidence file, run `scripts/ui/assets.py --write` and look at the credit in
    the interface.
 
 A Creative Commons licence covers the copyright only. Trademarks, people and artworks in the
@@ -41,11 +41,11 @@ picture are a separate question.
 
 ## What is enforced
 
-- `scripts/assets.py` runs in CI and before a release: every graphic file is registered and
+- `scripts/ui/assets.py` runs in CI and before a release: every graphic file is registered and
   unchanged, the licence is on the list, the evidence names the same source and licence.
 - `ui/rhizo-ui/build.rs` stops the build of the interface at a picture that is not registered
   as usable. This also covers the Docker image and the desktop program.
-- `scripts/assets.py --dist ui/rhizo-ui/dist` checks a finished build.
+- `scripts/ui/assets.py --dist ui/rhizo-ui/dist` checks a finished build.
 
 No tool can tell whether a licence is valid or whether the uploader really was the author.
 

@@ -89,8 +89,8 @@ Checks done on 2026-12-25:
 
 - `cargo build --locked --release` and `cargo clippy ... -- -D warnings` pass for
   `board-devkitm1` (ESP32-C3) and `board-firebeetle2-esp32c6` (ESP32-C6).
-- `scripts/firmware-size.py`: C3 image 13.5 % of its slot free, C6 image 10.1 %.
-- Real ESP32-C3 board #1 (bench Node), flashed with `scripts/esp-flash.py flash`
+- `scripts/firmware/firmware-size.py`: C3 image 13.5 % of its slot free, C6 image 10.1 %.
+- Real ESP32-C3 board #1 (bench Node), flashed with `scripts/firmware/esp-flash.py flash`
   after a full backup: stored settings unchanged; the Node came back online as
   `rhizo-node-0.1.10-dev.748d2ef3145c`, config v3 applied, soil-1 (SEN0601,
   RS485) healthy with 0 errors, no restart over 260 s beyond those caused by USB

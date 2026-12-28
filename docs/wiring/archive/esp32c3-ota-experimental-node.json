@@ -78,8 +78,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Board #1 (the working Node on the breadboard) keeps its USB cable, firmware and settings. Do not unplug, reset, flash or reprovision it. Check the board status from Windows: `pwsh -File scripts/esp-status.ps1 -Json`, and note its state (ATTACHED TO WSL, code 13, is not a fault). List the serial ports before board #2 is plugged in: `python -m serial.tools.list_ports -v`.",
-        "ru": "Плата №1 (рабочий Node на макетной плате) остаётся со своим USB-кабелем, прошивкой и настройками. Не отключать, не сбрасывать, не прошивать и не перенастраивать. Проверьте статус из Windows: `pwsh -File scripts/esp-status.ps1 -Json` и запишите состояние (ATTACHED TO WSL, код 13, не ошибка). Перечень последовательных портов до подключения платы №2: `python -m serial.tools.list_ports -v`."
+        "en": "Board #1 (the working Node on the breadboard) keeps its USB cable, firmware and settings. Do not unplug, reset, flash or reprovision it. Check the board status from Windows: `pwsh -File scripts/firmware/esp-status.ps1 -Json`, and note its state (ATTACHED TO WSL, code 13, is not a fault). List the serial ports before board #2 is plugged in: `python -m serial.tools.list_ports -v`.",
+        "ru": "Плата №1 (рабочий Node на макетной плате) остаётся со своим USB-кабелем, прошивкой и настройками. Не отключать, не сбрасывать, не прошивать и не перенастраивать. Проверьте статус из Windows: `pwsh -File scripts/firmware/esp-status.ps1 -Json` и запишите состояние (ATTACHED TO WSL, код 13, не ошибка). Перечень последовательных портов до подключения платы №2: `python -m serial.tools.list_ports -v`."
       },
       "expected": {
         "en": "Board #1 online in the Hub. The list of ports before board #2 is noted.",
@@ -120,8 +120,8 @@
             "ru": "Собрать образ"
           },
           "instruction": {
-            "en": "`python scripts/firmware-release.py build --experimental --notes \"board #2 first USB image\"`",
-            "ru": "`python scripts/firmware-release.py build --experimental --notes \"board #2 first USB image\"`"
+            "en": "`python scripts/firmware/firmware-release.py build --experimental --notes \"board #2 first USB image\"`",
+            "ru": "`python scripts/firmware/firmware-release.py build --experimental --notes \"board #2 first USB image\"`"
           },
           "expected": {
             "en": "A .rhzfw package in local/firmware/ and the ELF in D:\\rzt-fw",
@@ -137,8 +137,8 @@
             "ru": "Резервная копия платы №2"
           },
           "instruction": {
-            "en": "`python scripts/esp-flash.py backup board2-before-ota` (about 4 minutes; holds Wi-Fi and MQTT passwords if any)",
-            "ru": "`python scripts/esp-flash.py backup board2-before-ota` (около 4 минут; содержит пароли Wi-Fi и MQTT, если они были)"
+            "en": "`python scripts/firmware/esp-flash.py backup board2-before-ota` (about 4 minutes; holds Wi-Fi and MQTT passwords if any)",
+            "ru": "`python scripts/firmware/esp-flash.py backup board2-before-ota` (около 4 минут; содержит пароли Wi-Fi и MQTT, если они были)"
           },
           "expected": {
             "en": "OK: chip equals the backup",
@@ -154,8 +154,8 @@
             "ru": "Прошить"
           },
           "instruction": {
-            "en": "`python scripts/esp-flash.py flash`",
-            "ru": "`python scripts/esp-flash.py flash`"
+            "en": "`python scripts/firmware/esp-flash.py flash`",
+            "ru": "`python scripts/firmware/esp-flash.py flash`"
           },
           "expected": {
             "en": "OK: stored settings are unchanged",
@@ -175,8 +175,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Board #2 gets its own Node ID, for example node-lab-01, and its own broker account. Add node-lab-01 to NODE_IDS in .env with a new random RHIZO_NODE_LAB_01_PASSWORD, run `./scripts/gen-mosquitto-passwd.sh` in WSL and restart only the broker (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml restart mosquitto`). Board #1 reconnects by itself within seconds. Open the serial console of board #2 (`espflash monitor --port <board #2 port>`), press RST and type within the provisioning window: `provision wifi <ssid> <psk>`, `provision mqtt <broker host> node-lab-01 <password>`, `provision node-id node-lab-01`, `provision commit`. Do not provision a pump, sensors or a display.",
-        "ru": "Плата №2 получает свой Node ID, например node-lab-01, и свою учётную запись брокера. Добавьте node-lab-01 в NODE_IDS в .env с новым случайным RHIZO_NODE_LAB_01_PASSWORD, выполните `./scripts/gen-mosquitto-passwd.sh` в WSL и перезапустите только брокер (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml restart mosquitto`). Плата №1 сама переподключится за секунды. Откройте консоль платы №2 (`espflash monitor --port <порт платы №2>`), нажмите RST и в окне настройки введите: `provision wifi <ssid> <psk>`, `provision mqtt <адрес брокера> node-lab-01 <пароль>`, `provision node-id node-lab-01`, `provision commit`. Насос, датчики и дисплей не настраивать."
+        "en": "Board #2 gets its own Node ID, for example node-lab-01, and its own broker account. Add node-lab-01 to NODE_IDS in .env with a new random RHIZO_NODE_LAB_01_PASSWORD, run `./scripts/mqtt/gen-mosquitto-passwd.sh` in WSL and restart only the broker (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml restart mosquitto`). Board #1 reconnects by itself within seconds. Open the serial console of board #2 (`espflash monitor --port <board #2 port>`), press RST and type within the provisioning window: `provision wifi <ssid> <psk>`, `provision mqtt <broker host> node-lab-01 <password>`, `provision node-id node-lab-01`, `provision commit`. Do not provision a pump, sensors or a display.",
+        "ru": "Плата №2 получает свой Node ID, например node-lab-01, и свою учётную запись брокера. Добавьте node-lab-01 в NODE_IDS в .env с новым случайным RHIZO_NODE_LAB_01_PASSWORD, выполните `./scripts/mqtt/gen-mosquitto-passwd.sh` в WSL и перезапустите только брокер (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml restart mosquitto`). Плата №1 сама переподключится за секунды. Откройте консоль платы №2 (`espflash monitor --port <порт платы №2>`), нажмите RST и в окне настройки введите: `provision wifi <ssid> <psk>`, `provision mqtt <адрес брокера> node-lab-01 <пароль>`, `provision node-id node-lab-01`, `provision commit`. Насос, датчики и дисплей не настраивать."
       },
       "expected": {
         "en": "The console shows Wi-Fi up, the broker session and 'firmware ... release ... in ota_0'. Passwords are never echoed.",
@@ -263,8 +263,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "On the PC: `python scripts/firmware-release.py release --experimental --notes \"OTA test 1\"`. One command builds, checks the slot size, signs with both offline keys and imports into the Hub (http://127.0.0.1:8089). The Node downloads from port 8091 of this computer: on Windows the port proxy and firewall rule must exist once (elevated: `pwsh -File scripts/ota-lan-port.ps1 -Address <LAN address>`, done on the bench computer on 2026-12-24). Shortcut for steps 6 and 7 together: `python scripts/firmware-release.py ota node-lab-01 --experimental --notes \"OTA test 1\"`.",
-        "ru": "На ПК: `python scripts/firmware-release.py release --experimental --notes \"OTA test 1\"`. Одна команда собирает, проверяет размер слота, подписывает обоими офлайн-ключами и импортирует в Hub (http://127.0.0.1:8089). Узел скачивает с порта 8091 этого компьютера: в Windows один раз нужны проброс порта и правило брандмауэра (с правами администратора: `pwsh -File scripts/ota-lan-port.ps1 -Address <LAN-адрес>`, на компьютере стенда сделано 24.12.2026). Шаги 6 и 7 одной командой: `python scripts/firmware-release.py ota node-lab-01 --experimental --notes \"OTA test 1\"`."
+        "en": "On the PC: `python scripts/firmware/firmware-release.py release --experimental --notes \"OTA test 1\"`. One command builds, checks the slot size, signs with both offline keys and imports into the Hub (http://127.0.0.1:8089). The Node downloads from port 8091 of this computer: on Windows the port proxy and firewall rule must exist once (elevated: `pwsh -File scripts/firmware/ota-lan-port.ps1 -Address <LAN address>`, done on the bench computer on 2026-12-24). Shortcut for steps 6 and 7 together: `python scripts/firmware/firmware-release.py ota node-lab-01 --experimental --notes \"OTA test 1\"`.",
+        "ru": "На ПК: `python scripts/firmware/firmware-release.py release --experimental --notes \"OTA test 1\"`. Одна команда собирает, проверяет размер слота, подписывает обоими офлайн-ключами и импортирует в Hub (http://127.0.0.1:8089). Узел скачивает с порта 8091 этого компьютера: в Windows один раз нужны проброс порта и правило брандмауэра (с правами администратора: `pwsh -File scripts/firmware/ota-lan-port.ps1 -Address <LAN-адрес>`, на компьютере стенда сделано 24.12.2026). Шаги 6 и 7 одной командой: `python scripts/firmware/firmware-release.py ota node-lab-01 --experimental --notes \"OTA test 1\"`."
       },
       "expected": {
         "en": "'published ... release N'. The release appears in Firmware → Firmware registry, marked experimental, with a higher release number than node-lab-01 runs.",
@@ -307,8 +307,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Node page of node-lab-01: version and release are the new ones, active slot ota_1, 'New image on trial: no'. Request diagnostics, set the log level to debug for 15 minutes, request again a minute later. Or: `python scripts/firmware-release.py diag node-lab-01 --logs`.",
-        "ru": "Страница узла node-lab-01: версия и релиз новые, активный слот ota_1, «Новый образ на испытании: нет». Запросить диагностику, включить уровень журнала debug на 15 минут, через минуту запросить снова. Или: `python scripts/firmware-release.py diag node-lab-01 --logs`."
+        "en": "Node page of node-lab-01: version and release are the new ones, active slot ota_1, 'New image on trial: no'. Request diagnostics, set the log level to debug for 15 minutes, request again a minute later. Or: `python scripts/firmware/firmware-release.py diag node-lab-01 --logs`.",
+        "ru": "Страница узла node-lab-01: версия и релиз новые, активный слот ota_1, «Новый образ на испытании: нет». Запросить диагностику, включить уровень журнала debug на 15 минут, через минуту запросить снова. Или: `python scripts/firmware/firmware-release.py diag node-lab-01 --logs`."
       },
       "expected": {
         "en": "Reset reason 'software restart'. Debug lines appear; after 15 minutes the level returns to info by itself. The verification time was measured on board #1 (177 to 233 ms); the line 'manifest checked in N ms' belongs to the old image and is not in the new image's log.",
@@ -351,8 +351,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Unplug the charger, connect board #2 to the PC with USB-03 and identify its port again as in step 1. Read the log: `espflash monitor --port <port>` and press RST. To reinstall: `python scripts/esp-flash.py flash` (settings stay). If the settings are damaged: `python scripts/esp-flash.py restore-nvs local/secrets/board2-before-ota.bin`. If nothing answers: hold BOOT, press and release RST, release BOOT, then repeat.",
-        "ru": "Отключите зарядку, подключите плату №2 к ПК кабелем USB-03 и снова опознайте порт, как в шаге 1. Журнал: `espflash monitor --port <порт>` и RST. Переустановка: `python scripts/esp-flash.py flash` (настройки сохраняются). Если настройки повреждены: `python scripts/esp-flash.py restore-nvs local/secrets/board2-before-ota.bin`. Если ничего не отвечает: держите BOOT, нажмите и отпустите RST, отпустите BOOT, повторите."
+        "en": "Unplug the charger, connect board #2 to the PC with USB-03 and identify its port again as in step 1. Read the log: `espflash monitor --port <port>` and press RST. To reinstall: `python scripts/firmware/esp-flash.py flash` (settings stay). If the settings are damaged: `python scripts/firmware/esp-flash.py restore-nvs local/secrets/board2-before-ota.bin`. If nothing answers: hold BOOT, press and release RST, release BOOT, then repeat.",
+        "ru": "Отключите зарядку, подключите плату №2 к ПК кабелем USB-03 и снова опознайте порт, как в шаге 1. Журнал: `espflash monitor --port <порт>` и RST. Переустановка: `python scripts/firmware/esp-flash.py flash` (настройки сохраняются). Если настройки повреждены: `python scripts/firmware/esp-flash.py restore-nvs local/secrets/board2-before-ota.bin`. Если ничего не отвечает: держите BOOT, нажмите и отпустите RST, отпустите BOOT, повторите."
       },
       "expected": {
         "en": "The board starts and is online again. Note in M13-027 what failed and how it was recovered.",

@@ -103,6 +103,6 @@ Conditions for closing this follow-up:
 - [ ] The six Dockerfiles go back to `FROM rust:1.101.0-bookworm` alone; the
       temporary `rustup` lines and their comment are removed.
 - [ ] CI and End-to-end pass on that commit.
-- [ ] `python scripts/bench-deploy.py deploy`, then `python scripts/bench-deploy.py check`
+- [ ] `python scripts/bench/bench-deploy.py deploy`, then `python scripts/bench/bench-deploy.py check`
       reports all `ok`, and the dashboard on <http://127.0.0.1:18081> is checked after a
       full page reload.

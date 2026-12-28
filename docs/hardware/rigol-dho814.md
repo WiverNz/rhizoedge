@@ -33,7 +33,7 @@ Transport is chosen per run; acquisition, export and analysis are shared:
 3. USB resource is built from VID:PID and `RIGOL_USB_SERIAL` (default the
    serial above). No BUSID or IP is stored in the repository.
 
-`scripts/dho814.sh` loads optional untracked `local/dho814.env` (ignored), e.g.:
+`scripts/rigol/dho814.sh` loads optional untracked `local/dho814.env` (ignored), e.g.:
 
 ```sh
 RIGOL_LAN_HOST=192.168.1.50
@@ -59,10 +59,10 @@ WSL, from the repository root:
 
 ```sh
 python3 -m venv local/venv-scope
-local/venv-scope/bin/pip install -r scripts/requirements-scope.txt   # pyvisa, pyvisa-py, pyusb
+local/venv-scope/bin/pip install -r scripts/rigol/requirements-scope.txt   # pyvisa, pyvisa-py, pyusb
 sudo cp scripts/udev/99-rigol-dho814.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
-./scripts/dho814.sh detach && ./scripts/dho814.sh attach   # re-enumerate so the rule applies
+./scripts/rigol/dho814.sh detach && ./scripts/rigol/dho814.sh attach   # re-enumerate so the rule applies
 ```
 
 The rule grants `plugdev` (user must be a member) `0660` on the USB node; a
@@ -77,7 +77,7 @@ Utility → IO → LAN on the instrument, note the IP, then:
 
 ```sh
 echo 'RIGOL_LAN_HOST=<scope-ip>' > local/dho814.env
-./scripts/dho814.sh idn --transport lan
+./scripts/rigol/dho814.sh idn --transport lan
 ```
 
 VXI-11 (`TCPIP::<ip>::INSTR`) needs no extra packages. Large records may be
@@ -89,13 +89,13 @@ here only after a real capture over it.
 All from the repository root in WSL. Close UltraSigma before attaching.
 
 ```sh
-./scripts/dho814.sh attach            # usbipd attach of 1ab1:044d only (exit 18 = needs admin bind)
-./scripts/dho814.sh idn               # *IDN? and model check (exit 0 READY, 11 NOT CONNECTED)
-./scripts/dho814.sh status --json     # IDN + acquisition/timebase/trigger/channel settings + error queue
-./scripts/dho814.sh measure --json    # read-only: settings + :MEASure:ITEM? VMAX/VMIN/VAVG/VPP/FREQ of shown channels
-./scripts/dho814.sh capture ...       # configure, single shot, download, save, analyse
-./scripts/dho814.sh analyze <dir>     # re-run analysis on saved DHO814 or PicoScope evidence
-./scripts/dho814.sh detach            # return the scope to Windows
+./scripts/rigol/dho814.sh attach            # usbipd attach of 1ab1:044d only (exit 18 = needs admin bind)
+./scripts/rigol/dho814.sh idn               # *IDN? and model check (exit 0 READY, 11 NOT CONNECTED)
+./scripts/rigol/dho814.sh status --json     # IDN + acquisition/timebase/trigger/channel settings + error queue
+./scripts/rigol/dho814.sh measure --json    # read-only: settings + :MEASure:ITEM? VMAX/VMIN/VAVG/VPP/FREQ of shown channels
+./scripts/rigol/dho814.sh capture ...       # configure, single shot, download, save, analyse
+./scripts/rigol/dho814.sh analyze <dir>     # re-run analysis on saved DHO814 or PicoScope evidence
+./scripts/rigol/dho814.sh detach            # return the scope to Windows
 ```
 
 `measure` sends queries only; it configures, arms and stops nothing. A
@@ -201,7 +201,7 @@ CH2 tip → 3V3 rail     CH2 ground → board GND
 ### Profile `gpio5-boot` (power-up / reset window)
 
 ```sh
-./scripts/dho814.sh capture --profile gpio5-boot --json
+./scripts/rigol/dho814.sh capture --profile gpio5-boot --json
 ```
 
 CH1 GPIO5 + CH2 3V3, 1 V/div, screen −2..6 V, DC, ×10, 10 M points per
@@ -222,7 +222,7 @@ An EN reset leaves 3V3 up, so the CH2 supply trigger never fires. Arm with a
 CH2 overvoltage trigger and a timed force, then reset at a known time:
 
 ```sh
-./scripts/dho814.sh capture --channels 1,2 --time-per-div 0.2 --pre-s 0.5 --mdepth 10M \
+./scripts/rigol/dho814.sh capture --channels 1,2 --time-per-div 0.2 --pre-s 0.5 --mdepth 10M \
   --trigger rising --trigger-source 2 --trigger-v 3.6 --force-after-s 2.0 --timeout-s 60 --json
 ```
 
@@ -237,7 +237,7 @@ resets again at an uncontrolled time. Note that EN reset is not a power cycle.
 ### Profile `gpio5-glitch` (any HIGH excursion)
 
 ```sh
-./scripts/dho814.sh capture --profile gpio5-glitch --pulse-v 0.8 --timeout-s 120 --json
+./scripts/rigol/dho814.sh capture --profile gpio5-glitch --pulse-v 0.8 --timeout-s 120 --json
 ```
 
 Triggers on CH1 rising through the threshold; arm, then run the power/reset

@@ -42,7 +42,7 @@ pub async fn list(State(state): State<ApiState>) -> Response {
     answer(firmware::list(&state.db).await, StatusCode::OK)
 }
 
-/// `POST /firmware`: a package from `scripts/firmware-release.py`.
+/// `POST /firmware`: a package from `scripts/firmware/firmware-release.py`.
 pub async fn import(State(state): State<ApiState>, body: Bytes) -> Response {
     if body.len() > firmware::MAX_PACKAGE_BYTES {
         return error(

@@ -169,9 +169,9 @@ unpowered with the P 4390 before use. Keep each resistor at 1/8 W or less. At 5 
 | 10 mA | about 500 Ohm | 470-510 Ohm | about 0.05 W |
 
 The script records the current actually flowing (the meter's burden lowers it slightly), not the
-target. `scripts/bench-cutoff.py` starts a P 4390 series bound to step 10, waits for a stable
+target. `scripts/bench/bench-cutoff.py` starts a P 4390 series bound to step 10, waits for a stable
 current, reports `switched_off` with the delay or `stayed_on` after 5 minutes, and saves the
-series as a measurement; its tests are `scripts/test_bench_cutoff.py`. About two readings a
+series as a measurement; its tests are `scripts/tests/test_bench_cutoff.py`. About two readings a
 second: the delay is known to a second, short dips are not seen; the scope step covers those.
 
 ## Measurement procedures

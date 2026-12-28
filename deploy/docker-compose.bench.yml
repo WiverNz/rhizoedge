@@ -1,7 +1,7 @@
 # The local bench: the Hub with its own Cloud on this computer (PRD 132, ADR-028).
 # Start, stop, update and restore: docs/operations/local-bench.md.
 #
-#   python scripts/cloud_token.py
+#   python scripts/dev/cloud_token.py
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml up -d hub
 #
 # `up hub` starts the broker, PostgreSQL and the Cloud API with it, and all of

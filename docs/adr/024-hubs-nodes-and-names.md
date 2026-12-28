@@ -47,7 +47,7 @@ also need names they can change, while history hangs on permanent IDs.
 
 - A Hub and a Node from before the rename do not understand each other, and nothing
   is migrated. The one installation starts again: new `.env` names, broker accounts
-  from `scripts/gen-mosquitto-passwd.sh`, an empty Hub database, an erased board
+  from `scripts/mqtt/gen-mosquitto-passwd.sh`, an empty Hub database, an erased board
   and new provisioning, as in the [firmware guide](../../firmware/README.md).
 - `hub_id` must be unique per Hub. A Hub restored from a backup keeps it. A
   second Hub copied from the first must get a new one.

@@ -69,7 +69,7 @@ builds, none of it is in the firmware:
 - The ESP32-C6 has about 45 KB less room. Building `std` without backtraces is the first
   reserve to use, at the cost of less detail after a panic. After that, fewer ESP-IDF
   features or a board with 8 MB.
-- CI fails when an image leaves less than 5 % free (`scripts/firmware-size.py`).
+- CI fails when an image leaves less than 5 % free (`scripts/firmware/firmware-size.py`).
 
 Measured on 2026-12-24 with the update client in the image (HTTP client, ESP-IDF
 OTA, Ed25519 and SLH-DSA-SHA2-128s, the update state machine, diagnostics):

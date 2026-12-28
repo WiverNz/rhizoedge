@@ -1,4 +1,4 @@
-//! A package built by `scripts/firmware-release.py`, checked with the keys
+//! A package built by `scripts/firmware/firmware-release.py`, checked with the keys
 //! compiled into every image: `RHIZO_FIRMWARE_PACKAGE=local/firmware/<file>`.
 //! Without the variable there is nothing to check and the test passes.
 #![allow(clippy::unwrap_used, clippy::expect_used)]

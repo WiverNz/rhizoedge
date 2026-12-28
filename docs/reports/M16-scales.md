@@ -263,7 +263,7 @@ sensors with support `implemented, simulator_tested`. Walkthroughs (archived 202
 `scale-nau7802-4540-connect-calibrate.json`,
 `scale-nau7802-4541-connect-calibrate.json`, `scale-nau7802-tal220b-connect-calibrate.json`
 and `scale-kit0176-connect-calibrate.json`, generated from one set of steps by
-`scripts/gen-scale-walkthroughs.py` (`--check` compares). They use the Bench Wiring part types `nau7802`, `kit0176`,
+`scripts/wiring/gen-scale-walkthroughs.py` (`--check` compares). They use the Bench Wiring part types `nau7802`, `kit0176`,
 `loadCell4540`, `loadCell4541` and `tal220b` (defined in the Bench Wiring
 repository, not copied here); the KIT0176's built-in cell has no type and
 stays a labelled header. Bench Wiring reports one risk on each, GPIO2 a

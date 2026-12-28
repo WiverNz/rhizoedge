@@ -1,6 +1,6 @@
 //! Signing with fixed test keys, for tests of the Hub and the simulator only
 //! (feature `test-signer`, never in a released binary). Real releases are signed
-//! offline with OpenSSL by `scripts/firmware-release.py`.
+//! offline with OpenSSL by `scripts/firmware/firmware-release.py`.
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;

@@ -393,7 +393,7 @@ Introduce a Storage operation that accepts the factor and clears the previous ta
 
 [The Hub baseline](../../migrations/hub/0001_initial.sql) and [Storage migration tests](../../crates/storage/src/migrate.rs) changed together 19 times in the recent sample. The test `canonical_baseline_contains_the_final_schema` asserts one version, `[1]`, and checks exact schema contents. Six commits changed the baseline after `v0.1.11` through the audit revision. The repository already has tags `v0.1.1` through `v0.1.11`.
 
-The [local bench runbook](../operations/local-bench.md) documents a prototype exception. [`scripts/addobjects.py`](../../scripts/addobjects.py) aligns the existing local database with the edited baseline and updates its checksum. [The versioning policy](../protocol/versioning-policy.md) calls for immutable applied migrations after the first release or deployment. Clarify which existing installations must upgrade and where the prototype exception ends. Tags alone do not identify installed states.
+The [local bench runbook](../operations/local-bench.md) documents a prototype exception. [`scripts/database/addobjects.py`](../../scripts/database/addobjects.py) aligns the existing local database with the edited baseline and updates its checksum. [The versioning policy](../protocol/versioning-policy.md) calls for immutable applied migrations after the first release or deployment. Clarify which existing installations must upgrade and where the prototype exception ends. Tags alone do not identify installed states.
 
 Proposed direction after the decision:
 
@@ -801,7 +801,7 @@ Pico 2 W introduced a processor architecture, runtime, radio stack, flash model,
 
 [The hardware manifest](../architecture/hardware-manifest.md) separates product support, reported evidence and wiring. The product catalog, board constraints, external part catalog, `docs/wiring/links/nodes.json`, physical state and individual walkthroughs have different owners. `crates/wiring/` and `crates/hub/src/api/wiring.rs` bridge the systems. Adding software support alone should not change the recorded bench.
 
-[The scale walkthrough generator](../../scripts/gen-scale-walkthroughs.py) already shares procedural steps between models. It also repeats model names and characteristics. Source common product facts from the hardware catalog where authoritative, preserve procedure-specific steps, and check links, catalog IDs and generated outputs. Keep external connector facts, actual installation, measurements and physical verification independent. Neither a diagram nor a successful software test establishes a verified connection. No private inventory or physical state is needed to implement the software refactoring.
+[The scale walkthrough generator](../../scripts/wiring/gen-scale-walkthroughs.py) already shares procedural steps between models. It also repeats model names and characteristics. Source common product facts from the hardware catalog where authoritative, preserve procedure-specific steps, and check links, catalog IDs and generated outputs. Keep external connector facts, actual installation, measurements and physical verification independent. Neither a diagram nor a successful software test establishes a verified connection. No private inventory or physical state is needed to implement the software refactoring.
 
 ## 15. Power Management in progress
 
@@ -903,7 +903,7 @@ A load cell behind a supported NAU7802 changes the accessory and its calibration
 | UI `owner.rs` | Hardcoded model selector near line 2008 |
 | UI `locales/{en,de,es,ru}.json` | Four display labels when localized labels are required |
 | Hub `api/scales_tests.rs` | Model compatibility and calibration regression tests |
-| `scripts/gen-scale-walkthroughs.py` | Procedure data only if a walkthrough is requested |
+| `scripts/wiring/gen-scale-walkthroughs.py` | Procedure data only if a walkthrough is requested |
 | `docs/wiring/scale-*.json` | Corresponding procedure only where needed |
 
 Hub `api/scales.rs` already filters `LOAD_CELLS` by module and returns `load_cells`. UI `setup_view.rs` consumes the returned list. UI `owner.rs` separately enumerates `adafruit-4540`, `adafruit-4541` and `sparkfun-tal220b`. Make the same compatible list available before installation, including on an expected Node without a live scale endpoint. Preserve the supported custom/other flow, physical replacement invalidation and refusal when required characteristics are unknown.
@@ -922,7 +922,7 @@ Target 1-4 paths for an accessory description, relevant test and optional proced
 | `firmware/esp32-node/src/board/resources/new_board.rs` | Re-export the shared table where still needed |
 | `firmware/esp32-node/Cargo.toml` | Board feature |
 | `firmware/node-app/tests/board_resources.rs` | Test matrix and independent expectations |
-| `scripts/firmware-release.py` | Target, chip and release options |
+| `scripts/firmware/firmware-release.py` | Target, chip and release options |
 | `.github/workflows/ci.yml` | Supported build combinations |
 | Board documentation | Verified constraints, limitations and evidence status |
 
@@ -1303,7 +1303,7 @@ Follow the [testing strategy](../testing/strategy.md) and [local development gui
 | OTA and boards | Shared package and update tests, affected target builds, rollback behavior, platform-specific evidence where applicable |
 | Notifications | Fake destinations, secret redaction, delivery isolation, restart, cooldown, escalation and failed-row recovery |
 
-Use `python scripts/check.py quick` for focused development and the repository's standard or full levels at the appropriate integration or release boundary. Use `scripts/test-broker.sh` and require a broker for tests making broker claims. Do not use a real Hub's broker or database. Keep physical acceptance separate and follow the existing hardware and pump safety workflow for any later authorized hardware task.
+Use `python scripts/ci/check.py quick` for focused development and the repository's standard or full levels at the appropriate integration or release boundary. Use `scripts/mqtt/test-broker.sh` and require a broker for tests making broker claims. Do not use a real Hub's broker or database. Keep physical acceptance separate and follow the existing hardware and pump safety workflow for any later authorized hardware task.
 
 ### Suggested change-impact summary
 

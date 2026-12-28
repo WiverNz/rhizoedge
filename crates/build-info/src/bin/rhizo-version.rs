@@ -1,5 +1,5 @@
 //! Prints the version a build of this checkout reports, for Docker builds,
-//! which have no `.git`: `RHIZO_BUILD_VERSION=$(./scripts/version.sh)`.
+//! which have no `.git`: `RHIZO_BUILD_VERSION=$(./scripts/release/version.sh)`.
 
 fn main() -> std::process::ExitCode {
     let here = std::env::current_dir().unwrap_or_default();

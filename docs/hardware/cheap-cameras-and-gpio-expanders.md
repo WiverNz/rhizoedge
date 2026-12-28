@@ -101,7 +101,7 @@ topics and the camera fields of the status, which are empty without a camera.
 is linked, and nextest then reports "Access is denied". The active antivirus
 is Kaspersky (Windows Defender is not running); the file's sibling test
 binaries stay, and the same test passes under WSL
-(`python scripts/wsl.py cargo test -p rhizo-storage --test restart_reason`).
+(`python scripts/dev/wsl.py cargo test -p rhizo-storage --test restart_reason`).
 The antivirus is not changed from here. If the owner wants the Windows run
 clean, a Kaspersky exclusion for `D:\Projects\rhizoedge\target` is their
 decision.

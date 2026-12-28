@@ -49,7 +49,7 @@ A Node without a valid clock cannot check certificate dates. Decide this case ex
 ## Verification
 
 ```bash
-./scripts/test-broker.sh
+./scripts/mqtt/test-broker.sh
 ```
 
 ## Tests required

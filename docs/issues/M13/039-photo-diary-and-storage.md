@@ -9,5 +9,5 @@
 - [x] `GET /plants/{id}/diary` merges manual and camera photos with watering, lamp runs, notes and setting changes for 1-3660 days.
 - [x] The plant page shows the diary, compares two photos and plays a timelapse.
 - [x] Retention in days, a storage limit (oldest camera pictures first, never a cover photo), manual photos kept unless turned off; space in use shown.
-- [x] The backup procedure honours `photo_settings.in_backup` (`scripts/hub-backup.py`, `scripts/test_hub_backup.py`).
+- [x] The backup procedure honours `photo_settings.in_backup` (`scripts/database/hub-backup.py`, `scripts/tests/test_hub_backup.py`).
 - [ ] A timelapse file export.

@@ -46,7 +46,7 @@ developer / CI
      │     → mosquitto, node-simulator, rhizo-hub, cloud-api, postgres
      │     → curl localhost:8080/api/v1/overview
      │
-     └─ ./scripts/run-scenarios.sh
+     └─ ./scripts/ci/run-scenarios.sh
            → brings the accelerated topology up and waits on its health gates
            → scenario-runner drives and asserts every scenario
            → exit 0 = the system works
@@ -95,10 +95,10 @@ developer / CI
 docker compose -f deploy/docker-compose.yml up --build
 
 # whole suite
-./scripts/run-scenarios.sh
+./scripts/ci/run-scenarios.sh
 
 # one scenario
-./scripts/run-scenarios.sh --scenario scenario_cloud_outage_recovery
+./scripts/ci/run-scenarios.sh --scenario scenario_cloud_outage_recovery
 
 # reset
 docker compose -f deploy/docker-compose.yml down -v

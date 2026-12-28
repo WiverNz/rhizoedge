@@ -352,7 +352,7 @@ def check(start, env, work):
 def run():
     OUT.mkdir(parents=True, exist_ok=True)
     root = sp.check_output(["wsl", "-e", "wslpath", str(ROOT)], text=True).strip()
-    broker = sp.Popen(["wsl", "-e", "bash", "-lc", 'cd "$1" && ./scripts/test-broker.sh bash -c \'echo "$MQTT_PORT $RHIZO_TEST_BROKER_CONTAINER"; read -r done\'', "_", root],
+    broker = sp.Popen(["wsl", "-e", "bash", "-lc", 'cd "$1" && ./scripts/mqtt/test-broker.sh bash -c \'echo "$MQTT_PORT $RHIZO_TEST_BROKER_CONTAINER"; read -r done\'', "_", root],
                       stdin=sp.PIPE, stdout=sp.PIPE, text=True)
     processes = []
     try:

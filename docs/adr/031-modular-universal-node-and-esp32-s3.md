@@ -130,7 +130,7 @@ esp32-camera. Adding the DVP backend later is one `CameraBackend` impl.
   The feature is allowed only with a profile that declares a camera group;
   any other combination is a `compile_error!`.
 - Images for the C3, C6 and RP2350 boards do not change size because of the
-  camera. CI compares the ESP32-C3 image size with `scripts/firmware-size.py`
+  camera. CI compares the ESP32-C3 image size with `scripts/firmware/firmware-size.py`
   before and after.
 - An image built with `camera` still runs without a camera: `provision
   camera off` (the default) claims nothing and builds no driver.

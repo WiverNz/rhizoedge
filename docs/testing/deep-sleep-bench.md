@@ -23,16 +23,16 @@ over serial are in the [firmware README](../../firmware/README.md#periodic-deep-
 ## Run
 
 ```bash
-./scripts/sleep_cycles.py --node <id> set 30
-./scripts/sleep_cycles.py --node <id> watch --cycles 5 --json local/evidence/sleep-30s.json
-./scripts/sleep_cycles.py --node <id> set continuous
+./scripts/diagnostics/sleep_cycles.py --node <id> set 30
+./scripts/diagnostics/sleep_cycles.py --node <id> watch --cycles 5 --json local/evidence/sleep-30s.json
+./scripts/diagnostics/sleep_cycles.py --node <id> set continuous
 ```
 
 `watch` prints each cycle as it ends and exits 0 only if every one passed. For
 the long intervals leave the node alone and ask afterwards:
 
 ```bash
-./scripts/sleep_cycles.py --node <id> report --minutes 720 --json local/evidence/sleep-60min.json
+./scripts/diagnostics/sleep_cycles.py --node <id> report --minutes 720 --json local/evidence/sleep-60min.json
 ```
 
 | Interval | `set` | Cycles | Takes about | Move on when |

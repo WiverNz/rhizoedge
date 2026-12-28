@@ -225,7 +225,7 @@ Both SQLite and PostgreSQL use forward-only numbered migrations
 
   Prototype tags (`v0.1.x`) are not such a release: they serve one installation,
   the owner's bench, which is aligned with an edited baseline by
-  `scripts/addobjects.py` instead of being recreated
+  `scripts/database/addobjects.py` instead of being recreated
   ([ADR-004](../adr/004-sqlite-hub-persistence-model.md), "Migrations",
   amended 2026-12-27). The first release meant for another installation ends
   this exception.

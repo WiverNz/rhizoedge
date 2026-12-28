@@ -477,7 +477,7 @@ ties the prefix `suspected_` to an unconfirmed verification.
 
 **Where the prototype rule ends (2026-12-27).** The tags `v0.1.x` are prototype
 releases of one installation: the owner's bench, whose database is aligned with
-an edited baseline by `scripts/addobjects.py` after a backup and a rehearsal on a
+an edited baseline by `scripts/database/addobjects.py` after a backup and a rehearsal on a
 copy ([local bench](../operations/local-bench.md#update)). No other installation
 is supported, so no upgrade path from an older `0001` checksum exists or is
 promised; an unknown database is refused by `sqlx` and left unchanged. The rule

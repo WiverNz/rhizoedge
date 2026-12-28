@@ -74,7 +74,7 @@ Read only the component and failure/time/offline contracts relevant to the chang
   checks. Verify physical wiring, polarity, supply voltages, logic levels and
   isolation before power. Inventory is not proof of actual connections.
 - Use the RIGOL DHO814 ([runbook](docs/hardware/rigol-dho814.md),
-  `scripts/dho814.sh`) for new scope measurements; PicoScope 2205A tooling is
+  `scripts/rigol/dho814.sh`) for new scope measurements; PicoScope 2205A tooling is
   the backup. Instrument checks never close a HIL/safety criterion.
 - During bench measurements the owner's hands are on the probes. Never ask the
   owner to type while holding probes or doing a physical action ("hold and write
@@ -148,7 +148,7 @@ Rhizo Edge may become a commercial product. The rules are in
   the photographer, check the licence, who uploaded it, whether the camera data fits and
   whether somebody disputes it. If a doubt remains, use the neutral placeholder.
 - Register every graphic file before you use it: source, author, exact licence, date,
-  changes, evidence, sha256. Then run `scripts/assets.py --write`. A passing check says that
+  changes, evidence, sha256. Then run `scripts/ui/assets.py --write`. A passing check says that
   the metadata is complete, not that the licence is valid.
 - Show the credit where the licence asks for it, and store pictures locally. No picture,
   icon or font is loaded from the internet or embedded as `data:`.
@@ -222,10 +222,10 @@ realistic failures. Use real Mosquitto/SQLite for integration claims; enable
 `RHIZO_REQUIRE_BROKER=1` for selected broker tests so absence is not a pass.
 Use the separate `firmware/node-app` host suite for firmware application logic.
 Never test against a broker or database that a real Hub uses. Run broker tests
-through `scripts/test-broker.sh`, which starts a throwaway one. There is no
+through `scripts/mqtt/test-broker.sh`, which starts a throwaway one. There is no
 default broker address, and tests create their own databases.
 
-Check at the level the change needs, with `python scripts/check.py LEVEL` on
+Check at the level the change needs, with `python scripts/ci/check.py LEVEL` on
 Windows or in WSL ([levels](docs/testing/local-development.md#16-check-levels-and-build-speed)):
 
 - `quick` by default, while working: tests of the changed packages and of the
@@ -251,7 +251,7 @@ in shards of their own projects (`RHIZO_SCENARIO_SHARDS=3`). Never skip, retry o
 loosen a test to make a level faster, least of all safety and pump tests; a test
 that fails only in parallel has a race to fix, as a precondition it did not
 require. A file a crate reads outside its folder goes into `EMBEDDED` in
-`scripts/check.py` (`scripts/test_check.py` checks it). Do not edit a script
+`scripts/ci/check.py` (`scripts/tests/test_check.py` checks it). Do not edit a script
 while it runs: Bash reads it as it goes.
 
 Do not routinely rerun full suites, mutation campaigns, endurance/HIL matrices
@@ -269,10 +269,10 @@ pinned and local inventory/instructions untracked. Do not bulk regenerate issues
 Builds once filled 700 GB of the WSL disk, because a 5 GB toolchain folder was part of
 every Docker build. Clean up after yourself as part of the task.
 
-- `scripts/check.py` runs `scripts/disk.py --auto` once a day: in a build folder above 30 GB it
+- `scripts/ci/check.py` runs `scripts/dev/disk.py --auto` once a day: in a build folder above 30 GB it
   removes units of abandoned build configurations, then incremental data unused for two days,
   never what the next build reuses; it trims the Docker build cache to 30 GB, nothing else.
-  After a series of builds run `python scripts/disk.py` (or `scripts/disk.sh`), and `--clean`
+  After a series of builds run `python scripts/dev/disk.py` (or `scripts/dev/disk.sh`), and `--clean`
   when it warns. It keeps running containers, images in use, volumes and evidence. Do not clear
   caches after every task: a cold host build costs a minute, an ESP32 one six.
 - Remove what a task created once it is done: extra image tags such as `before-x`, test
@@ -299,9 +299,9 @@ every Docker build. Clean up after yourself as part of the task.
   port. On Windows a port of WSL belongs to `wslrelay.exe`; stopping it cuts every forwarded
   port, the Node's path to the broker included.
 - A change to the Hub, the Cloud API or the interface is finished only when it runs on the
-  bench: `python scripts/bench-deploy.py deploy` rebuilds and restarts exactly the images whose
+  bench: `python scripts/bench/bench-deploy.py deploy` rebuilds and restarts exactly the images whose
   source changed (the interface is the `dashboard` image, not part of the Hub), and
-  `python scripts/bench-deploy.py check` must then report every image `ok`. Check the result
+  `python scripts/bench/bench-deploy.py check` must then report every image `ok`. Check the result
   in the running dashboard on <http://127.0.0.1:18081>, not only in tests. A schema change still
   follows [local bench](docs/operations/local-bench.md#update).
 
@@ -313,7 +313,7 @@ Every shell, Python and PowerShell script under `scripts/` must reach Git as `10
 
 - The pre-commit hook `.githooks/pre-commit` sets `100755` on those scripts in every
   commit. Enable it once per clone with `git config core.hooksPath .githooks`.
-- `python scripts/check.py quick` runs `scripts/exec-bit.py` whenever a script changed:
+- `python scripts/ci/check.py quick` runs `scripts/ci/exec-bit.py` whenever a script changed:
   it fails for a script that Git records as `100644`, and notes when the hook is off.
 - A commit command handed to the owner still adds a new script with
   `git add --chmod=+x <script>`, and a tracked one with `git update-index --chmod=+x <script>`.
@@ -322,8 +322,8 @@ A new `.sh` that is only sourced still needs a `#!/usr/bin/env bash` line for sh
 
 A new crate in an existing Cargo workspace writes `version.workspace = true`, and the
 release script bumps it by itself. A new Cargo workspace goes into `WORKSPACES` in
-`scripts/release.py`, as does any other file that must carry the release number
-([releases](docs/operations/releases.md#making-a-release)); `scripts/test_release.py` checks both.
+`scripts/release/release.py`, as does any other file that must carry the release number
+([releases](docs/operations/releases.md#making-a-release)); `scripts/tests/test_release.py` checks both.
 
 Read-only Git inspection and requested working-tree edits are allowed. Preserve unrelated user changes. Unless the user explicitly requests it, do not run `git commit`, `git push`, `git tag`, `git rebase`, `git reset --hard`, `git cherry-pick`, force-push, create a PR/release, or rewrite history.
 
@@ -384,9 +384,9 @@ and marks. The owner never has to type "done" or a value the meter already sent.
    (`POST /api/instruments/p4390/series` with `source {kind, id, revision}`,
    `step`, the contacts the owner confirmed in `from`/`to`, `power` of the bench
    and `probed` for the voltage at the probed contacts); the bridge must run
-   (`python scripts/bench-dmm.py status`). Start it on a stable reading, not
+   (`python scripts/bench/bench-dmm.py status`). Start it on a stable reading, not
    on the first changed frame: frames while the selector moves are transients.
-4. Run `python scripts/bench-wait.py <slug> --step N [--action M]` in the
+4. Run `python scripts/bench/bench-wait.py <slug> --step N [--action M]` in the
    background. The owner finishes the action and presses Space or "Done"; the
    command ends and prints the mark as JSON (exit 0; 3 on timeout). It uses
    Bench Wiring's long-poll `.../progress/wait` and skips marks set by agents.

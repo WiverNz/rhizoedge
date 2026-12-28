@@ -974,7 +974,7 @@ impl Cli {
 
     /// The environment variable holding this Node's broker password.
     ///
-    /// The convention `.env.example` and `scripts/gen-mosquitto-passwd.sh`
+    /// The convention `.env.example` and `scripts/mqtt/gen-mosquitto-passwd.sh`
     /// already use: [`NodeId::password_env_var`].
     #[must_use]
     pub fn password_env_var(&self) -> String {

@@ -43,7 +43,7 @@ const CHUNK: usize = 4096;
 /// thread lives only for the check. The log line after it gives the margin.
 const VERIFY_STACK: usize = 48 * 1024;
 
-/// Git commit and build time, set by `scripts/firmware-release.py`.
+/// Git commit and build time, set by `scripts/firmware/firmware-release.py`.
 pub const GIT_COMMIT: Option<&str> = option_env!("RHIZO_FIRMWARE_COMMIT");
 /// See [`GIT_COMMIT`].
 pub const BUILT_AT: Option<&str> = option_env!("RHIZO_FIRMWARE_BUILT_AT");

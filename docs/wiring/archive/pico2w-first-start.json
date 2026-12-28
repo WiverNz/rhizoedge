@@ -131,8 +131,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "The Node's own broker account in .env (NODE_IDS and its RHIZO_<ID>_PASSWORD), then python3 scripts/broker-accounts.py apply --reload in WSL (checks the new passwd on a throwaway broker, rolls back on failure); then provision node-id, wifi, mqtt and commit on the console. Input is not echoed; nothing secret is printed.",
-        "ru": "Собственная учётная запись Узла в брокере в .env (NODE_IDS и RHIZO_<ID>_PASSWORD), затем python3 scripts/broker-accounts.py apply --reload в WSL (проверяет новый passwd на временном брокере, при ошибке откатывает); затем provision node-id, wifi, mqtt и commit в консоли. Ввод не отображается, секреты не выводятся."
+        "en": "The Node's own broker account in .env (NODE_IDS and its RHIZO_<ID>_PASSWORD), then python3 scripts/mqtt/broker-accounts.py apply --reload in WSL (checks the new passwd on a throwaway broker, rolls back on failure); then provision node-id, wifi, mqtt and commit on the console. Input is not echoed; nothing secret is printed.",
+        "ru": "Собственная учётная запись Узла в брокере в .env (NODE_IDS и RHIZO_<ID>_PASSWORD), затем python3 scripts/mqtt/broker-accounts.py apply --reload в WSL (проверяет новый passwd на временном брокере, при ошибке откатывает); затем provision node-id, wifi, mqtt и commit в консоли. Ввод не отображается, секреты не выводятся."
       },
       "expected": {
         "en": "After the restart: wifi up, mqtt session up, clock synchronised from the Hub.",

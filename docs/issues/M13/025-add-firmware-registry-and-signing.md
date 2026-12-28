@@ -67,7 +67,7 @@ deploy/docker-compose.yml
 ## Progress, 2026-12-24
 
 Implemented and software-verified ([operation](../../operations/firmware-updates.md)):
-`crates/firmware` (manifest, both signatures, install rules), `scripts/firmware-release.py`
+`crates/firmware` (manifest, both signatures, install rules), `scripts/firmware/firmware-release.py`
 (OpenSSL keys and signing, build, package, import), the Hub registry (`crates/hub/src/firmware.rs`,
 `POST/GET /api/v1/firmware`, `DELETE /api/v1/firmware/{id}`) and the download on the
 Node-facing listener. Development keys were made on 2026-12-24 in `local/secrets/firmware/`.

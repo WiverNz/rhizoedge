@@ -17,7 +17,7 @@ Provide a Mosquitto configuration enforcing authentication and per-Node topic is
 
 - `mosquitto.conf` with `allow_anonymous false`
 - An ACL file: `pattern readwrite rhizo/v1/nodes/%u/#` plus a broad `rhizo-hub` user
-- `scripts/gen-mosquitto-passwd.sh` generating the password file from `.env`
+- `scripts/mqtt/gen-mosquitto-passwd.sh` generating the password file from `.env`
 - Persistence and logging configuration
 
 ## Non-goals
@@ -72,6 +72,6 @@ mosquitto_pub -h localhost -u node-01 -P "$P1" -t 'rhizo/v1/nodes/node-02/teleme
 ```text
 deploy/mosquitto/mosquitto.conf
 deploy/mosquitto/aclfile
-scripts/gen-mosquitto-passwd.sh
+scripts/mqtt/gen-mosquitto-passwd.sh
 .gitignore
 ```

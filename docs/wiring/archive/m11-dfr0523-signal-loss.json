@@ -1439,8 +1439,8 @@
             "ru": "Подключите Node к WSL"
           },
           "instruction": {
-            "en": "Run scripts\\esp-wsl-attach.ps1 in Windows if Claude does not see the board. If it finds two boards, stop and send its output.",
-            "ru": "Если Claude не видит плату, запустите в Windows scripts\\esp-wsl-attach.ps1. Если он нашёл две платы, остановитесь и пришлите вывод."
+            "en": "Run scripts\\firmware\\esp-wsl-attach.ps1 in Windows if Claude does not see the board. If it finds two boards, stop and send its output.",
+            "ru": "Если Claude не видит плату, запустите в Windows scripts\\firmware\\esp-wsl-attach.ps1. Если он нашёл две платы, остановитесь и пришлите вывод."
           },
           "expected": {
             "en": "/dev/ttyUSB0 is back.",

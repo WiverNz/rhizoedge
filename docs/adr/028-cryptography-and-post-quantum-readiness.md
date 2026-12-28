@@ -106,7 +106,7 @@ image has no TLS yet. Hybrid TLS on the Nodes waits for their libraries.
    start. Only the local Compose files set it. Done.
 4. **One bearer token for every Cloud API route** under `/api/v1`. It is 256
    random bits from the OS generator, compared in constant time with `subtle`,
-   kept only in ignored files, and rotated by `scripts/cloud_token.py --rotate`.
+   kept only in ignored files, and rotated by `scripts/dev/cloud_token.py --rotate`.
    A refused token (401 or 403) keeps data waiting instead of setting it aside.
    Done. Per-Hub credentials or mutual TLS come with several Hubs (M14-015).
 5. **Firmware manifests carry a list of signatures.** Each entry has an

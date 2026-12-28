@@ -108,7 +108,7 @@ here.
 cargo nextest run -p rhizo-board-resources -p rhizo-hub -p node-simulator -p rhizo-domain -p rhizo-mqtt-contract
 cd firmware/node-app && cargo test
 cd firmware/rp2350-node && cargo build --release --features board-pico2w
-python scripts/esp-flash.py build      # in WSL; builds, does not flash
+python scripts/firmware/esp-flash.py build      # in WSL; builds, does not flash
 cd ui/rhizo-ui && cargo test && trunk build
 ```
 

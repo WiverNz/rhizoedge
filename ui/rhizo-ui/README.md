@@ -248,8 +248,8 @@ With the existing Rhizo Edge stack running, open a WSL terminal at the
 repository root. Stop a running demo with Ctrl+C first. Both use port 18081.
 
 ```bash
-bash scripts/telemetry.sh start
-bash scripts/telemetry.sh status
+bash scripts/ui/telemetry.sh start
+bash scripts/ui/telemetry.sh status
 ```
 
 Open <http://127.0.0.1:18081/>. The first start builds the release WASM bundle
@@ -257,10 +257,10 @@ in Docker on Linux x86-64. Later starts reuse the image. No host Trunk or open
 terminal is needed. Run these commands individually as needed.
 
 ```bash
-bash scripts/telemetry.sh logs     # follow until Ctrl+C
-bash scripts/telemetry.sh restart
-bash scripts/telemetry.sh rebuild  # after UI or proxy changes
-bash scripts/telemetry.sh stop
+bash scripts/ui/telemetry.sh logs     # follow until Ctrl+C
+bash scripts/ui/telemetry.sh restart
+bash scripts/ui/telemetry.sh rebuild  # after UI or proxy changes
+bash scripts/ui/telemetry.sh stop
 ```
 
 [Compose](../../deploy/docker-compose.telemetry.yml) manages only Caddy and
@@ -310,7 +310,7 @@ the dashboard. Use the instructions for the daemon that already owns Hub.
   enable your distribution. Switching Docker engines does not transfer the
   existing network or database.
 
-After sign-in check `bash scripts/telemetry.sh status` and the upstream URL.
+After sign-in check `bash scripts/ui/telemetry.sh status` and the upstream URL.
 To use the isolated demo instead, stop the persistent dashboard first and
 start it again after exiting the demo.
 
@@ -457,7 +457,7 @@ python -X utf8 ui/rhizo-ui/tests/windows_languages.py
 
 The hardware pages have their own test. It starts a broker, a Hub, the proxy and simulated
 Nodes on other ports, so it touches no real Hub or Node, and takes about 3.5 minutes.
-Run it from WSL, or from Windows with `python scripts/wsl.py ui/rhizo-ui/tests/hardware.sh`:
+Run it from WSL, or from Windows with `python scripts/dev/wsl.py ui/rhizo-ui/tests/hardware.sh`:
 
 ```bash
 bash ui/rhizo-ui/tests/hardware.sh

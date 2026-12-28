@@ -31,7 +31,7 @@ committed.
 
 ```bash
 cp .env.example .env               # replace every change-me-* placeholder
-./scripts/gen-mosquitto-passwd.sh  # generates deploy/mosquitto/passwd
+./scripts/mqtt/gen-mosquitto-passwd.sh  # generates deploy/mosquitto/passwd
 docker compose -f deploy/docker-compose.yml up --build -d
 ```
 
@@ -39,7 +39,7 @@ For a throwaway topology - a development machine, or CI - the first step has a
 shortcut that fills every placeholder with random bytes:
 
 ```bash
-./scripts/gen-dev-env.sh           # writes .env; refuses to clobber an existing one
+./scripts/dev/gen-dev-env.sh           # writes .env; refuses to clobber an existing one
 ```
 
 There are **seven** placeholders, not one: the Hub's broker password, the same
@@ -61,7 +61,7 @@ Check the broker is up, authenticating, and enforcing its ACLs:
 
 ```bash
 docker compose -f deploy/docker-compose.yml ps        # expect (healthy)
-./scripts/verify-mosquitto-acls.sh                    # expect 8 passed, 0 failed
+./scripts/mqtt/verify-mosquitto-acls.sh                    # expect 8 passed, 0 failed
 ```
 
 `verify-mosquitto-acls.sh` asserts what
@@ -107,7 +107,7 @@ computer. Start, stop, update, back up and restore it with
 [the bench runbook](../operations/local-bench.md); in short:
 
 ```bash
-python scripts/cloud_token.py      # once: token and database password, never printed
+python scripts/dev/cloud_token.py      # once: token and database password, never printed
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml up -d hub
 ```
 
@@ -371,12 +371,12 @@ The full catalogue is in
 
 ## 9. Tests
 
-Day to day, let `scripts/check.py` pick the tests for what changed
+Day to day, let `scripts/ci/check.py` pick the tests for what changed
 ([§16](#16-check-levels-and-build-speed)):
 
 ```bash
-python scripts/check.py quick       # while working
-python scripts/check.py standard    # before a commit
+python scripts/ci/check.py quick       # while working
+python scripts/ci/check.py standard    # before a commit
 ```
 
 By hand:
@@ -396,7 +396,7 @@ Hub, which would store everything they publish. This starts a throwaway broker
 with the repository's accounts and ACLs, runs the command and removes it:
 
 ```bash
-./scripts/test-broker.sh cargo test -p rhizo-hub --test integration -- --test-threads=1
+./scripts/mqtt/test-broker.sh cargo test -p rhizo-hub --test integration -- --test-threads=1
 ```
 
 `cargo test safety_` is the command that answers "are the invariants still
@@ -654,12 +654,12 @@ The suite takes about 570 s under that and 532 s on a real runner - close
 enough that a scenario which passes here will pass there.
 
 **Read the script's exit status, never a tally scraped from the log.**
-`./scripts/run-scenarios.sh | tail -n` returns *`tail`'s* status, so a piped run
+`./scripts/ci/run-scenarios.sh | tail -n` returns *`tail`'s* status, so a piped run
 reports success while a scenario has failed, and `grep -c PASSED` over a
 truncated tail undercounts. The reliable form is:
 
 ```bash
-./scripts/run-scenarios.sh > /tmp/scen.log 2>&1; echo "exit=$?"
+./scripts/ci/run-scenarios.sh > /tmp/scen.log 2>&1; echo "exit=$?"
 grep -cE 'PASSED$' /tmp/scen.log        # expect 41
 ```
 
@@ -678,17 +678,17 @@ Docker daemon stays in WSL.
 `espup` (`--targets all --std`), `ldproxy`, `espflash`, Python with `pyserial`
 and Playwright, Git Bash, PowerShell 7, and `docker` as a wrapper that runs
 `wsl.exe -d Ubuntu --exec docker`. WSL: add these lines to `~/.zshenv` (zsh) and
-`~/.profile` (bash, and `scripts/wsl.py`). They put `scripts/wsl-bin` first in
+`~/.profile` (bash, and `scripts/dev/wsl.py`). They put `scripts/wsl-bin` first in
 `PATH`, whose `cargo` builds this checkout in `~/.cache/rhizo-target` on the ext4
 disk of WSL, never in `target/`, where Windows builds. The ESP32 image keeps
 `firmware/esp32-node/target`, which `esp-flash.sh` flashes.
 
 ```sh
 export RHIZO_ROOT=/mnt/d/Projects/rhizoedge
-[ -f "$RHIZO_ROOT/scripts/wsl-env.sh" ] && . "$RHIZO_ROOT/scripts/wsl-env.sh"
+[ -f "$RHIZO_ROOT/scripts/dev/wsl-env.sh" ] && . "$RHIZO_ROOT/scripts/dev/wsl-env.sh"
 ```
 
-`scripts/disk.py` (or `disk.sh`) reports and trims that folder with the same 30 GB limit.
+`scripts/dev/disk.py` (or `disk.sh`) reports and trims that folder with the same 30 GB limit.
 
 **Windows** (Git Bash or PowerShell, from the repository root):
 
@@ -697,17 +697,17 @@ cargo test --workspace --all-features --locked
 (cd firmware/node-app && cargo test --all-features --locked)
 (cd ui/rhizo-ui && trunk build --release)      # browser checks: README "Windows Chrome regression"
 cargo run -p rhizo-docscheck
-python scripts/assets.py
-python scripts/esp-flash.py build             # ESP32-C3 image in D:\rzt-fw, tools in %USERPROFILE%\.espressif
-python scripts/esp-flash.py backup NAME       # flash, restore, restore-nvs: as esp-flash.sh
-python scripts/wsl.py scripts/test-broker.sh cargo test -p rhizo-hub --test integration
+python scripts/ui/assets.py
+python scripts/firmware/esp-flash.py build             # ESP32-C3 image in D:\rzt-fw, tools in %USERPROFILE%\.espressif
+python scripts/firmware/esp-flash.py backup NAME       # flash, restore, restore-nvs: as esp-flash.sh
+python scripts/dev/wsl.py scripts/mqtt/test-broker.sh cargo test -p rhizo-hub --test integration
 ```
 
 Use `python`, not `python3` or `py`, which may start another Python. `bash` in
 the Windows `PATH` can be WSL's; Git Bash is `C:\Program Files\Git\bin\bash.exe`.
 
-**WSL** works as before: `./scripts/esp-flash.sh`, `./scripts/esp-status.sh`,
-cargo, docscheck. Linux only, started from Windows with `scripts/wsl.py`: the
+**WSL** works as before: `./scripts/firmware/esp-flash.sh`, `./scripts/firmware/esp-status.sh`,
+cargo, docscheck. Linux only, started from Windows with `scripts/dev/wsl.py`: the
 Docker scenarios and broker tests (`run-scenarios.sh`, `test-broker.sh`,
 `verify-mosquitto-acls.sh`, `telemetry.sh`), `disk.sh`, the credential scripts,
 `ui/rhizo-ui/tests/hardware.sh`, and the PicoScope and DHO814 tools.
@@ -735,7 +735,7 @@ target folder on its own ext4 disk was fastest for cold builds and tests
 
 ## 16. Check levels and build speed
 
-`scripts/check.py` picks the checks from what Git shows as changed
+`scripts/ci/check.py` picks the checks from what Git shows as changed
 (uncommitted, or `--base REF` for a branch) and runs groups with separate build
 folders in parallel. Same commands on Windows (`python`) and in WSL (`python3`):
 
@@ -743,7 +743,7 @@ folders in parallel. Same commands on Windows (`python`) and in WSL (`python3`):
 | --- | --- | --- |
 | `quick` | while working | fmt and tests of the changed packages and of every package that uses them; node-app when a crate it builds from changed; the image or app whose own sources changed; Trunk for interface files; docscheck for docs; the test of a changed script |
 | `standard` | before a commit | as quick, plus clippy `-D warnings`, doc tests, `--all-features`; node-app with clippy and `no_std`; the ESP32 and RP2350 images when they or a crate they build from changed; Compose config; all script tests |
-| `full` | before a release or an architectural change | every component: the above for everything, release Trunk build, browser checks against a local server (`scripts/serve_dist.py`), Tauri, shellcheck, actionlint, the Docker scenarios in three shards, a disk report |
+| `full` | before a release or an architectural change | every component: the above for everything, release Trunk build, browser checks against a local server (`scripts/ui/serve_dist.py`), Tauri, shellcheck, actionlint, the Docker scenarios in three shards, a disk report |
 | `hardware` | only for board or Hub page work | read-only board status and `hardware.sh`; flashing, restore and pump checks stay manual ([firmware/README.md](../../firmware/README.md)) |
 
 `--dry-run` prints the plan; `--changed PATH...` plans for those paths instead
@@ -751,7 +751,7 @@ of what Git shows. What changed counts staged, unstaged, untracked and deleted
 files and both sides of a rename. Reverse dependencies come from `cargo
 metadata`; the other workspaces' path dependencies from their `Cargo.toml`;
 files a crate reads outside its folder from `EMBEDDED`, which
-`scripts/test_check.py` compares with every `include_str!` and test path.
+`scripts/tests/test_check.py` compares with every `include_str!` and test path.
 Root configuration (`Cargo.toml`, `Cargo.lock`, `.cargo/`, `.sqlx/`, the
 toolchain, `.config/nextest.toml`) selects the whole workspace. A missing tool
 (Trunk, Playwright, nextest, Docker) is a SKIP in the summary, not a pass. A
@@ -801,9 +801,10 @@ change makes a row deliberately slower or faster.
 by path in two places only: the End-to-end workflow runs for everything
 `.dockerignore` lets into the images plus the scripts it runs, and the ESP32
 images build when `firmware/` or a host crate they build from (`mqtt-contract`,
-`policy`, `build-info`) changed. `scripts/test_check.py` fails when either list
-falls behind. Script tests are all `scripts/test_*.py` on Linux and Windows,
-shellcheck fails on warnings (`-S warning`, as `check.py`), and the interface
+`policy`, `build-info`) changed. `scripts/tests/test_check.py` fails when either list
+falls behind. CI runs the Python tests in `scripts/tests/` on both platforms,
+the Bash tests on Linux and the PowerShell tests on Windows.
+ShellCheck fails on warnings (`-S warning`, as `check.py`), and the interface
 workspace has its own job (tests and the release Trunk build).
 
 - `crates/build-info` watched `.git/index`, which its own `git status`
@@ -823,7 +824,7 @@ workspace has its own job (tests and the release Trunk build).
 - rust-analyzer checks in `target/rust-analyzer` (`rust-analyzer.toml`): in
   `target/` it held the build lock and kept proc-macro DLLs open.
 
-**Docker scenarios.** `RHIZO_SCENARIO_SHARDS=3 ./scripts/run-scenarios.sh`
+**Docker scenarios.** `RHIZO_SCENARIO_SHARDS=3 ./scripts/ci/run-scenarios.sh`
 (what `check.py full` runs) starts three topologies at once, projects
 `rhizo-e2e`, `rhizo-e2e-2` and `rhizo-e2e-3` with their own network, volumes,
 broker, Hub database and PostgreSQL (`deploy/docker-compose.shard.yml`), and
@@ -852,7 +853,7 @@ release target, so they would be evicted and refilled).
 
 **Caches.** Build folders are limited to 30 GB each and the Docker build cache
 to 30 GB (`builder.gc` in WSL's `/etc/docker/daemon.json`, plus
-`scripts/disk.py`). `check.py` runs `disk.py --auto` once a day. Above the limit
+`scripts/dev/disk.py`). `check.py` runs `disk.py --auto` once a day. Above the limit
 it removes, oldest first, the units of abandoned build configurations: a unit
 whose crate has a newer build made another way (compiler, profile, flags,
 Cargo configuration), where that way is the newest for no crate at all. Build
@@ -863,5 +864,5 @@ a current unit: a dependency is built once and looks old for ever, yet the next
 build needs it. Tested: a folder with an abandoned and a current profile lost
 5.7 GB, and afterwards a rebuild took 0.3 s and a Hub edit 2.9 s. When what is in
 use is above the limit, it says so; `disk.py --clean` then also drops
-incremental data and the compose projects' old images. `scripts/test_disk.py`
+incremental data and the compose projects' old images. `scripts/tests/test_disk.py`
 covers these rules.

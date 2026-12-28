@@ -68,5 +68,5 @@ cargo run -p rhizo-provision -- list
 
 ```text
 crates/provision/src/main.rs
-scripts/gen-mosquitto-passwd.sh
+scripts/mqtt/gen-mosquitto-passwd.sh
 ```

@@ -12,8 +12,8 @@
 //!
 //! ```bash
 //! cp .env.example .env
-//! ./scripts/gen-mosquitto-passwd.sh
-//! ./scripts/test-broker.sh cargo test -p node-simulator --test integration
+//! ./scripts/mqtt/gen-mosquitto-passwd.sh
+//! ./scripts/mqtt/test-broker.sh cargo test -p node-simulator --test integration
 //! ```
 //!
 //! The script starts a throwaway broker and names it in `RHIZO_TEST_BROKER`.
@@ -155,7 +155,7 @@ fn skip(test_name: &str, reason: &str, required: bool) -> Option<TestBroker> {
     );
     eprintln!(
         "SKIPPING {test_name}: {reason}.\n  \
-         Run it with a throwaway broker: ./scripts/test-broker.sh cargo test ...\n  \
+         Run it with a throwaway broker: ./scripts/mqtt/test-broker.sh cargo test ...\n  \
          Set RHIZO_REQUIRE_BROKER=1 to make this a failure instead."
     );
     None

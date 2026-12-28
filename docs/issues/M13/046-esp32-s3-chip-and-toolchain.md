@@ -11,7 +11,7 @@ See the [hardware analysis](../../hardware/esp32-s3-universal-node.md) and the [
 ## Acceptance criteria
 
 - [x] `build.rs` knows `esp32s3` with `xtensa-esp32s3-espidf`; every S3 profile is reserved with the blocker message
-- [ ] Xtensa `esp` toolchain pinned at or above MSRV 1.101.0 and used by `scripts/esp-flash.py` for S3 profiles
+- [ ] Xtensa `esp` toolchain pinned at or above MSRV 1.101.0 and used by `scripts/firmware/esp-flash.py` for S3 profiles
 - [x] `sdkconfig.defaults.esp32s3` prepared (octal PSRAM, USB Serial/JTAG console, partition table)
 - [x] `partitions-8mb.csv` (2 x 3.5 MB) and `partitions-16mb.csv` (2 x 6 MB, spare 3.7 MB) prepared, documented before any flash
 - [x] ADR-007 amended
@@ -31,7 +31,7 @@ pass Clippy on `nightly-2026-10-19` (2026-12-25), and the C3 runs on the bench
 Conditions for lifting the restriction:
 
 - [ ] An esp-rs/rust-build Xtensa release at or above 1.101.0 is published.
-- [ ] It is pinned and used by `scripts/esp-flash.py` for S3 profiles (the open
+- [ ] It is pinned and used by `scripts/firmware/esp-flash.py` for S3 profiles (the open
       criterion above).
 - [ ] A minimal `xtensa-esp32s3-espidf` image builds with `--locked`, without
       lowering the MSRV and without `--ignore-rust-version`.

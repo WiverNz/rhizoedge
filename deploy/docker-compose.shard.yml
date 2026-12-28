@@ -1,4 +1,4 @@
-# Overlay for the second and later shards of `scripts/run-scenarios.sh`
+# Overlay for the second and later shards of `scripts/ci/run-scenarios.sh`
 # (RHIZO_SCENARIO_SHARDS). Each shard is a project of its own, rhizo-e2e-N, with
 # its own network, volumes, broker, Hub database and PostgreSQL, so scenarios of
 # different shards share nothing but the images.

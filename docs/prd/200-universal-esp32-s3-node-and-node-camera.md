@@ -82,7 +82,7 @@ probe, the pump, the lights and the other sensors, as optional Components.
 | ID | Requirement |
 | --- | --- |
 | F-200-01 | ESP32-S3 chip in `firmware/esp32-node`: target `xtensa-esp32s3-espidf`, `MCU=esp32s3`, `build.rs` chip table, pinned Xtensa toolchain meeting MSRV 1.101.0, `sdkconfig.defaults.esp32s3` (octal PSRAM, 8 MB flash, USB Serial/JTAG console, the asserted watchdog, brownout and rollback settings) |
-| F-200-02 | `partitions-8mb.csv` with two 3.5 MB slots and NVS for every ESP32-S3 board; rollback bootloader written by `scripts/esp-flash.sh` / `esp-flash.py` for the ESP32-S3 |
+| F-200-02 | `partitions-8mb.csv` with two 3.5 MB slots and NVS for every ESP32-S3 board; rollback bootloader written by `scripts/firmware/esp-flash.sh` / `esp-flash.py` for the ESP32-S3 |
 | F-200-03 | Board profiles `board-xiao-esp32s3`, `board-xiao-esp32s3-sense` and `board-firebeetle2-esp32s3`, with the pin plans of the hardware document, chip guards, the exclusivity checks and `board_isolation.rs` coverage (I2C handed up) |
 | F-200-04 | Every existing driver runs on the ESP32-S3 boards unchanged: SEN0601 and SEN0641 on RS485, SHT45, VEML7700, INA260, SEN0575 and the OLED on I2C, the DFR0523 pump, the DFR0457 lights, the contacts |
 | F-200-05 | Resource allocator in `node-app`: each profile's resource table and alternative groups, each Component's claims (pins, LEDC, UART, I2C port and addresses, Modbus addresses, camera interface, GDMA, SPI, PSRAM, internal RAM), refused at `provision` with both claimants named, re-checked at boot |
@@ -104,7 +104,7 @@ probe, the pump, the lights and the other sensors, as optional Components.
 | F-200-21 | Simulator camera Node: a simulated Node with a `camera` Component, generated pictures (no third-party photos), daily schedule at time scale, faults `camera_fault`, `upload_interrupted`, `storage_full`, `offline` (MQTT loss), and the whole grant and upload path against a real Hub |
 | F-200-22 | Hardware Catalog entries for the three boards and the XIAO Sense camera expansion, support `implemented` and `simulator_tested` only, own text, no vendor photos |
 | F-200-23 | Bring-up instructions for both boards: flashing, provisioning, camera check, Wi-Fi, first picture, power measurement (M13-054, M13-055) |
-| F-200-24 | `scripts/check.py` and CI: ESP32-S3 images at `standard` when ESP32-S3 or camera files change, always at `full`; a CI matrix line per profile; the C3 size comparison; the build cache bounded (section "Build cache") |
+| F-200-24 | `scripts/ci/check.py` and CI: ESP32-S3 images at `standard` when ESP32-S3 or camera files change, always at `full`; a CI matrix line per profile; the C3 size comparison; the build cache bounded (section "Build cache") |
 
 ## Out of scope in this pass
 
@@ -126,7 +126,7 @@ its checks. File names are where the code goes.
    `.cargo/config.toml` target section for `xtensa-esp32s3-espidf`;
    `sdkconfig.defaults.esp32s3` and its selection through
    `ESP_IDF_SDKCONFIG_DEFAULTS`; `partitions-8mb.csv` and the flash size
-   switch in `espflash.toml` or the flash script; `scripts/esp-flash.py`
+   switch in `espflash.toml` or the flash script; `scripts/firmware/esp-flash.py`
    `--board` for the S3 profiles with the `esp` toolchain; ADR-007 amendment.
    Check: an empty-profile S3 build fails with the guard message.
 2. **Allocator** (M13-047, host): `firmware/node-app/src/resources.rs` with
@@ -155,7 +155,7 @@ its checks. File names are where the code goes.
    grants table, rate limits, storage through `api::photos::process` and
    `camera::cut`), MQTT handlers for `camera/captured`, `camera_node`
    provider, `cameras.component_id`, `camera_grants` and `camera_captures`
-   tables in `0001_initial.sql` (and `scripts/addobjects.py` for the bench),
+   tables in `0001_initial.sql` (and `scripts/database/addobjects.py` for the bench),
    settings `ingest.bind`, `ingest.trusted_lan`.
 7. **Timeline, quality, light context** (M13-051): quality metrics stored per
    photo, events `camera_picture_missed`, `camera_picture_dark`,
@@ -196,7 +196,7 @@ directory per MCU and component set grow the cache. Rules:
 - One `.embuild` for every ESP image (already `--targets all`).
 - The ESP32-S3 images build only when their files change (`standard`) and at
   `full`; `quick` never builds an image.
-- `scripts/disk.py` reports the ESP target directories; the implementation
+- `scripts/dev/disk.py` reports the ESP target directories; the implementation
   removes the S3 `target` subdirectories of intermediate builds it no longer
   needs (`cargo clean -p esp32-node --target ...` for debug builds), never
   the shared `.embuild`.

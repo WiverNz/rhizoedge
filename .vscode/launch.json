@@ -7,8 +7,8 @@
   //
   // Before the first launch:
   //
-  //   1. ./scripts/gen-dev-env.sh      (or cp .env.example .env and fill it in)
-  //   2. ./scripts/gen-mosquitto-passwd.sh
+  //   1. ./scripts/dev/gen-dev-env.sh      (or cp .env.example .env and fill it in)
+  //   2. ./scripts/mqtt/gen-mosquitto-passwd.sh
   //
   // The broker is started for you: every configuration that needs it has the
   // "Mosquitto: up" task as its `preLaunchTask`. The first two steps are not

@@ -135,7 +135,7 @@ Activation at the next bench maintenance, not for this alone:
 1. Check the hardware status script and that no dose is running; the pump is
    off.
 2. If Home Assistant will be used, add `HOMEASSISTANT_MQTT_PASSWORD` to `.env`.
-3. In WSL: `python3 scripts/broker-accounts.py apply --reload` (with the
+3. In WSL: `python3 scripts/mqtt/broker-accounts.py apply --reload` (with the
    owner's approval). It tests the new passwd on a throwaway broker, backs up
    and writes the file in place, reloads with HUP inside the container, checks
    every login and rolls back on any failure. Never `docker kill -s HUP`: it
@@ -144,7 +144,7 @@ Activation at the next bench maintenance, not for this alone:
 4. Confirm: the Hub stays `mqtt: subscribed` in `/health/ready`, the real Node
    keeps publishing telemetry, and the broker log shows the reload without
    errors. A copy of the throwaway check:
-   `MOSQUITTO_PASSWD_FILE=<passwd with homeassistant> HOMEASSISTANT_MQTT_PASSWORD=... ./scripts/test-broker.sh ./scripts/verify-mosquitto-acls.sh`
+   `MOSQUITTO_PASSWD_FILE=<passwd with homeassistant> HOMEASSISTANT_MQTT_PASSWORD=... ./scripts/mqtt/test-broker.sh ./scripts/mqtt/verify-mosquitto-acls.sh`
    never touches the bench broker.
 5. If anything is wrong, restore the previous `aclfile` from Git and reload
    again with `docker exec rhizo-edge-mosquitto-1 kill -HUP 1`.
@@ -157,7 +157,7 @@ commands. Off by default.
 
 1. Give Home Assistant its own broker account. The repository ACL has a
    read-only `homeassistant` user; add its password with
-   `scripts/gen-mosquitto-passwd.sh` and reload the broker.
+   `scripts/mqtt/gen-mosquitto-passwd.sh` and reload the broker.
 2. In Home Assistant, add the MQTT integration with that account and the
    discovery prefix (default `homeassistant`).
 3. Enable Home Assistant in Delivery settings and save.

@@ -30,7 +30,7 @@ Know what the DFR0523 does when the Node fails during a dose.
 
 ## Implementation notes
 
-An example next to `firmware/esp32-node/examples/oled_probe.rs`, without Wi-Fi. It must not open or write NVS, so settings and the daily total stay. The wiring of series 1-10 stays as it is, the driver runs from the 5.95 V adapter. Run it after series 1-10, then flash the Node firmware back with `scripts/esp-flash.sh flash` and check the soil readings. Forward stops by itself after a fixed time.
+An example next to `firmware/esp32-node/examples/oled_probe.rs`, without Wi-Fi. It must not open or write NVS, so settings and the daily total stay. The wiring of series 1-10 stays as it is, the driver runs from the 5.95 V adapter. Run it after series 1-10, then flash the Node firmware back with `scripts/firmware/esp-flash.sh flash` and check the soil readings. Forward stops by itself after a fixed time.
 
 ## Acceptance criteria
 

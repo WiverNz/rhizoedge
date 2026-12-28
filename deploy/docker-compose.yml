@@ -43,7 +43,7 @@ services:
     env_file:
       - path: ../.env
         required: false
-      # The token the Cloud asks for with plant photos (scripts/cloud_token.py).
+      # The token the Cloud asks for with plant photos (scripts/dev/cloud_token.py).
       - path: ../local/secrets/cloud.env
         required: false
     environment:
@@ -155,7 +155,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # The photo token, made by scripts/cloud_token.py; nothing else from .env.
+    # The photo token, made by scripts/dev/cloud_token.py; nothing else from .env.
     env_file:
       - path: ../local/secrets/cloud.env
         required: false

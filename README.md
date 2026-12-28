@@ -111,7 +111,7 @@ No hardware needed: one broker, one Hub, one simulated Node.
 
 ```bash
 cp .env.example .env                    # then replace every placeholder
-./scripts/gen-mosquitto-passwd.sh
+./scripts/mqtt/gen-mosquitto-passwd.sh
 docker compose -f deploy/docker-compose.yml up -d --wait mosquitto
 ```
 
@@ -125,12 +125,13 @@ cargo run -p node-simulator -- --node-id node-01 --broker mqtt://localhost:1883 
 The Node dries ten simulated minutes per second, and the Hub answers on
 `http://localhost:8080` (`curl -s localhost:8080/api/v1/nodes`). For the
 dashboard on top, see the [dashboard guide](ui/rhizo-ui/README.md); for the
-whole software system verified in one command, `./scripts/run-scenarios.sh`.
+whole software system verified in one command, `./scripts/ci/run-scenarios.sh`.
 
 | Guide | For |
 | --- | --- |
+| [Scripts by task](scripts/README.md) | Find a tool for firmware, the bench, MQTT, testing or releases |
 | [Local development](docs/testing/local-development.md) | VS Code presets, faults, MQTT, the database, checks before a change |
-| [Local bench](docs/operations/local-bench.md) | The real Node with its Hub, Cloud and dashboard; `scripts/bench-deploy.py` |
+| [Local bench](docs/operations/local-bench.md) | The real Node with its Hub, Cloud and dashboard; `scripts/bench/bench-deploy.py` |
 | [Firmware updates](docs/operations/firmware-updates.md) | Build, sign and install Node firmware over Wi-Fi |
 | [Firmware README](firmware/README.md) | Building and flashing the ESP32 image over USB |
 | [Releases](docs/operations/releases.md) | Release numbers and which version runs where |

@@ -67,12 +67,12 @@ Choices made while building it. The decisions above stand.
 - **The update record is a separate NVS key** (`ota_record`), so an older image that
   rewrites its stored state cannot drop it (decision 7).
 - **Release number** = build time in minutes since 2026-01-01, set by
-  `scripts/firmware-release.py`; security epoch 1.
+  `scripts/firmware/firmware-release.py`; security epoch 1.
 - **Rollback by request** returns once to the image this Node confirmed before. Any
   other downgrade needs USB until the signed permit of decision 6 exists.
 - **Image size:** `std` is built without backtraces and the release profile uses
   LTO with one codegen unit: 1,685,376 bytes, 14.3 % of a slot free (2026-12-24).
-- **Signing** is offline with OpenSSL (`scripts/firmware-release.py`); development keys
+- **Signing** is offline with OpenSSL (`scripts/firmware/firmware-release.py`); development keys
   in `local/secrets/firmware/`, public keys in `crates/firmware/keys/trust.json`.
 
 Not yet done: everything that needs a board (rollback, power cuts, the pump output

@@ -46,20 +46,25 @@ jobs:
       # version, and the runner's preinstalled rustup honours it.
       - name: Check release versions
         run: |
-          ./scripts/release.sh --check
-          ./scripts/test-node-accounts.sh
-      # Every `scripts/test_*.py`, as `check.py standard` runs them, so a new
+          ./scripts/release/release.sh --check
+      - name: Bash script tests
+        run: |
+          for test in scripts/tests/test-*.sh; do
+            echo "== $test"
+            "$test"
+          done
+      # Every `scripts/tests/test_*.py`, as `check.py standard` runs them, so a new
       # test cannot be left out of the gate by forgetting to list it here.
       - name: Script tests
         run: |
           set -euo pipefail
-          for test in scripts/test_*.py; do
+          for test in scripts/tests/test_*.py; do
             echo "== $test"
             python3 "$test"
           done
       # Every graphic file needs a registered source and an allowed licence.
       - name: Check the licences of pictures and fonts
-        run: python3 scripts/assets.py
+        run: python3 scripts/ui/assets.py
       - name: Validate planning artefacts
         run: cargo run -p rhizo-docscheck
 
@@ -169,8 +174,8 @@ jobs:
       - name: Generate credentials and start Mosquitto
         run: |
           set -euo pipefail
-          ./scripts/gen-dev-env.sh
-          ./scripts/gen-mosquitto-passwd.sh
+          ./scripts/dev/gen-dev-env.sh
+          ./scripts/mqtt/gen-mosquitto-passwd.sh
           docker compose -f deploy/docker-compose.yml up -d --wait mosquitto
 
       - name: Broker-backed tests
@@ -223,7 +228,9 @@ jobs:
       # The same severity as `check.py standard`: warnings fail, style notes do
       # not. shellcheck is preinstalled on the runner.
       - name: shellcheck
-        run: shellcheck -S warning scripts/*.sh ui/rhizo-ui/tests/*.sh deploy/*.sh
+        run: |
+          shopt -s globstar
+          shellcheck -S warning scripts/**/*.sh ui/rhizo-ui/tests/*.sh deploy/*.sh
 
   # The firmware application logic, on the host toolchain.
   #
@@ -424,9 +431,17 @@ jobs:
 
       # The scripts a Windows developer runs natively: flashing against a stub
       # espflash (ACL of the backup included), the file lock, the release plan.
+      - name: PowerShell script tests (Windows)
+        shell: powershell
+        run: |
+          foreach ($test in Get-ChildItem scripts/tests/test-*.ps1) {
+            Write-Host "== $test"
+            & $test.FullName
+            if (-not $?) { exit 1 }
+          }
       - name: Python script tests (Windows)
         run: |
-          for test in scripts/test_*.py; do
+          for test in scripts/tests/test_*.py; do
             echo "== $test"
             python "$test"
           done
@@ -489,7 +504,7 @@ jobs:
           fi
           # The host crates that firmware/ names by path, build-dependencies
           # included (build-info stamps the version): the same inputs as
-          # `check.py`. `scripts/test_check.py` fails if this list falls behind.
+          # `check.py`. `scripts/tests/test_check.py` fails if this list falls behind.
           if grep -qE '^(firmware/|crates/mqtt-contract/|crates/policy/|crates/board-resources/|crates/build-info/|crates/firmware/|[.]github/workflows/ci[.]yml)' /tmp/changed; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
@@ -577,7 +592,7 @@ jobs:
       - name: The image leaves room in its slot
         if: steps.changed.outputs.run == 'true'
         run: >-
-          python3 scripts/firmware-size.py
+          python3 scripts/firmware/firmware-size.py
           firmware/esp32-node/target/${{ matrix.target }}/release/esp32-node
 
       - name: cargo clippy

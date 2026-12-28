@@ -32,7 +32,7 @@ use crate::{ImageDigest, Running, TrustStore};
 pub const STATE_SCHEMA: u16 = 1;
 /// Security epoch of images built from this source.
 pub const SECURITY_EPOCH: u32 = 1;
-/// The release number baked in by `scripts/firmware-release.py`; 0 for a build
+/// The release number baked in by `scripts/firmware/firmware-release.py`; 0 for a build
 /// without it, which any signed release replaces.
 pub const FIRMWARE_RELEASE: u32 = parse_release(option_env!("RHIZO_FIRMWARE_RELEASE"));
 /// How long the new image may take to pass its self-test.

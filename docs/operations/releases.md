@@ -15,11 +15,11 @@ Use Git and Python 3.11+ from a checkout with the relevant tags. Preview a
 patch, minor, major or explicit higher X.Y.Z release with either command.
 
 ```bash
-./scripts/release.sh minor --dry-run
+./scripts/release/release.sh minor --dry-run
 ```
 
 ```powershell
-.\scripts\release.ps1 minor -DryRun
+.\scripts\release\release.ps1 minor -DryRun
 ```
 
 Omit the bump for a patch. Use `--check` or `-Check` alone to check consistency
@@ -33,23 +33,23 @@ inspect Git status and history before retrying. Build and deploy from the tag
 separately ([local bench](local-bench.md#update)). Existing processes and
 flashed Nodes keep their previous versions until updated.
 
-**When to change the release scripts.** `scripts/release.py` finds every local
+**When to change the release scripts.** `scripts/release/release.py` finds every local
 package through the Cargo files of the workspaces in `WORKSPACES`. A new crate
 in an existing workspace (such as `crates/board-resources`, 2026-12-26) needs
 no change if it writes `version.workspace = true`; its entries in every lockfile
 that uses it are bumped with the others. Change `WORKSPACES` when a new Cargo
 workspace appears, and teach the script any other file that must carry the
-release number. `scripts/test_release.py` fails in both cases.
+release number. `scripts/tests/test_release.py` fails in both cases.
 
 ### Firmware with the release
 
 ```powershell
-.\scripts\release.ps1 minor -Push -Firmware
+.\scripts\release\release.ps1 minor -Push -Firmware
 ```
 
 `--firmware` (`-Firmware`) adds one step after the tag (and after `--push`): it
 builds the image of every board whose Nodes take updates over Wi-Fi
-(`FIRMWARE_BOARDS` in `scripts/release.py`: `devkitm1` for the ESP32-C3-DevKitM-1
+(`FIRMWARE_BOARDS` in `scripts/release/release.py`: `devkitm1` for the ESP32-C3-DevKitM-1
 and `pico2w` for the Pico 2 W) on the tag commit, signs each and imports it into
 the bench Hub (`RHIZO_HUB_URL`, default `http://127.0.0.1:8089`). The tree is
 clean there, so the images and the Firmware page show the clean version, for
@@ -81,17 +81,17 @@ every binary. Docker builds have no `.git`, so pass the version in;
 without it they report `X.Y.Z-dev.unknown`, never a release:
 
 ```bash
-RHIZO_BUILD_VERSION=$(./scripts/version.sh) docker compose -f deploy/docker-compose.yml build hub
-RHIZO_BUILD_VERSION=$(./scripts/version.sh) docker compose -f deploy/docker-compose.telemetry.yml build
+RHIZO_BUILD_VERSION=$(./scripts/release/version.sh) docker compose -f deploy/docker-compose.yml build hub
+RHIZO_BUILD_VERSION=$(./scripts/release/version.sh) docker compose -f deploy/docker-compose.telemetry.yml build
 ```
 
 ```powershell
-$env:RHIZO_BUILD_VERSION = .\scripts\version.ps1
+$env:RHIZO_BUILD_VERSION = .\scripts\release\version.ps1
 ```
 
 A value for another release fails the build. Firmware and local Cargo builds
 read Git directly; flashed Nodes report `rhizo-node-<version>`. Firmware
-packages built by `scripts/firmware-release.py` also carry a release number and
+packages built by `scripts/firmware/firmware-release.py` also carry a release number and
 `<commit>-dirty.<hash of the changes>` for uncommitted work.
 
 ## Which version runs where
@@ -104,5 +104,5 @@ packages built by `scripts/firmware-release.py` also carry a release number and
 - Check startup logs for the Hub, Cloud, simulator and firmware. Host binaries
   also accept `--version`. The simulator exposes `firmware_version` on
   `GET /sim/state` and in MQTT status.
-- `python scripts/bench-deploy.py check` says whether the images on the bench
+- `python scripts/bench/bench-deploy.py check` says whether the images on the bench
   were built from the current working tree.

@@ -34,9 +34,9 @@ HTTP on `localhost:8765`.
   `local/esp.env`, comma-separated). The meter cable (serial `0001`, plain
   CP2102) is excluded by name and reported under `ignored_bridges`. With two
   boards plugged in they refuse to guess until `ESP_USB_SERIAL` names one. The
-  rule lives in `scripts/esp-wsl-common.ps1` (Windows) and `scripts/esp-usb.sh`
-  (Linux); `esp-flash.py` uses those. Tests: `scripts/test-esp-bridge-role.ps1`,
-  `scripts/test-esp-usb.sh`.
+  rule lives in `scripts/firmware/esp-wsl-common.ps1` (Windows) and `scripts/firmware/esp-usb.sh`
+  (Linux); `esp-flash.py` uses those. Tests: `scripts/tests/test-esp-bridge-role.ps1`,
+  `scripts/tests/test-esp-usb.sh`.
 
 ## Protocol
 
@@ -156,12 +156,12 @@ bridge runs, record through the Bench Wiring API below.
 ### Running the bridge with the bench
 
 ```sh
-python scripts/bench-dmm.py start    # release build, copy to local/bin, start; no-op if it runs
-python scripts/bench-dmm.py status   # process, lock, Bench Wiring state (exit 3 if not running)
-python scripts/bench-dmm.py stop     # ends only the process it started, tells Bench Wiring
+python scripts/bench/bench-dmm.py start    # release build, copy to local/bin, start; no-op if it runs
+python scripts/bench/bench-dmm.py status   # process, lock, Bench Wiring state (exit 3 if not running)
+python scripts/bench/bench-dmm.py stop     # ends only the process it started, tells Bench Wiring
 ```
 
-`python scripts/bench-deploy.py check` prints the bridge line;
+`python scripts/bench/bench-deploy.py check` prints the bridge line;
 `bench-deploy.py deploy` starts it when the meter cable is plugged in
 (`--no-dmm` to skip). The bridge runs from `local/bin/bench-dmm.exe`, so
 building the working tree never meets a locked executable. Its log is

@@ -7,14 +7,14 @@
   "version": "2.0.0",
   "tasks": [
     {
-      // The components a change touches: scripts/check.py, see
+      // The components a change touches: scripts/ci/check.py, see
       // docs/testing/local-development.md. Quick while working, standard
       // before a commit.
       "label": "check: quick",
       "type": "process",
       "command": "python",
       "linux": { "command": "python3" },
-      "args": ["scripts/check.py", "quick"],
+      "args": ["scripts/ci/check.py", "quick"],
       "problemMatcher": ["$rustc"],
       "group": "test"
     },
@@ -23,7 +23,7 @@
       "type": "process",
       "command": "python",
       "linux": { "command": "python3" },
-      "args": ["scripts/check.py", "standard"],
+      "args": ["scripts/ci/check.py", "standard"],
       "problemMatcher": ["$rustc"],
       "group": "test"
     },

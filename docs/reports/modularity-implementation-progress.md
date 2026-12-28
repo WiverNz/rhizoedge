@@ -51,7 +51,7 @@ that proved less than they claimed. All were real and are fixed.
 | --- | --- | --- |
 | P1-01 A load cell change was four writes | `scale::save_settings`: the stored cell is read in the transaction, and the new unit, the settings and the `replaced` history entry are one write; two saves are serialised by the write lock | `a_load_cell_change_is_one_write` (refused history: nothing stands; two saves at once: one new unit) |
 | P1-02 A webhook address and its secret could come from different saves | Secrets are written per settings revision (`<name>.r<n>`) before the settings that name it are committed, unchanged ones carried forward; `Settings.secrets_revision` is set by the Hub only; a worker reads the secrets of the revision of the settings it loaded (`delivery::secret_for`); one older revision stays for a send in flight. Revision 0 is the plain file name, so secrets saved before keep working | `settings_and_secrets_change_together` (old pair, new pair, failed commit keeps the stored pair, client revision ignored) |
-| P2-01 The browser tests' catalog lost 274 keys; the CSS check named one file | `tests/catalog.py` reads `src/features/*/messages.json` too (3,066 keys per language); `scripts/test_ui_catalog.py` holds it to the sources `build.rs` reads; `feature_styles_are_scoped` finds every feature's `style.css`, its `index.html` link and its page scope on disk | both pass |
+| P2-01 The browser tests' catalog lost 274 keys; the CSS check named one file | `tests/catalog.py` reads `src/features/*/messages.json` too (3,066 keys per language); `scripts/tests/test_ui_catalog.py` holds it to the sources `build.rs` reads; `feature_styles_are_scoped` finds every feature's `style.css`, its `index.html` link and its page scope on disk | both pass |
 | P2-02 Provider lists outside the registry | `Provider` declares its secret file, request field and re-addressing; the settings save derives the secrets revision and the cancellation from `CHANNELS`; the UI's test buttons come from the Hub's `channels` (labels `notice_test_<channel>`). Settings fields, validation and forms stay per channel for their credentials; `every_channel_is_registered_once` keeps its own expected list on purpose (an independent expectation) | notify suite |
 | P2-03 A simulator group needed more places | `groups!` declares a group's variant, name and `ALL` place once; `group_specs` takes switched groups' sensors from their row; the resource order is the row's `after_kits` | simulator 481 incl. fixture drift |
 | P2-05 Model resolution | Accepted as is: one query per operation; `Models::get` resolves in memory each call (no storage), and a successful Apply loads once for the work and once for the answer | - |
@@ -79,7 +79,7 @@ architectural item were done in one batch at the owner's request.
 | MOD-12 | Switched groups' wiring and sensor in their rows | simulator 481 incl. fixture drift |
 | MOD-16 | Words with the declaration; `notify/nodes.rs`, `plants.rs`, `cameras.rs` | notify suite, `no_provider_names_a_rule` |
 | MOD-17 | Worker startup from `CHANNELS` (`Build` per provider) | notify suite incl. hung-provider isolation |
-| MOD-18 | `test_ci_builds_every_release_board_with_its_target`, `scripts/test_wiring_catalog.py` (run by `check.py` when walkthroughs or the catalog change) | both pass |
+| MOD-18 | `test_ci_builds_every_release_board_with_its_target`, `scripts/tests/test_wiring_catalog.py` (run by `check.py` when walkthroughs or the catalog change) | both pass |
 
 ### Change locality of representative extensions
 
@@ -437,15 +437,15 @@ kinds showed as unknown in the generic Measurements panel.
   before the shared layers (origin guard, change log, 64 KiB body limit, metrics, CORS,
   timeout), as the observer router already did. Other families can follow the same pattern
   one at a time; `server.rs` still holds the rest.
-- `scripts/dashboard_exposure.py`: reads every `.route("...")` of the Hub's non-test source
+- `scripts/ui/dashboard_exposure.py`: reads every `.route("...")` of the Hub's non-test source
   (test-only modules skipped) and the imported matchers of `ui/rhizo-ui/Caddyfile`, and says
-  whether Caddy forwards a method and path. `python scripts/dashboard_exposure.py` lists them.
-- `scripts/test_dashboard_exposure.py`: `EXPOSED` is the reviewed matrix, one row per Hub
+  whether Caddy forwards a method and path. `python scripts/ui/dashboard_exposure.py` lists them.
+- `scripts/tests/test_dashboard_exposure.py`: `EXPOSED` is the reviewed matrix, one row per Hub
   route (164) with a sample path and the methods Caddy forwards (empty is internal). A new
   route, a removed route, or a matcher that widens or narrows exposure fails. Internal routes
   (metrics, health, audit, ingest, offline policy, quarantine) are checked for every method.
   The baseline is the exposure at `9f2e2a0`; it was the same before and after the scale move.
-- `scripts/check.py`: runs that test whenever the Caddyfile or `crates/hub/src/` changes.
+- `scripts/ci/check.py`: runs that test whenever the Caddyfile or `crates/hub/src/` changes.
 - Rust test `merged_feature_routes_keep_the_shared_layers`: a foreign-origin write to a moved
   route is 403, an oversize body 413, a read 200.
 - Note: Caddy forwards some methods the Hub does not serve (for example `PUT /api/v1/cameras`);
@@ -626,7 +626,7 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 `docs/protocol/versioning-policy.md` §4.
 
 - Supported databases: one, the owner's bench. `v0.1.x` tags are prototype releases of that
-  installation; it is aligned with an edited `0001_initial.sql` by `scripts/addobjects.py`
+  installation; it is aligned with an edited `0001_initial.sql` by `scripts/database/addobjects.py`
   after a backup and a rehearsal on a copy (done for MOD-11 on 2026-12-27). Unknown starting
   states are refused by `sqlx` without changes.
 - The exception ends with the first release meant for another installation; then
@@ -674,7 +674,7 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 - Test `every_rule_has_an_id_and_words_everywhere`: unique ids, words in four languages for
   outgoing messages, and `notice_<id>` in the four UI catalogs (base and feature files; a
   feature file other than `energy.json` must be added to the test when one holds notices).
-  `scripts/check.py` lists `ui/rhizo-ui/src/locales/` as read by `rhizo-hub`.
+  `scripts/ci/check.py` lists `ui/rhizo-ui/src/locales/` as read by `rhizo-hub`.
 - A new rule is now: one `rules!` line, its evidence where the feature lives, its words in
   `delivery::label` and the UI catalogs; the test names whatever is missing.
 - Step 2 (2026-12-28): the power and energy rules (`power.energy_low`, `node.wake_failures`,
@@ -705,40 +705,40 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 
 - Protocol reference: contract test `the_protocol_reference_lists_every_kind` reads the
   §5.1 table of `docs/protocol/mqtt-v1.md` and requires every `KNOWN_KINDS` kind with its
-  canonical unit, and no row for a kind the contract does not know. `scripts/check.py`
+  canonical unit, and no row for a kind the contract does not know. `scripts/ci/check.py`
   lists the file as read by `rhizo-mqtt-contract`.
-- Board tooling: `scripts/test_firmware_boards.py` checks that every board of
+- Board tooling: `scripts/tests/test_firmware_boards.py` checks that every board of
   `firmware-release.py` `BOARDS` is in `boards::ALL` with the same chip and a `board-*`
   feature of its platform manifest, and that every table board without a release image is
   named with its reason (the three ESP32-S3 boards, M13-046). `check.py` runs it when the
   board table or a firmware manifest changes. CI selection was not changed.
-- Change impact: `python scripts/change-impact.py [BASE]` prints changed paths by the
+- Change impact: `python scripts/ci/change-impact.py [BASE]` prints changed paths by the
   audit's categories, packages, central hotspots, and whether the schema or the protocol
-  reference changed. Advisory, never fails; tested by `scripts/test_change_impact.py`.
+  reference changed. Advisory, never fails; tested by `scripts/tests/test_change_impact.py`.
 - Scenario catalog (2026-12-28): the 42 scenario implementations moved out of
   `crates/scenarios/src/scenarios/mod.rs` (4,716 lines) into family modules `telemetry`,
   `watering`, `restart`, `cloud`, `isolation`, `reconciliation`, `battery`, `demo` (pure
   move, each function now `pub(super)`). `mod.rs` keeps `Scenario`, shared helpers and
   constants, the one catalogue (names and order checked identical against the old file),
-  `select` and the tests. Verified with `python scripts/check.py full`: 48 ok, Docker
+  `select` and the tests. Verified with `python scripts/ci/check.py full`: 48 ok, Docker
   scenario suite in three shards 468.8 s.
 - Done in the completion batch: generated walkthrough consistency against the catalog
-  (`scripts/test_wiring_catalog.py`).
+  (`scripts/tests/test_wiring_catalog.py`).
 
 ## Verification log
 
 | Date | Scope | Command | Result |
 | --- | --- | --- | --- |
-| 2026-12-27 | MOD-01, MOD-02 | `python scripts/check.py quick` | 6 ok (nextest, node-app, Trunk, UI tests, fmt, docscheck) |
+| 2026-12-27 | MOD-01, MOD-02 | `python scripts/ci/check.py quick` | 6 ok (nextest, node-app, Trunk, UI tests, fmt, docscheck) |
 | 2026-12-27 | MOD-03 | `cargo nextest run -p rhizo-hub scales` | 6 passed |
 | 2026-12-27 | MOD-04 | `cargo nextest run -p rhizo-hub matrix`, node-app `cargo test --lib` | 10 passed, 1 passed |
-| 2026-12-27 | MOD-01 to MOD-05 | `python scripts/check.py standard` | 13 ok (clippy, nextest, doc tests, node-app incl. `no_std`, ESP32-C3 and RP2350 images, Trunk) |
-| 2026-12-27 | MOD-01 to MOD-07 | `python scripts/check.py standard` | 13 ok |
-| 2026-12-27 | MOD-01 to MOD-07 | `python scripts/bench-deploy.py deploy` and `check` | hub, cloud-api, dashboard, wiring-sync `ok`; live `/api/v1/nodes` lists 34 kinds; plan view serves `drivers` and `load_cells`; Measurements panel renders |
-| 2026-12-27 | MOD-08 | `cargo nextest run -p rhizo-hub`, `python scripts/test_dashboard_exposure.py` | 573 passed, 5 passed |
-| 2026-12-27 | MOD-08, MOD-09 | `python scripts/check.py standard` | 33 ok, incl. browser tests `windows_interaction`, `windows_languages`, `windows_offline`; two stale `windows_interaction.py` assertions updated to the text `ec9c0f4` introduced |
+| 2026-12-27 | MOD-01 to MOD-05 | `python scripts/ci/check.py standard` | 13 ok (clippy, nextest, doc tests, node-app incl. `no_std`, ESP32-C3 and RP2350 images, Trunk) |
+| 2026-12-27 | MOD-01 to MOD-07 | `python scripts/ci/check.py standard` | 13 ok |
+| 2026-12-27 | MOD-01 to MOD-07 | `python scripts/bench/bench-deploy.py deploy` and `check` | hub, cloud-api, dashboard, wiring-sync `ok`; live `/api/v1/nodes` lists 34 kinds; plan view serves `drivers` and `load_cells`; Measurements panel renders |
+| 2026-12-27 | MOD-08 | `cargo nextest run -p rhizo-hub`, `python scripts/tests/test_dashboard_exposure.py` | 573 passed, 5 passed |
+| 2026-12-27 | MOD-08, MOD-09 | `python scripts/ci/check.py standard` | 33 ok, incl. browser tests `windows_interaction`, `windows_languages`, `windows_offline`; two stale `windows_interaction.py` assertions updated to the text `ec9c0f4` introduced |
 | 2026-12-27 | MOD-08, MOD-09 | `bench-deploy.py deploy` and `check` | all `ok`; `/api/v1/scales` 200 through Caddy; both stylesheets served; Energy page shows its texts |
-| 2026-12-27 | MOD-10 | `python scripts/check.py standard` | 39 ok (node-app clippy, tests, `no_std`, ESP32-C3 and RP2350 images) |
+| 2026-12-27 | MOD-10 | `python scripts/ci/check.py standard` | 39 ok (node-app clippy, tests, `no_std`, ESP32-C3 and RP2350 images) |
 | 2026-12-27 | MOD-11 | `cargo nextest run -p rhizo-hub`, `cargo clippy -p rhizo-hub --all-targets -D warnings` | 573 passed, clean |
 | 2026-12-27 | MOD-11 step 2 | `cargo nextest -p rhizo-hub`, `-p rhizo-storage`, `check.py standard` | 575, 129 passed; standard 5 ok |
 | 2026-12-27 | MOD-11 step 2 | bench schema update and deploy | see MOD-11 section; all images `ok` |
@@ -749,10 +749,10 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-27 | MOD-16 | Hub nextest 574, clippy clean, `test_check.py`, bench deploy | ok; live journal catalog lists 41 rules |
 | 2026-12-27 | MOD-17 | Hub nextest 575, clippy clean, UI tests 70, `check.py standard` 34 ok, bench deploy | ok; live `channels` served |
 | 2026-12-27 | MOD-18 | contract test, new script tests, `check.py standard` | 38 ok (all script tests, exec-bit) |
-| 2026-12-28 | MOD-18 scenario split (and everything before) | `python scripts/check.py full` | 48 ok, incl. Docker scenarios (3 shards), full browser suite, Tauri, both firmware images |
+| 2026-12-28 | MOD-18 scenario split (and everything before) | `python scripts/ci/check.py full` | 48 ok, incl. Docker scenarios (3 shards), full browser suite, Tauri, both firmware images |
 | 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
 | 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
-| 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
+| 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/ci/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
 | 2026-12-28 | Ninth review fixes | targeted tests per change; `check.py standard -j 2` (41 ok), every broker test under nextest (62 passed), Docker scenario suite alone (42 of 42), bench deploy and `check` (all `ok`); live: notification settings read as secrets revision 0, the three test buttons come from the Hub's channel list | all passed; no schema change, nothing flashed |
 | 2026-12-28 | Eighth review and completion batch | targeted tests per change; `check.py full -j 2` (46 ok; node-app conformance failed until its simulator opted into `--armed-at-start`, fixed; one Docker scenario, `rolling_cap_across_midnight`, refused with `clock_unsynced` under the parallel gate's load at 3600x time); then alone: the Docker scenario suite 42 of 42, node-app all, `no_std`; every broker test under nextest (62 passed); browser checks `two_editors`, `apply_after_refusal`; bench deploy (the dashboard image needed the removed `styles/` COPY dropped) and `check` all `ok`; live dashboard: energy overview, a Node's energy page and rain gauges render with their menu places | all passed; the first `full` run was stopped by Claude Code for low memory and rerun with two jobs |
 | 2026-12-28 | Seventh review fixes | targeted tests per change and mutation checks of the new ones; at the end: `check.py standard` (17 ok), every broker test under nextest in WSL (62 passed, the new `mqtt-broker` group), browser checks `two_editors` and `apply_after_refusal`, bench schema change (backup `hub.sqlite.20261228T144048Z.bak`, rehearsal, `addobjects.py`: `node_config_versions` +1 column, rows unchanged), deploy and `check` (all `ok`); ESP32-C3 `node-579814` updated over Wi-Fi (release 520799, confirmed), Pico 2 W `node-86d3d4` loaded over USB with picotool: both online on the new image, the Pico ignored the retained version after boot and stayed disarmed | all passed; the no-stored-configuration path is host- and broker-tested only (erasing a board's state also erases its Wi-Fi provisioning) |

@@ -155,34 +155,34 @@ VID:PID. Neither historical Pico BUSID `5-1` nor ESP BUSIDs are permanent.
 
 | Script | Role |
 | --- | --- |
-| [`picoscope-status.sh`](../../scripts/picoscope-status.sh) | Preferred WSL readiness check through Windows API |
-| [`picoscope-capture.sh`](../../scripts/picoscope-capture.sh) | WSL capture entry point |
-| [`picoscope_cli.py`](../../scripts/picoscope_cli.py) | Arguments, stale Linux worker/lock checks, evidence paths, native invocation |
-| [`picoscope-windows.ps1`](../../scripts/picoscope-windows.ps1) | Bounded native supervisor and worker orchestration |
-| [`PicoScopeWindows.cs`](../../scripts/PicoScopeWindows.cs) | Real ps2000 calls, scaling, raw samples and pulse analysis |
-| [`picoscope-status.ps1`](../../scripts/picoscope-status.ps1) | Native Windows readiness; `-OwnershipOnly` only discovers USB state |
-| [`picoscope-wsl-common.ps1`](../../scripts/picoscope-wsl-common.ps1) | Discovers VID:PID plus Pico description; refuses ambiguous devices |
-| [`picoscope-wsl-detach.ps1`](../../scripts/picoscope-wsl-detach.ps1) | Returns discovered scope to Windows, leaving it shared; idempotent |
-| [`picoscope-wsl-attach.ps1`](../../scripts/picoscope-wsl-attach.ps1) | Retained diagnostic helper, **not normal measurement operation** |
-| [`picoscope_status.py`](../../scripts/picoscope_status.py) | Legacy Linux SDK diagnostic; do not retry the rejected path |
+| [`picoscope-status.sh`](../../scripts/picoscope/picoscope-status.sh) | Preferred WSL readiness check through Windows API |
+| [`picoscope-capture.sh`](../../scripts/picoscope/picoscope-capture.sh) | WSL capture entry point |
+| [`picoscope_cli.py`](../../scripts/picoscope/picoscope_cli.py) | Arguments, stale Linux worker/lock checks, evidence paths, native invocation |
+| [`picoscope-windows.ps1`](../../scripts/picoscope/picoscope-windows.ps1) | Bounded native supervisor and worker orchestration |
+| [`PicoScopeWindows.cs`](../../scripts/picoscope/PicoScopeWindows.cs) | Real ps2000 calls, scaling, raw samples and pulse analysis |
+| [`picoscope-status.ps1`](../../scripts/picoscope/picoscope-status.ps1) | Native Windows readiness; `-OwnershipOnly` only discovers USB state |
+| [`picoscope-wsl-common.ps1`](../../scripts/picoscope/picoscope-wsl-common.ps1) | Discovers VID:PID plus Pico description; refuses ambiguous devices |
+| [`picoscope-wsl-detach.ps1`](../../scripts/picoscope/picoscope-wsl-detach.ps1) | Returns discovered scope to Windows, leaving it shared; idempotent |
+| [`picoscope-wsl-attach.ps1`](../../scripts/picoscope/picoscope-wsl-attach.ps1) | Retained diagnostic helper, **not normal measurement operation** |
+| [`picoscope_status.py`](../../scripts/picoscope/picoscope_status.py) | Legacy Linux SDK diagnostic; do not retry the rejected path |
 
 From the repository root in WSL:
 
 ```sh
-./scripts/picoscope-status.sh --json
-./scripts/picoscope-capture.sh --help
+./scripts/picoscope/picoscope-status.sh --json
+./scripts/picoscope/picoscope-capture.sh --help
 ```
 
 Windows PowerShell equivalents for status and ownership recovery:
 
 ```powershell
-.\scripts\picoscope-status.ps1 -Json
-.\scripts\picoscope-status.ps1 -OwnershipOnly -Json
-.\scripts\picoscope-wsl-detach.ps1
+.\scripts\picoscope\picoscope-status.ps1 -Json
+.\scripts\picoscope\picoscope-status.ps1 -OwnershipOnly -Json
+.\scripts\picoscope\picoscope-wsl-detach.ps1
 ```
 
 Where the host execution policy blocks repository scripts, invoke with
-`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\picoscope-status.ps1 -Json`.
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\picoscope\picoscope-status.ps1 -Json`.
 This is process-local; the tooling does not change the machine execution policy.
 
 `READY` / exit 0 means real API **open, query model 2205A, query serial without
@@ -271,10 +271,10 @@ it after probe/ground/range changes and actual GPIO HIGH verification.
 After confirming the corresponding physical setup:
 
 ```sh
-./scripts/picoscope-capture.sh --count 50 --range-v 5 --duration-ms 10 --samples 16000 --pulse-v 0.8 --json
+./scripts/picoscope/picoscope-capture.sh --count 50 --range-v 5 --duration-ms 10 --samples 16000 --pulse-v 0.8 --json
 
 # Explicit new evidence directory: choose an unused name for every run.
-./scripts/picoscope-capture.sh --count 50 --range-v 5 --duration-ms 10 --samples 16000 --pulse-v 0.8 --output local/evidence/picoscope/my-new-low-run --json
+./scripts/picoscope/picoscope-capture.sh --count 50 --range-v 5 --duration-ms 10 --samples 16000 --pulse-v 0.8 --output local/evidence/picoscope/my-new-low-run --json
 ```
 
 | Verified setup | Blocks | Observed extrema | >0.8 V pulses |
@@ -312,14 +312,14 @@ between supervisor notifications; each block has its own metadata.
 ## Known-signal check (isolated loop only)
 
 ```sh
-./scripts/picoscope-capture.sh --test-signal square-1khz --trigger rising --trigger-v 0.8 --pulse-v 0.8 --pre-ms 0.25 --post-ms 4.75 --count 3 --json
-./scripts/picoscope-capture.sh --test-signal square-1khz --trigger falling --trigger-v 0.8 --pulse-v 0.8 --pre-ms 0.25 --post-ms 4.75 --count 3 --json
+./scripts/picoscope/picoscope-capture.sh --test-signal square-1khz --trigger rising --trigger-v 0.8 --pulse-v 0.8 --pre-ms 0.25 --post-ms 4.75 --count 3 --json
+./scripts/picoscope/picoscope-capture.sh --test-signal square-1khz --trigger falling --trigger-v 0.8 --pulse-v 0.8 --pre-ms 0.25 --post-ms 4.75 --count 3 --json
 
 # Negative trigger check: expected exit 22, no waveform (do not treat as a pass trace).
-./scripts/picoscope-capture.sh --test-signal square-1khz --trigger rising --trigger-v 3 --pre-ms 0.25 --post-ms 4.75 --timeout-s 1 --json
+./scripts/picoscope/picoscope-capture.sh --test-signal square-1khz --trigger rising --trigger-v 3 --pre-ms 0.25 --post-ms 4.75 --timeout-s 1 --json
 
 # Verify zero after cleanup without enabling the generator again.
-./scripts/picoscope-capture.sh --duration-ms 10 --count 3 --json
+./scripts/picoscope/picoscope-capture.sh --duration-ms 10 --count 3 --json
 ```
 
 Nominal signal: 0..2 V, 1 kHz. Verified median HIGH plateau ≈2.033 V;
@@ -381,9 +381,9 @@ SDK and dependencies, not substitution with ps2000a.
 ## Maintenance and references
 
 After tool changes, use focused tests rather than repeatedly running the project
-exit gate: `scripts/test_picoscope_cli.py`, `scripts/test_picoscope_status.py`,
-`scripts/test_picoscope_watchdog.py` (from WSL), and
-`scripts/test-picoscope-windows.ps1` (Windows PowerShell). The last two require
+exit gate: `scripts/tests/test_picoscope_cli.py`, `scripts/tests/test_picoscope_status.py`,
+`scripts/tests/test_picoscope_watchdog.py` (from WSL), and
+`scripts/tests/test-picoscope-windows.ps1` (Windows PowerShell). The last two require
 Windows interoperability; these software tests do not open the scope. Repeat
 physical checks when a change affects scaling, timing, triggering or cleanup.
 
@@ -404,7 +404,7 @@ The Windows backend now supports non-aggregated fast streaming, leaving the
 probe on GPIO5 and the generator disabled:
 
 ```sh
-./scripts/picoscope-capture.sh --mode stream --duration-ms 2000 \
+./scripts/picoscope/picoscope-capture.sh --mode stream --duration-ms 2000 \
   --stream-interval-ns 1000 --timeout-s 5 --json
 ```
 
@@ -483,9 +483,9 @@ This changes worker scheduling, not ADC rate; it does not make Windows real-time
 
 ```sh
 # New, unused output directory each time; retains all runs, including failures.
-python3 scripts/picoscope-stress.py --profile hil --diagnostic-readback --output local/evidence/picoscope/<new-name>
+python3 scripts/picoscope/picoscope-stress.py --profile hil --diagnostic-readback --output local/evidence/picoscope/<new-name>
 # Single long capture with independent readback:
-./scripts/picoscope-capture.sh --mode stream --duration-ms 90000 --stream-interval-ns 1000 --timeout-s 105 --diagnostic-readback --json
+./scripts/picoscope/picoscope-capture.sh --mode stream --duration-ms 90000 --stream-interval-ns 1000 --timeout-s 105 --diagnostic-readback --json
 ```
 
 `--diagnostic-default-timer` exists only for controlled comparisons of streaming
@@ -545,9 +545,9 @@ metadata as a current M9 HIL qualification.
 
 ```sh
 # Query this actual unit; B is temporarily enabled internally, then restored off.
-./scripts/picoscope-status.sh --block-limits --json
+./scripts/picoscope/picoscope-status.sh --block-limits --json
 # Fixed bounded A-only LOW capture, no automatic rate fallback:
-./scripts/picoscope-capture.sh --mode block --timebase 7 --block-samples 16256 --count 10 --json
+./scripts/picoscope/picoscope-capture.sh --mode block --timebase 7 --block-samples 16256 --count 10 --json
 ```
 
 Measured usable memory: **16,256 samples A-only**, or **8,064 per channel A+B**.

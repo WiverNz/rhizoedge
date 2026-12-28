@@ -51,8 +51,8 @@ and not from this change, and is tracked in [M11-001](../M11/001-implement-pump-
 ## Verification
 
 ```bash
-python3 scripts/test_firmware_size.py
-python3 scripts/firmware-size.py firmware/esp32-node/target/riscv32imc-esp-espidf/release/esp32-node
+python3 scripts/tests/test_firmware_size.py
+python3 scripts/firmware/firmware-size.py firmware/esp32-node/target/riscv32imc-esp-espidf/release/esp32-node
 ```
 
 ## Tests required

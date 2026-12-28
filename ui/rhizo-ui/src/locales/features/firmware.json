@@ -6,10 +6,10 @@
     "es": "Registro de firmware"
   },
   "fw_registry_note": {
-    "en": "Signed releases kept on this Hub. Build and publish with scripts/firmware-release.py; private signing keys never come here.",
-    "ru": "Подписанные версии на этом Hub. Сборка и публикация: scripts/firmware-release.py; закрытые ключи подписи сюда никогда не попадают.",
-    "de": "Signierte Versionen auf diesem Hub. Bauen und veröffentlichen mit scripts/firmware-release.py; private Signaturschlüssel kommen nie hierher.",
-    "es": "Versiones firmadas guardadas en este Hub. Compilar y publicar con scripts/firmware-release.py; las claves privadas de firma nunca llegan aquí."
+    "en": "Signed releases kept on this Hub. Build and publish with scripts/firmware/firmware-release.py; private signing keys never come here.",
+    "ru": "Подписанные версии на этом Hub. Сборка и публикация: scripts/firmware/firmware-release.py; закрытые ключи подписи сюда никогда не попадают.",
+    "de": "Signierte Versionen auf diesem Hub. Bauen und veröffentlichen mit scripts/firmware/firmware-release.py; private Signaturschlüssel kommen nie hierher.",
+    "es": "Versiones firmadas guardadas en este Hub. Compilar y publicar con scripts/firmware/firmware-release.py; las claves privadas de firma nunca llegan aquí."
   },
   "fw_import": {
     "en": "Import package",

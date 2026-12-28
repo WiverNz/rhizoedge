@@ -23,6 +23,6 @@ CONFIG_NVS_ASSERT_ERROR_CHECK=y
 # Two firmware slots (M13-026). The bootloader returns to the previous image when
 # a new one is not confirmed. It cannot be updated over the air, so this must be
 # right at the USB flash, with the bootloader of this build: `espflash` alone
-# writes its own, without rollback. scripts/esp-flash.sh uses the right one.
+# writes its own, without rollback. scripts/firmware/esp-flash.sh uses the right one.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

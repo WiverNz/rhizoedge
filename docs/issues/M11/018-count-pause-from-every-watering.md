@@ -103,7 +103,7 @@ lengthen the pause. Node clocks and the reconnect seam: see the follow-up below.
 `machine::machine`, `repo::command::tests` and `control::irrigation::cooldown`. With the
 domain change undone, four of the six Hub tests fail; with `cycle_started_at` dropped
 again, the cycle test fails. `cargo test` in `firmware/node-app`. Clippy with
-`-D warnings` and `cargo fmt --check`. `./scripts/run-scenarios.sh --scenario
+`-D warnings` and `cargo fmt --check`. `./scripts/ci/run-scenarios.sh --scenario
 scenario_reconciliation` (11 scenarios, isolated `rhizo-e2e` topology with simulated
 Nodes); the scenario now also requires that the Hub's first automatic command comes no
 earlier than six virtual hours after the last replayed dose, and that it comes.
@@ -135,7 +135,7 @@ linted (`cargo clippy --locked --release`, `cargo build --locked --release`), no
 
 ```bash
 cargo test -p rhizo-domain -p rhizo-hub
-./scripts/run-scenarios.sh --scenario scenario_reconciliation
+./scripts/ci/run-scenarios.sh --scenario scenario_reconciliation
 ```
 
 ## Tests required

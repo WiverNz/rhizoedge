@@ -5,7 +5,7 @@
 //! from that commit, so two builds between releases can be told apart. A debug
 //! build only follows the commit and always says `.dirty`, so an edit does not
 //! rebuild every binary (see [`emit`]). A Docker
-//! build has no `.git`: `scripts/version.sh` passes the value as
+//! build has no `.git`: `scripts/release/version.sh` passes the value as
 //! `RHIZO_BUILD_VERSION`, and without it the build says `X.Y.Z-dev.unknown`
 //! rather than claim a release.
 //!
@@ -76,7 +76,7 @@ pub fn accepts(base: &str, given: &str) -> bool {
 }
 
 /// The version the checkout containing `from` builds, as [`emit`] computes it,
-/// or `None` outside a Git checkout. `scripts/version.sh` prints this.
+/// or `None` outside a Git checkout. `scripts/release/version.sh` prints this.
 #[must_use]
 pub fn of_checkout(base: &str, from: &Path) -> Option<String> {
     from_git(base, from, Watch::Nothing)

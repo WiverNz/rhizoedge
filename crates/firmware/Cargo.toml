@@ -11,7 +11,7 @@ publish.workspace = true
 # `no_std` + `alloc`: the Hub, the simulator and the Node firmware (by path,
 # from `firmware/node-app`) run the same check. Verification only: no signing
 # code is linked anywhere. Signing happens offline with OpenSSL
-# (scripts/firmware-release.py).
+# (scripts/firmware/firmware-release.py).
 [features]
 default = ["std"]
 std = ["serde_json/std", "rhizo-mqtt-contract/std"]

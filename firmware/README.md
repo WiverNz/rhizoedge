@@ -77,7 +77,7 @@ picotool reboot
 
 `load -x` refuses an image that does not start at the beginning of flash, so
 the last step is a separate `reboot`. Signed packages for the Hub:
-`python scripts/firmware-release.py build --board pico2w`, then `publish`.
+`python scripts/firmware/firmware-release.py build --board pico2w`, then `publish`.
 `picotool` 2.3.1 for Windows comes from the
 `raspberrypi/pico-sdk-tools` releases (on the development PC in
 `~/tools/picotool/picotool/`); it reaches the boot ROM's USB interface without
@@ -308,8 +308,8 @@ handed to WSL with [usbipd-win](https://github.com/dorssel/usbipd-win). Two
 PowerShell helpers do that:
 
 ```powershell
-.\scripts\esp-wsl-attach.ps1    # board -> WSL2, appears as /dev/ttyUSB0
-.\scripts\esp-wsl-detach.ps1    # board -> Windows, appears as a COM port again
+.\scripts\firmware\esp-wsl-attach.ps1    # board -> WSL2, appears as /dev/ttyUSB0
+.\scripts\firmware\esp-wsl-detach.ps1    # board -> Windows, appears as a COM port again
 ```
 
 - **Prerequisite:** `usbipd-win` installed on Windows.
@@ -346,13 +346,13 @@ While the board is attached to WSL, Windows serial tools cannot open it.
 ESP32-C3 is usable right now:
 
 ```powershell
-.\scripts\esp-status.ps1           # native Windows (PowerShell 5.1 or 7)
-.\scripts\esp-status.ps1 -Json
+.\scripts\firmware\esp-status.ps1           # native Windows (PowerShell 5.1 or 7)
+.\scripts\firmware\esp-status.ps1 -Json
 ```
 
 ```bash
-./scripts/esp-status.sh            # inside WSL2 or Linux
-./scripts/esp-status.sh --json
+./scripts/firmware/esp-status.sh            # inside WSL2 or Linux
+./scripts/firmware/esp-status.sh --json
 ```
 
 It finds the bridge by VID:PID `10c4:ea60` **and** the CP2102N USB descriptor
@@ -363,7 +363,7 @@ under `ignored_bridges`. To pin a board, or to use a board with another
 CP210x, list its USB serial in `ESP_USB_SERIAL` (environment, or
 `ESP_USB_SERIAL=...` in the untracked `local/esp.env`, comma-separated); then
 only listed serials count. `esp-wsl-attach/detach` and `esp-flash` use the same
-rule (`scripts/esp-wsl-common.ps1`, `scripts/esp-usb.sh`). It checks that the port can be opened, and reads the chip with
+rule (`scripts/firmware/esp-wsl-common.ps1`, `scripts/firmware/esp-usb.sh`). It checks that the port can be opened, and reads the chip with
 `espflash board-info`. It reports the chip, revision, flash size, crystal,
 radios, and Secure Boot / Flash Encryption state. It never flashes, erases,
 binds, attaches, or detaches, but `board-info` does pulse the reset line, so
@@ -374,9 +374,9 @@ running firmware restarts. The JSON output leaves out the MAC address.
 | 0 | `READY` | verified, usable from this environment now |
 | 2 | `UNSUPPORTED` | `.ps1` run outside Windows (use the `.sh`); also the `.sh`'s usage error |
 | 10 | `ESPFLASH MISSING` | `espflash` not found |
-| 11 | `NOT CONNECTED` | no ESP32 bridge visible (other CP210x are listed as ignored); inside WSL this usually means "not attached" - run `.\scripts\esp-wsl-attach.ps1` from Windows |
+| 11 | `NOT CONNECTED` | no ESP32 bridge visible (other CP210x are listed as ignored); inside WSL this usually means "not attached" - run `.\scripts\firmware\esp-wsl-attach.ps1` from Windows |
 | 12 | `PERMISSION ERROR` | the tty exists but this user cannot open it (usually not in `dialout`) |
-| 13 | `ATTACHED TO WSL` | Windows only: present but owned by WSL2. **Not a fault.** `.\scripts\esp-wsl-detach.ps1` returns it |
+| 13 | `ATTACHED TO WSL` | Windows only: present but owned by WSL2. **Not a fault.** `.\scripts\firmware\esp-wsl-detach.ps1` returns it |
 | 14 | `WRONG DEVICE` | the bridge answers, but the chip is not an ESP32-C3 |
 | 15 | `BOARD NOT RESPONDING` | the port opened but the chip did not answer within 60 s |
 | 16 | `MULTIPLE DEVICES` | more than one ESP32 bridge; refuses to guess until `ESP_USB_SERIAL` names one |
@@ -389,12 +389,12 @@ sandbox before concluding anything about the hardware.
 ## Flashing and monitoring
 
 ```bash
-./scripts/esp-flash.sh backup before-update   # whole flash to local/secrets/, about 4 minutes
-./scripts/esp-flash.sh flash                  # or: flash <ELF> for another ESP32 board
+./scripts/firmware/esp-flash.sh backup before-update   # whole flash to local/secrets/, about 4 minutes
+./scripts/firmware/esp-flash.sh flash                  # or: flash <ELF> for another ESP32 board
 espflash monitor
 ```
 
-On Windows, `python scripts/esp-flash.py` does the same with the same checks, also
+On Windows, `python scripts/firmware/esp-flash.py` does the same with the same checks, also
 `build`; it finds the CP210x COM port itself. See
 [Windows and WSL](../docs/testing/local-development.md#15-windows-and-wsl).
 
@@ -443,8 +443,8 @@ First test on board #2: Bench Wiring walkthrough
 [`esp32c3-ota-experimental-node`](http://localhost:8765/diagrams/esp32c3-ota-experimental-node).
 
 ```bash
-python scripts/firmware-release.py keygen                     # once; keys stay in local/secrets/firmware/
-python scripts/firmware-release.py release --experimental --notes "what changed"
+python scripts/firmware/firmware-release.py keygen                     # once; keys stay in local/secrets/firmware/
+python scripts/firmware/firmware-release.py release --experimental --notes "what changed"
 ```
 
 `release` builds this crate with `RHIZO_FIRMWARE_RELEASE` set, checks the slot size,
@@ -528,8 +528,8 @@ timer, connects, reads its sensors, delivers the reading and sleeps again. The
 usual way to set it is the Hub, with no serial cable and no rebuild:
 
 ```bash
-./scripts/sleep_cycles.py --node <id> set 30          # seconds, 30 to 86400
-./scripts/sleep_cycles.py --node <id> set continuous
+./scripts/diagnostics/sleep_cycles.py --node <id> set 30          # seconds, 30 to 86400
+./scripts/diagnostics/sleep_cycles.py --node <id> set continuous
 ```
 
 That is `PUT /api/v1/nodes/{id}/config` with
@@ -584,8 +584,8 @@ on the ESP32-C3 and 14.9 % on the FireBeetle C6 (the rule is 5 %):
 
 ```sh
 CARGO_PROFILE_RELEASE_OPT_LEVEL=z CARGO_PROFILE_RELEASE_LTO=fat \
-  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 python scripts/esp-flash.py build --features spi-camera
-python scripts/firmware-size.py <the built ELF>      # must not warn
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 python scripts/firmware/esp-flash.py build --features spi-camera
+python scripts/firmware/firmware-size.py <the built ELF>      # must not warn
 ```
 
 Then `provision camera arducam-mega` and `provision commit`. On the ESP32-C3
@@ -677,9 +677,9 @@ For the report's disabled policy with a 90000 ms window and 60-second sleeps,
 validate captured logs using:
 
 ```bash
-python3 scripts/m9-check-accounting-log.py cold <after-power-cycle.log>
-python3 scripts/m9-check-accounting-log.py timer <two-timer-wakes.log>
-python3 scripts/m9-check-accounting-log.py invalid <corrupt-timer-wake.log>
+python3 scripts/diagnostics/m9-check-accounting-log.py cold <after-power-cycle.log>
+python3 scripts/diagnostics/m9-check-accounting-log.py timer <two-timer-wakes.log>
+python3 scripts/diagnostics/m9-check-accounting-log.py invalid <corrupt-timer-wake.log>
 ```
 
 These checks make no GPIO or HIL-1 assertion. External GPIO5 pull-down and
@@ -703,7 +703,7 @@ continuous UART capture across the planned power-cycle segments. No credentials
 are logged. Broker capture and Hub database queries provide independent result
 and accounting counts. Do not describe simulated delivered amounts as water.
 
-**Partition table:** always flash with `scripts/esp-flash.sh`, as in
+**Partition table:** always flash with `scripts/firmware/esp-flash.sh`, as in
 [Flashing and monitoring](#flashing-and-monitoring).
 The 192 KiB NVS partition is required for the durable ledger. Previously flashed
 boards using the default 24 KiB NVS require a preserved-state migration first;
@@ -803,9 +803,9 @@ and one EN reset, then sent stop pulses. Still to be measured: the forward pulse
 the DFR0523 does with no pulses or a cut-off pulse, its supply, and
 the stop.
 
-Fallback only, not part of the active workflow: `scripts/sen0601_read.py` reads a
+Fallback only, not part of the active workflow: `scripts/diagnostics/sen0601_read.py` reads a
 separately powered sensor through a USB-RS485 adapter on the PC (function 03 only).
 
 Focused hardware-free checks: in `firmware/node-app`, run
 `cargo test --lib sensors` and `cargo test --lib provision`;
-`python3 scripts/test_sen0601_read.py` for the PC reader.
+`python3 scripts/tests/test_sen0601_read.py` for the PC reader.
