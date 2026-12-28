@@ -112,6 +112,14 @@ pub(super) fn prepare(
             };
             highest = highest.max(revision);
             if revision != previous {
+                if revision == 0 {
+                    // A plain file after the first rotation was placed by
+                    // hand: never read, so say so before it goes.
+                    tracing::warn!(
+                        credential = name,
+                        "a plain credential file was not in use since the first rotation and is retired; enter credentials in the dashboard"
+                    );
+                }
                 obsolete.push(entry.path());
             }
         }

@@ -266,16 +266,18 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
         let body = json!({"settings":form.get_untracked(),"token":token.get_untracked(),
             "smtp_password":smtp_password.get_untracked(),"webhook_secret":webhook_secret.get_untracked()});
         saving.set(true);
-        token.set(String::new());
-        smtp_password.set(String::new());
-        webhook_secret.set(String::new());
         spawn_local(async move {
             let result = send_json(Method::POST, "/notifications/settings", Some(body)).await;
-            if let Ok(answer) = &result
-                && let Some(revision) = answer["revision"].as_u64()
-            {
-                // Keep later edits based on our own save, never a background refresh.
-                let _ = form.try_update(|v| v["revision"] = json!(revision));
+            if let Ok(answer) = &result {
+                // Typed secrets go only once they are stored: a refused save
+                // (409, invalid settings) keeps them for the next try.
+                let _ = token.try_set(String::new());
+                let _ = smtp_password.try_set(String::new());
+                let _ = webhook_secret.try_set(String::new());
+                if let Some(revision) = answer["revision"].as_u64() {
+                    // Keep later edits based on our own save, never a background refresh.
+                    let _ = form.try_update(|v| v["revision"] = json!(revision));
+                }
             }
             let _ = status.try_set(result.err().unwrap_or_else(|| t("notice_done").into()));
             if saving.try_set(false).is_none() {

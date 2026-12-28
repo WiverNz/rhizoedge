@@ -355,16 +355,28 @@ pub(super) async fn process<P: Provider>(pool: &SqlitePool, now: i64, provider: 
     }
     let row=sqlx::query("SELECT n.*,e.node_id,e.plant_id,e.component_id,e.first_at,e.simulated FROM notifications n LEFT JOIN alert_episodes e ON e.id=n.episode WHERE n.channel=? AND n.status='pending' AND n.due<=? AND (?=0 OR n.severity='critical' OR n.stage='test') ORDER BY n.severity='critical' DESC,n.due,n.id LIMIT 1").bind(P::CHANNEL).bind(now).bind(s.quiet(now)).fetch_optional(&mut *snapshot).await?;
     let Some(r) = row else { return Ok(()) };
-    let credential = if P::SECRET.is_empty() {
-        None
+    // A credential file that is blank or unreadable is a broken credential:
+    // the job fails with it, as a missing one does, instead of the whole
+    // channel stalling with its jobs pending and an error every second.
+    let (credential, broken) = if P::SECRET.is_empty() {
+        (None, false)
     } else {
-        secrets::read(pool, P::SECRET, s.secrets_revision)?
+        match secrets::read(pool, P::SECRET, s.secrets_revision) {
+            Ok(c) => (c, false),
+            Err(_) => (None, true),
+        }
     };
     snapshot.commit().await?;
     let id: i64 = r.get("id");
     let recipient: &str = r.get("recipient");
     let attempts: i64 = r.get("attempts");
-    let outcome = if !P::recipients(&s).iter().any(|v| v == recipient) {
+    let outcome = if broken {
+        tracing::warn!(
+            channel = P::CHANNEL,
+            "the channel's credential file is blank or unreadable; the message failed"
+        );
+        Outcome::Failed
+    } else if !P::recipients(&s).iter().any(|v| v == recipient) {
         Outcome::Failed
     } else {
         provider.send(&s, &r, now, credential.as_deref()).await
@@ -588,6 +600,68 @@ mod tests {
             }
         }
     }
+    /// A provider with a credential file, for the broken-credential case.
+    struct Keyed;
+    impl Provider for Keyed {
+        const CHANNEL: &'static str = "telegram";
+        const SECRET: &'static str = TOKEN;
+        fn enabled(s: &Settings) -> bool {
+            s.telegram
+        }
+        fn recipients(s: &Settings) -> Vec<String> {
+            s.recipients.clone()
+        }
+        async fn send(
+            &self,
+            _: &Settings,
+            _: &sqlx::sqlite::SqliteRow,
+            _: i64,
+            _: Option<&str>,
+        ) -> Outcome {
+            panic!("nothing is sent with a broken credential")
+        }
+    }
+
+    /// A blank credential file fails the message it was needed for, once,
+    /// instead of stalling the channel with an error at every pass.
+    #[tokio::test]
+    async fn a_blank_credential_fails_the_message_not_the_channel() {
+        let db = rhizo_storage::HubDb::in_memory().await.unwrap();
+        db.migrate().await.unwrap();
+        let pool = db.pool();
+        let _files = secrets::test_files(pool);
+        let s = Settings {
+            telegram: true,
+            recipients: vec!["42".into()],
+            delay_s: Some(0),
+            ..Settings::default()
+        };
+        sqlx::query("UPDATE notification_settings SET settings=?")
+            .bind(json!(s).to_string())
+            .execute(pool)
+            .await
+            .unwrap();
+        secrets::write(pool, TOKEN, 0, "  \n").unwrap();
+        let object = Object {
+            node: Some("n".into()),
+            ..Object::default()
+        };
+        observe(pool, &s, Rule::Offline, object, true, false, 0)
+            .await
+            .unwrap();
+        let noon = 43_200_000;
+        process(pool, noon, &Keyed).await.unwrap();
+        let status: String = sqlx::query_scalar(
+            "SELECT status FROM notifications WHERE channel='telegram' ORDER BY id LIMIT 1",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(status, "failed");
+        // The next pass finds nothing pending and is no error.
+        process(pool, noon + 1_000, &Keyed).await.unwrap();
+    }
+
     #[tokio::test]
     async fn retry_and_quiet() {
         let db = rhizo_storage::HubDb::in_memory().await.unwrap();

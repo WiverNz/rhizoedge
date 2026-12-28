@@ -28,6 +28,14 @@ numbers and retires obsolete files, keeping the previous committed set.
 Restore the database and its secrets directory from the same backup.
 Never select a file by its timestamp or highest number.
 
+Enter credentials in the dashboard, not as files. A plain file (`telegram`,
+`smtp`, `webhook`) is read only while `secrets_revision` is 0, that is, until
+the first credential is saved through the dashboard or the API. After that a
+file placed by hand is not read: the settings page shows that channel's
+credential as not configured, and the next rotation retires the file (the Hub
+logs a warning). To replace a credential then, save the new one in the
+dashboard.
+
 ## Checking delivery
 
 After saving, use the test button of the channel. A test goes only to the
