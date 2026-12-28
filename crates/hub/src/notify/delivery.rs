@@ -17,6 +17,9 @@ pub(super) trait Provider {
     /// Its secret's file name, and the settings request field that sets it.
     const SECRET: &'static str = "";
     const SECRET_FIELD: &'static str = "";
+    fn needs_secret(_s: &Settings) -> bool {
+        !Self::SECRET.is_empty()
+    }
     fn enabled(s: &Settings) -> bool;
     fn recipients(s: &Settings) -> Vec<String>;
     /// Whether a settings change re-addresses it: what waits for it then is
@@ -46,6 +49,7 @@ pub(super) struct Channel {
     /// Its secret's file name and the request field that sets it.
     pub(super) secret: &'static str,
     pub(super) secret_field: &'static str,
+    pub(super) needs_secret: fn(&Settings) -> bool,
     /// Whether a settings change re-addresses it.
     pub(super) addressed: fn(&Settings, &Settings) -> bool,
     /// Its supervised delivery worker, built from what all providers share.
@@ -82,6 +86,7 @@ const fn channel<P: Build>() -> Channel {
         recipients: P::recipients,
         secret: P::SECRET,
         secret_field: P::SECRET_FIELD,
+        needs_secret: P::needs_secret,
         addressed: P::addressed,
         start: start::<P>,
     }
@@ -169,6 +174,9 @@ impl Provider for Email {
     const CHANNEL: &'static str = "email";
     const SECRET: &'static str = SMTP;
     const SECRET_FIELD: &'static str = "smtp_password";
+    fn needs_secret(s: &Settings) -> bool {
+        !s.email.username.is_empty()
+    }
     fn addressed(old: &Settings, new: &Settings) -> bool {
         old.email != new.email
     }
@@ -185,7 +193,7 @@ impl Provider for Email {
         now: i64,
         credential: Option<&str>,
     ) -> Outcome {
-        if !s.email.username.is_empty() && credential.is_none() {
+        if Self::needs_secret(s) && credential.is_none() {
             return Outcome::Failed;
         }
         let (subject, text) = message(s, r);
@@ -215,6 +223,9 @@ impl Provider for Webhook {
     const CHANNEL: &'static str = "webhook";
     const SECRET: &'static str = WEBHOOK;
     const SECRET_FIELD: &'static str = "webhook_secret";
+    fn needs_secret(s: &Settings) -> bool {
+        s.webhook.auth != "none"
+    }
     fn addressed(old: &Settings, new: &Settings) -> bool {
         old.webhook != new.webhook
     }
@@ -358,7 +369,7 @@ pub(super) async fn process<P: Provider>(pool: &SqlitePool, now: i64, provider: 
     // A credential file that is blank or unreadable is a broken credential:
     // the job fails with it, as a missing one does, instead of the whole
     // channel stalling with its jobs pending and an error every second.
-    let (credential, broken) = if P::SECRET.is_empty() {
+    let (credential, broken) = if !P::needs_secret(&s) {
         (None, false)
     } else {
         match secrets::read(pool, P::SECRET, s.secrets_revision) {
@@ -506,6 +517,9 @@ struct ArcProvider<P>(Arc<P>);
 impl<P: Provider + Send + Sync> Provider for ArcProvider<P> {
     const CHANNEL: &'static str = P::CHANNEL;
     const SECRET: &'static str = P::SECRET;
+    fn needs_secret(s: &Settings) -> bool {
+        P::needs_secret(s)
+    }
     fn enabled(s: &Settings) -> bool {
         P::enabled(s)
     }

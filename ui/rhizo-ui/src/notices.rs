@@ -243,14 +243,57 @@ fn Journal(ctx: Ctx, filter: RwSignal<String>, compact: bool) -> impl IntoView {
     </section>}
 }
 
+/// An acknowledgement only clears the exact edit it saved. Keep a counter
+/// instead of a second copy of the submitted secret while waiting for the Hub.
+#[derive(Clone, Copy)]
+struct SecretDraft {
+    value: RwSignal<String>,
+    edits: StoredValue<u64>,
+}
+
+impl SecretDraft {
+    fn new() -> Self {
+        Self {
+            value: RwSignal::new(String::new()),
+            edits: StoredValue::new(0),
+        }
+    }
+
+    fn input(self, value: String) {
+        self.edits.update_value(|n| *n += 1);
+        self.value.set(value);
+    }
+}
+
+fn secret_status(saved: Live<Value>, key: &str) -> &'static str {
+    let v = saved.data.get().unwrap_or_default();
+    if v["unusable_secrets"]
+        .as_array()
+        .is_some_and(|fields| fields.iter().any(|f| f == key))
+    {
+        return t("notice_secret_unusable");
+    }
+    if key == "token" {
+        if v["configured"] == true {
+            t("notice_configured")
+        } else {
+            t("notice_missing")
+        }
+    } else if v[key] == true {
+        t("notice_secret_saved")
+    } else {
+        t("notice_secret_missing")
+    }
+}
+
 #[component]
 fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     let saved = live(ctx, "/notifications/settings");
     let deliveries = live(ctx, "/notifications/deliveries");
     let form = RwSignal::new(Value::Null);
-    let token = RwSignal::new(String::new());
-    let smtp_password = RwSignal::new(String::new());
-    let webhook_secret = RwSignal::new(String::new());
+    let token = SecretDraft::new();
+    let smtp_password = SecretDraft::new();
+    let webhook_secret = SecretDraft::new();
     Effect::new(move |_| {
         if let Some(v) = saved.data.get()
             && form.get_untracked().is_null()
@@ -263,17 +306,19 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
         if saving.get_untracked() {
             return;
         }
-        let body = json!({"settings":form.get_untracked(),"token":token.get_untracked(),
-            "smtp_password":smtp_password.get_untracked(),"webhook_secret":webhook_secret.get_untracked()});
+        let submitted =
+            [token, smtp_password, webhook_secret].map(|draft| (draft, draft.edits.get_value()));
+        let body = json!({"settings":form.get_untracked(),"token":token.value.get_untracked(),
+            "smtp_password":smtp_password.value.get_untracked(),"webhook_secret":webhook_secret.value.get_untracked()});
         saving.set(true);
         spawn_local(async move {
             let result = send_json(Method::POST, "/notifications/settings", Some(body)).await;
             if let Ok(answer) = &result {
-                // Typed secrets go only once they are stored: a refused save
-                // (409, invalid settings) keeps them for the next try.
-                let _ = token.try_set(String::new());
-                let _ = smtp_password.try_set(String::new());
-                let _ = webhook_secret.try_set(String::new());
+                for (draft, sent) in submitted {
+                    if draft.edits.try_get_value() == Some(sent) {
+                        let _ = draft.value.try_set(String::new());
+                    }
+                }
                 if let Some(revision) = answer["revision"].as_u64() {
                     // Keep later edits based on our own save, never a background refresh.
                     let _ = form.try_update(|v| v["revision"] = json!(revision));
@@ -289,11 +334,11 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     view! {<section class="panel block">
     {saved.notice()}
     <Show when=move||ready.get()>
-    <h2>"Telegram · "{move||if saved.data.get().unwrap_or_default()["configured"]==true{t("notice_configured")}else{t("notice_missing")}}</h2>
+    <h2>"Telegram · "{move||secret_status(saved, "token")}</h2>
     <div class="notice-row">{["telegram","critical_only","no_recovery"].into_iter().map(|k|view!{
     <label><input type="checkbox" prop:checked=form.get_untracked()[k]==true on:change=move|e|form.update(|v|v[k]=json!(event_target_checked(&e)))/>{coded("notice",k)}</label>}).collect_view()}</div>
     <div class="notice-fields">
-    <label>{t("notice_token")}<input type="password" autocomplete="new-password" prop:value=token on:input=move|e|token.set(event_target_value(&e))/></label>
+    <label>{t("notice_token")}<input type="password" autocomplete="new-password" prop:value=token.value on:input=move|e|token.input(event_target_value(&e))/></label>
     {["recipients","categories","objects","zone","hub_url","language","delay_s","cooldown_s","repeat_s","escalate_s","quiet_start","quiet_end","retention_days"].into_iter().map(|k|{
     let field=form.get_untracked()[k].clone();
     let number=k.ends_with("_s")||k.starts_with("quiet")||k=="retention_days";
@@ -309,7 +354,7 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
         fields=&[("host",""),("port","number"),("security","tls|starttls"),("username",""),("from",""),("to","list")]/>
     <Channel form key="webhook" title="notice_webhook_title" hint="notice_webhook_hint" secret=webhook_secret secret_key="webhook_secret" saved
         fields=&[("url",""),("scope","local|external"),("auth","hmac|bearer|none")]/>
-    <Channel form key="home_assistant" title="notice_ha_title" hint="notice_ha_hint" secret=RwSignal::new(String::new()) secret_key="" saved
+    <Channel form key="home_assistant" title="notice_ha_title" hint="notice_ha_hint" secret=SecretDraft::new() secret_key="" saved
         fields=&[("prefix","")]/>
     <RouteEditor form ctx saved/>
     <div class="notice-row">
@@ -334,14 +379,14 @@ fn Channel(
     key: &'static str,
     title: &'static str,
     hint: &'static str,
-    secret: RwSignal<String>,
+    secret: SecretDraft,
     secret_key: &'static str,
     saved: Live<Value>,
     fields: &'static [(&'static str, &'static str)],
 ) -> impl IntoView {
     let get = move |k: &str| form.get_untracked()[key][k].clone();
     view! {
-    <h3>{t(title)}{(!secret_key.is_empty()).then(||view!{" · "{move||if saved.data.get().unwrap_or_default()[secret_key]==true{t("notice_secret_saved")}else{t("notice_secret_missing")}}})}</h3>
+    <h3>{t(title)}{(!secret_key.is_empty()).then(||view!{" · "{move||secret_status(saved, secret_key)}})}</h3>
     <div class="notice-row"><label><input type="checkbox" prop:checked=get("enabled")==true on:change=move|e|form.update(|v|v[key]["enabled"]=json!(event_target_checked(&e)))/>{t("notice_enabled")}</label></div>
     <div class="notice-fields">
     {fields.iter().map(|&(k,kind)|{
@@ -359,7 +404,7 @@ fn Channel(
     }/></label>}.into_any()
     }
     }).collect_view()}
-    {(!secret_key.is_empty()).then(||view!{<label>{coded("notice",secret_key)}<input type="password" autocomplete="new-password" prop:value=secret on:input=move|e|secret.set(event_target_value(&e))/></label>})}
+    {(!secret_key.is_empty()).then(||view!{<label>{coded("notice",secret_key)}<input type="password" autocomplete="new-password" prop:value=secret.value on:input=move|e|secret.input(event_target_value(&e))/></label>})}
     </div>
     <p class="muted">{t(hint)}</p>
     }

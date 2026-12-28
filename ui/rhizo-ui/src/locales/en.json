@@ -2248,6 +2248,7 @@
   "notice_ha_title": "Home Assistant (read only)",
   "notice_ha_hint": "MQTT Discovery of measured values, availability and problems on the Hub's broker. No control of pumps, lockouts or limits.",
   "notice_secret_saved": "secret saved",
+  "notice_secret_unusable": "Secret is empty or unreadable",
   "notice_secret_missing": "no secret saved",
   "notice_email_host": "SMTP server",
   "notice_email_port": "Port",

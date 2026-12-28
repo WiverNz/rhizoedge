@@ -234,7 +234,26 @@ fn invalid() -> Response {
 }
 async fn settings(State(a): State<ApiState>) -> Response {
     reply(Settings::load(a.db.pool()).await.map(|s| {
-        json!({"settings":s,"channels":delivery::CHANNELS.iter().map(|c| c.name).collect::<Vec<_>>(),"configured":secrets::exists(a.db.pool(), delivery::TOKEN, s.secrets_revision),"smtp_password":secrets::exists(a.db.pool(), delivery::SMTP, s.secrets_revision),"webhook_secret":secrets::exists(a.db.pool(), delivery::WEBHOOK, s.secrets_revision)})
+        let mut result = json!({
+            "settings": s,
+            "channels": delivery::CHANNELS.iter().map(|c| c.name).collect::<Vec<_>>(),
+        });
+        let mut unusable = Vec::new();
+        for c in delivery::CHANNELS.iter().filter(|c| !c.secret.is_empty()) {
+            let stored = secrets::read(a.db.pool(), c.secret, s.secrets_revision);
+            if stored.is_err() {
+                unusable.push(c.secret_field);
+            }
+            // Telegram's original status field predates the channel registry.
+            let key = if c.secret == delivery::TOKEN {
+                "configured"
+            } else {
+                c.secret_field
+            };
+            result[key] = json!(matches!(stored, Ok(Some(_))));
+        }
+        result["unusable_secrets"] = json!(unusable);
+        result
     }))
 }
 async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
@@ -264,22 +283,33 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
         return storage_error();
     };
     s.revision = revision;
+    let given: Vec<_> = delivery::CHANNELS
+        .iter()
+        .filter(|c| !c.secret.is_empty())
+        .map(|c| secrets::Input {
+            name: c.secret,
+            value: body[c.secret_field].as_str().unwrap_or_default(),
+            required: (c.enabled)(&s) && (c.needs_secret)(&s),
+        })
+        .collect();
     if !super::routes::valid(&s)
         || !s.email.valid()
         || !s.webhook.valid()
         || !s.home_assistant.valid()
         || smtp_password.len() > 256
+        || !smtp_password.is_empty() && smtp_password.trim().is_empty()
         || smtp_password.contains(['\r', '\n', '\0'])
-        || !webhook_secret.is_empty() && !(16..=256).contains(&webhook_secret.len())
+        || !webhook_secret.is_empty()
+            && (webhook_secret.trim().len() < 16 || webhook_secret.len() > 256)
         || webhook_secret.contains(|c: char| c.is_control())
-        || s.email.enabled
-            && !s.email.username.is_empty()
-            && smtp_password.is_empty()
-            && !secrets::exists(pool, delivery::SMTP, old.secrets_revision)
-        || s.webhook.enabled
-            && s.webhook.auth != "none"
-            && webhook_secret.is_empty()
-            && !secrets::exists(pool, delivery::WEBHOOK, old.secrets_revision)
+        || given.iter().any(|input| {
+            input.required
+                && input.value.is_empty()
+                && !matches!(
+                    secrets::read(pool, input.name, old.secrets_revision),
+                    Ok(Some(_))
+                )
+        })
         || s.categories.iter().chain(&s.objects).any(|v| {
             v.is_empty()
                 || v.len() > 96
@@ -294,10 +324,7 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
                 || s.recipients[..i].contains(r)
         })
         || (old.recipients != s.recipients && token.is_empty())
-        || s.telegram
-            && (s.recipients.is_empty()
-                || token.is_empty()
-                    && !secrets::exists(pool, delivery::TOKEN, old.secrets_revision))
+        || s.telegram && s.recipients.is_empty()
         || s.delay_s.unwrap_or_default() > 86400
         || s.cooldown_s.unwrap_or_default() > 604800
         || s.repeat_s > 604800
@@ -331,15 +358,9 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
     // A new secret makes a new secrets revision, written before the settings
     // that name it; the settings and their secrets change together (ninth
     // review P1-02). A client never sets the revision.
-    // Each channel's secret, by its registration (MOD-17).
-    let given: Vec<(&str, &str)> = delivery::CHANNELS
-        .iter()
-        .filter(|c| !c.secret.is_empty())
-        .map(|c| (c.secret, body[c.secret_field].as_str().unwrap_or_default()))
-        .collect();
     let mut obsolete = Vec::new();
     s.secrets_revision = old.secrets_revision;
-    if given.iter().any(|(_, v)| !v.is_empty()) {
+    if given.iter().any(|input| !input.value.is_empty()) {
         let Ok((next, files)) = secrets::prepare(pool, old.secrets_revision, &given) else {
             return storage_error();
         };

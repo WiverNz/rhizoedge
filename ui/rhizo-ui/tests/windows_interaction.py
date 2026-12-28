@@ -850,6 +850,71 @@ def check_new_sensor(page, url):
     expect(page.locator(".chart")).to_have_count(3)
 
 
+def check_notification_drafts(page):
+    # Hold the reply while the owner edits two of three credentials. Intercept
+    # every notification request, including when running against a live UI.
+    pending = []
+    state = {"settings": {"revision": 7}, "configured": False, "smtp_password": True,
+             "webhook_secret": False, "unusable_secrets": ["webhook_secret"]}
+
+    def handle(route):
+        path = urlparse(route.request.url).path
+        if route.request.method == "OPTIONS":
+            return route.fulfill(status=204, headers=CORS)
+        if path.endswith("/notifications/settings"):
+            if route.request.method == "POST":
+                pending.append(route)
+                return
+            return route.fulfill(json=state, headers=CORS)
+        return route.fulfill(json={"items": [], "unread": 0} if path.endswith("/notifications") else [],
+                             headers=CORS)
+
+    pattern = re.compile(r".*/api/v1/(alerts|notifications).*")
+    page.route(pattern, handle)
+    page.evaluate("location.hash = '#/notifications'")
+    page.get_by_text("Delivery settings", exact=True).click()
+    inputs = page.locator('input[type="password"]')
+    expect(inputs).to_have_count(3)
+    token, smtp, hook = inputs.all()
+    save = page.get_by_role("button", name="Save", exact=True)
+    token.fill("first-token")
+    smtp.fill("first-password")
+    hook.fill("first-webhook-secret")
+    with page.expect_request(lambda r: r.method == "POST" and "/notifications/settings" in r.url):
+        save.click()
+    expect(save).to_be_disabled()
+    token.fill("next-token")
+    hook.fill("next-webhook-secret")
+    first = pending.pop()
+    assert first.request.post_data_json["token"] == "first-token"
+    state["settings"]["revision"] = 8
+    first.fulfill(json={"revision": 8}, headers=CORS)
+    expect(save).to_be_enabled()
+    expect(token).to_have_value("next-token")
+    expect(smtp).to_have_value("")
+    expect(hook).to_have_value("next-webhook-secret")
+
+    smtp.fill("next-password")
+    with page.expect_request(lambda r: r.method == "POST" and "/notifications/settings" in r.url):
+        save.click()
+    expect(save).to_be_disabled()
+    second = pending.pop()
+    body = second.request.post_data_json
+    assert body["settings"]["revision"] == 8
+    assert [body[k] for k in ("token", "smtp_password", "webhook_secret")] == [
+        "next-token", "next-password", "next-webhook-secret"]
+    second.fulfill(status=409, json={"error": {"code": "settings_changed", "message": "Conflict"}}, headers=CORS)
+    expect(save).to_be_enabled()
+    for field, key in zip((token, smtp, hook), ("token", "smtp_password", "webhook_secret")):
+        expect(field).to_have_value(body[key])
+    expect(page.locator("h2").filter(has_text="Telegram")).to_contain_text("Token missing")
+    expect(page.locator("h3").filter(has_text="secret saved")).to_have_count(1)
+    expect(page.locator("h3").filter(has_text="Secret is empty or unreadable")).to_have_count(1)
+    page.evaluate("location.hash = '#/'")
+    expect(inputs).to_have_count(0)
+    page.unroute(pattern, handle)
+
+
 def check_older_hub(page, hub, url):
     hub.mode = "old"
     open_page(page, url)
@@ -887,7 +952,8 @@ def run(page, url, saves_files):
             ("reconnect", lambda: check_reconnect(page, hub)),
             ("export", lambda: check_export(page, hub, saves_files)),
             ("new sensor", lambda: check_new_sensor(page, url)),
-            ("older Hub", lambda: check_older_hub(page, hub, url))):
+            ("older Hub", lambda: check_older_hub(page, hub, url)),
+            ("notification drafts", lambda: check_notification_drafts(page))):
         check()
         print("ok", name)
     assert not hub.unsafe, f"writes outside annotations: {hub.unsafe}"

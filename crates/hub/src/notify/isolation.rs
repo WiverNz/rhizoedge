@@ -111,6 +111,11 @@ async fn hung_providers_do_not_hold_back_control() {
     let baseline = started.elapsed();
     println!("control pass without delivery: {} ms", baseline.as_millis());
 
+    // Neither of these destinations uses authentication. Even with broken
+    // credentials on disk both supervised workers must reach their receivers.
+    let _files = secrets::test_files(pool);
+    secrets::write(pool, delivery::SMTP, 0, " ").unwrap();
+    secrets::write(pool, delivery::WEBHOOK, 0, "").unwrap();
     let (telegram_addr, telegram_seen) = silent().await;
     let (smtp_addr, smtp_seen) = silent().await;
     let (hook_addr, hook_seen) = slow().await;

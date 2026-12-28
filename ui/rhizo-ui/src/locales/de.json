@@ -2248,6 +2248,7 @@
   "notice_ha_title": "Home Assistant (nur lesen)",
   "notice_ha_hint": "MQTT Discovery von Messwerten, Verfügbarkeit und Problemen über den Broker des Hubs. Keine Steuerung von Pumpen, Sperren oder Grenzen.",
   "notice_secret_saved": "Geheimnis gespeichert",
+  "notice_secret_unusable": "Geheimnis ist leer oder nicht lesbar",
   "notice_secret_missing": "kein Geheimnis gespeichert",
   "notice_email_host": "SMTP-Server",
   "notice_email_port": "Port",
