@@ -15,12 +15,17 @@ pub enum HubError {
     /// The server-side pump interlock (`control.pump_nodes`).
     #[error("the pump of `{0}` is not released on this Hub")]
     PumpNotReleased(String),
+    /// A change lost a race with another one (a plan revision changed).
+    #[error("changed meanwhile: {0}")]
+    Conflict(String),
 }
 impl Classify for HubError {
     fn classify(&self) -> FailureKind {
         match self {
             Self::Mqtt(_) => FailureKind::Transient,
-            Self::Decode(_) | Self::PumpNotReleased(_) => FailureKind::Permanent,
+            Self::Decode(_) | Self::PumpNotReleased(_) | Self::Conflict(_) => {
+                FailureKind::Permanent
+            }
             Self::Storage(e) => e.classify(),
             Self::Task(_) => FailureKind::Fatal,
         }

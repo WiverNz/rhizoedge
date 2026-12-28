@@ -167,18 +167,47 @@ pub fn reject_safety_limits(body: &serde_json::Value) -> Result<(), ConfigReject
     Ok(())
 }
 
-/// Publishes a Node configuration, retained, and records the desired version.
-pub async fn publish(
-    commander: &Commander,
+/// What a configuration version is (`node_config_versions.kind`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A partial change composed from the stored intent, pump disabled.
+    Change,
+    /// A person's complete configuration (`PUT /nodes/{id}/config`).
+    Full,
+    /// The minimal pump-off message of [`stop_pump`].
+    Stop,
+}
+
+impl Kind {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Change => "change",
+            Self::Full => "full",
+            Self::Stop => "stop",
+        }
+    }
+}
+
+/// The hardware plan a configuration carries, recorded with its version in
+/// the same transaction (MOD-11): `revision` must still be the plan's.
+pub struct PlanSent<'a> {
+    /// The plan revision the block was built from.
+    pub revision: i64,
+    /// What the Node can confirm of the plan, as `sent_json`.
+    pub sent_json: &'a str,
+}
+
+fn db_error(e: sqlx::Error) -> HubError {
+    HubError::Storage(rhizo_storage::StorageError::Database(e.to_string()))
+}
+
+/// The retained `node.config` message of one configuration.
+fn envelope(
     node_id: &str,
     config: &NodeConfig,
-    now: DateTime<Utc>,
-) -> Result<(), HubError> {
+) -> Result<(rhizo_mqtt_contract::NodeId, String), HubError> {
     let node = rhizo_mqtt_contract::NodeId::parse(node_id)
         .map_err(|_| HubError::Decode(format!("`{node_id}` is not a valid Node id")))?;
-    if config.pump.enabled && !commander.pump_released(node_id) {
-        return Err(HubError::PumpNotReleased(node_id.to_owned()));
-    }
     let payload = Envelope {
         v: rhizo_mqtt_contract::PROTOCOL_VERSION,
         kind: MessageKind::NodeConfig,
@@ -192,81 +221,191 @@ pub async fn publish(
     }
     .to_json()
     .map_err(|e| HubError::Decode(e.to_string()))?;
+    Ok((node, payload))
+}
 
-    let db_error =
-        |e: sqlx::Error| HubError::Storage(rhizo_storage::StorageError::Database(e.to_string()));
-    let pool = commander.db().pool();
-    // Stored before it is published (MOD-11): a version on the wire is always
-    // a version in the database, so a later change never reuses it. The
-    // interval is recorded too: staleness and a later republish read it, and a
-    // Node reporting every 10 s must not be judged as if it were 300.
-    let before: (i64, i64, Option<String>, Option<i64>) = sqlx::query_as(
-        "SELECT desired_config_version,telemetry_interval_seconds,desired_config_json,peripherals_sent_version FROM nodes WHERE node_id=?",
-    )
-    .bind(node_id)
-    .fetch_one(pool)
-    .await
-    .map_err(db_error)?;
-    let json = serde_json::to_string(config).map_err(|e| HubError::Decode(e.to_string()))?;
-    // The version that introduced the peripherals block: a repetition of the
-    // same block keeps the version it came with, so the block is retired once
-    // the Node applied that one.
-    let previous = before
-        .2
-        .as_deref()
-        .and_then(|j| serde_json::from_str::<NodeConfig>(j).ok())
-        .and_then(|c| c.peripherals);
-    let carried = match config.peripherals {
-        Some(p) if before.3.is_some() && previous == Some(p) => before.3,
-        Some(_) => Some(i64::from(config.config_version)),
-        None => before.3,
-    };
-    sqlx::query(
-        "UPDATE nodes SET desired_config_version=?,telemetry_interval_seconds=?,desired_config_json=?,peripherals_sent_version=? WHERE node_id=?",
-    )
-    .bind(i64::from(config.config_version))
-    .bind(i64::from(config.telemetry_interval_seconds))
-    .bind(&json)
-    .bind(carried)
-    .bind(node_id)
-    .execute(pool)
-    .await
-    .map_err(db_error)?;
-
-    // `retain = true`, here and for policy, and nowhere else. A retained command
-    // would be redelivered on every reconnect for ever (ADR-002).
-    if let Err(e) = commander
+/// Puts one message on the broker, retained. `retain = true`, here and for
+/// policy, and nowhere else: a retained command would be redelivered on every
+/// reconnect for ever (ADR-002).
+async fn put(
+    commander: &Commander,
+    node: rhizo_mqtt_contract::NodeId,
+    payload: String,
+) -> Result<(), HubError> {
+    commander
         .transport()
         .publish(Topic::Config(node).as_string(), payload.into_bytes(), true)
         .await
-    {
-        // Nothing went out: put the previous state back, so the next change
-        // reuses this version and the Node sees no gap. If that fails too,
-        // the version stays reserved, which only skips a number.
-        let restored = sqlx::query(
-            "UPDATE nodes SET desired_config_version=?,telemetry_interval_seconds=?,desired_config_json=?,peripherals_sent_version=? WHERE node_id=? AND desired_config_version=?",
-        )
-        .bind(before.0)
-        .bind(before.1)
-        .bind(before.2)
-        .bind(before.3)
-        .bind(node_id)
-        .bind(i64::from(config.config_version))
-        .execute(pool)
-        .await;
-        if let Err(r) = restored {
-            tracing::warn!(node_id = %node_id, error = %r, "configuration version stays reserved");
-        }
-        return Err(HubError::Mqtt(e.to_string()));
+        .map_err(|e| HubError::Mqtt(e.to_string()))
+}
+
+/// Commits a configuration version, then publishes it (MOD-11).
+///
+/// One transaction records the version with its exact payload (`pending`),
+/// the desired version and interval, the intent later changes start from
+/// (`None` keeps the stored one: a stop is no new intent), the version that
+/// introduced the peripherals block, and a hardware plan's sent revision
+/// (refused as [`HubError::Conflict`] when the plan changed meanwhile). Only
+/// then is it published; a version on the wire is always one in the database
+/// and never names another payload.
+///
+/// A publish that fails leaves the version `pending`: it goes out when the
+/// broker is back ([`restore_retained`]) unless a newer version replaces it.
+/// The exception is a configuration that enables the pump, which a person
+/// sent now and which is taken back rather than delivered later.
+///
+/// # Errors
+/// The broker or storage failure, a pump not released, or a plan conflict.
+pub async fn commit(
+    commander: &Commander,
+    node_id: &str,
+    config: &NodeConfig,
+    kind: Kind,
+    intent: Option<&NodeConfig>,
+    plan: Option<PlanSent<'_>>,
+    now: DateTime<Utc>,
+) -> Result<(), HubError> {
+    use sqlx::Row as _;
+    if config.pump.enabled && !commander.pump_released(node_id) {
+        return Err(HubError::PumpNotReleased(node_id.to_owned()));
     }
+    let (node, payload) = envelope(node_id, config)?;
+    let at = now.timestamp_millis();
+    let version = i64::from(config.config_version);
+    let pool = commander.db().pool();
+    let mut tx = pool.begin().await.map_err(db_error)?;
+    let before = sqlx::query(
+        "SELECT desired_config_version,telemetry_interval_seconds,desired_config_json,peripherals_sent_version FROM nodes WHERE node_id=?",
+    )
+    .bind(node_id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_error)?;
+    let before_json: Option<String> = before.get("desired_config_json");
+    let before_sent: Option<i64> = before.get("peripherals_sent_version");
+    // The version that introduced the peripherals block: a repetition of the
+    // same block keeps the version it came with, so it is retired once the
+    // Node applied a version that carried it.
+    let previous = before_json
+        .as_deref()
+        .and_then(|j| serde_json::from_str::<NodeConfig>(j).ok())
+        .and_then(|c| c.peripherals);
+    let sent = match config.peripherals {
+        Some(p) if before_sent.is_some() && previous == Some(p) => before_sent,
+        Some(_) => Some(version),
+        None => before_sent,
+    };
+    let intent_json = intent
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| HubError::Decode(e.to_string()))?;
+    let data = serde_json::to_string(config).map_err(|e| HubError::Decode(e.to_string()))?;
+    sqlx::query(
+        "UPDATE nodes SET desired_config_version=?,telemetry_interval_seconds=?,desired_config_json=COALESCE(?,desired_config_json),peripherals_sent_version=? WHERE node_id=?",
+    )
+    .bind(version)
+    .bind(i64::from(config.telemetry_interval_seconds))
+    .bind(&intent_json)
+    .bind(sent)
+    .bind(node_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(db_error)?;
+    sqlx::query("INSERT INTO node_config_versions(node_id,version,payload_json,peripherals,kind,state,created_at) VALUES(?,?,?,?,?,'pending',?)")
+        .bind(node_id)
+        .bind(version)
+        .bind(&data)
+        .bind(i64::from(config.peripherals.is_some()))
+        .bind(kind.as_str())
+        .bind(at)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    // The last 50 versions of each Node are kept; older ones name payloads no
+    // Node will be offered again.
+    sqlx::query("DELETE FROM node_config_versions WHERE node_id=? AND version<=?")
+        .bind(node_id)
+        .bind(version - 50)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    if let Some(plan) = &plan {
+        let done = sqlx::query("UPDATE node_component_plans SET sent_version=?,sent_json=?,sent_at=?,problem=NULL WHERE node_id=? AND revision=?")
+            .bind(version)
+            .bind(plan.sent_json)
+            .bind(at)
+            .bind(node_id)
+            .bind(plan.revision)
+            .execute(&mut *tx)
+            .await
+            .map_err(db_error)?;
+        if done.rows_affected() != 1 {
+            return Err(HubError::Conflict(format!(
+                "the plan of `{node_id}` changed meanwhile"
+            )));
+        }
+        sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,'sent',?,?,?,NULL)")
+            .bind(node_id)
+            .bind(at)
+            .bind(plan.revision)
+            .bind(version)
+            .bind(plan.sent_json)
+            .execute(&mut *tx)
+            .await
+            .map_err(db_error)?;
+    }
+    tx.commit().await.map_err(db_error)?;
+
+    if let Err(e) = put(commander, node, payload).await {
+        if config.pump.enabled {
+            // Taken back: a pump permission is never delivered later.
+            let mut tx = pool.begin().await.map_err(db_error)?;
+            sqlx::query("DELETE FROM node_config_versions WHERE node_id=? AND version=?")
+                .bind(node_id)
+                .bind(version)
+                .execute(&mut *tx)
+                .await
+                .map_err(db_error)?;
+            sqlx::query("UPDATE nodes SET desired_config_version=?,telemetry_interval_seconds=?,desired_config_json=?,peripherals_sent_version=? WHERE node_id=? AND desired_config_version=?")
+                .bind(before.get::<i64, _>("desired_config_version"))
+                .bind(before.get::<i64, _>("telemetry_interval_seconds"))
+                .bind(&before_json)
+                .bind(before_sent)
+                .bind(node_id)
+                .bind(version)
+                .execute(&mut *tx)
+                .await
+                .map_err(db_error)?;
+            tx.commit().await.map_err(db_error)?;
+        } else {
+            tracing::warn!(node_id = %node_id, config_version = version, "configuration kept pending until the broker is back");
+        }
+        return Err(e);
+    }
+    mark_published(commander, node_id, version).await;
     tracing::info!(
         node_id = %node_id,
         config_version = config.config_version,
+        kind = kind.as_str(),
         retained = true,
         "published Node configuration"
     );
-    let _ = now;
     Ok(())
+}
+
+/// Records that the broker took a version. Best effort: a version left
+/// `pending` is only published once more, word for word.
+async fn mark_published(commander: &Commander, node_id: &str, version: i64) {
+    let marked = sqlx::query(
+        "UPDATE node_config_versions SET state='published' WHERE node_id=? AND version=?",
+    )
+    .bind(node_id)
+    .bind(version)
+    .execute(commander.db().pool())
+    .await;
+    if let Err(e) = marked {
+        tracing::warn!(node_id = %node_id, error = %e, "configuration version not marked published");
+    }
 }
 
 /// The version a `PUT` should assign: one past whatever the Node has.
@@ -291,8 +430,17 @@ pub async fn next_version(db: &HubDb, node_id: &str) -> Result<u32, HubError> {
 /// The Node acts on `enabled = false` as it arrives, so this ends a dose in
 /// progress. It is retained, so a Node that was away is also disabled.
 ///
+/// The message is minimal (MOD-11): the pump disabled, **no peripherals
+/// block** (a hardware change is refused while a dose is open, and would take
+/// the stop with it) and **no power block** (a Node never refuses "pump off and
+/// stay awake", even when its settings budget is used up). The rest comes
+/// from the stored intent, which the stop does not replace: a battery mode or a
+/// pending hardware change goes out again with the next change. Until then a
+/// battery Node stays awake.
+///
 /// # Errors
-/// If the Node is unknown to storage or the broker refuses the message.
+/// If the Node is unknown to storage or the broker refuses the message; a
+/// stop the broker refused stays pending and goes out when it is back.
 pub async fn stop_pump(
     commander: &Commander,
     node_id: &str,
@@ -301,30 +449,53 @@ pub async fn stop_pump(
     let _held = commander.config_lock(node_id).await;
     let version = next_version(commander.db(), node_id).await?;
     let row = stored(commander.db(), node_id).await?;
-    publish(commander, node_id, &base_config(&row, version), now).await?;
+    let config = stop_config(&row, version);
+    commit(commander, node_id, &config, Kind::Stop, None, None, now).await?;
     Ok(version)
 }
 
-/// A partial change built on what storage knows, **with the pump disabled**,
-/// validated by the contract and published under the Node's configuration
+/// The stop message of [`stop_pump`] at `version`.
+fn stop_config(row: &sqlx::sqlite::SqliteRow, version: u32) -> NodeConfig {
+    NodeConfig {
+        power: None,
+        peripherals: None,
+        ..base_config(row, version)
+    }
+}
+
+/// A partial change built on the stored intent, **with the pump disabled**,
+/// validated by the contract and committed under the Node's configuration
 /// lock: the one path of every partial setter (MOD-11). `Ok(Err(..))` is a
 /// change the contract refuses; nothing is then published or reserved.
 async fn partial(
     commander: &Commander,
     node_id: &str,
     now: DateTime<Utc>,
+    plan: Option<PlanSent<'_>>,
     change: impl FnOnce(NodeConfig) -> NodeConfig,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
     let _held = commander.config_lock(node_id).await;
     let version = next_version(commander.db(), node_id).await?;
     let row = stored(commander.db(), node_id).await?;
-    let config = change(base_config(&row, version));
+    let mut config = change(base_config(&row, version));
+    // A block the Node cannot take now (it no longer lists the feature) is
+    // not sent; it stays the plan's to resolve.
+    config.peripherals = config.peripherals.and_then(|p| fit(p, &features(&row)));
     // A change may set anything but the version and the pump.
     debug_assert!(config.config_version == version && !config.pump.enabled);
     if let Err(e) = config.validate() {
         return Ok(Err(ConfigRejection::Contract(e)));
     }
-    publish(commander, node_id, &config, now).await?;
+    commit(
+        commander,
+        node_id,
+        &config,
+        Kind::Change,
+        Some(&config),
+        plan,
+        now,
+    )
+    .await?;
     Ok(Ok(version))
 }
 
@@ -343,7 +514,7 @@ pub async fn set_power(
     power: PowerConfig,
     now: DateTime<Utc>,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
-    partial(commander, node_id, now, |base| NodeConfig {
+    partial(commander, node_id, now, None, |base| NodeConfig {
         power: Some(power),
         ..base
     })
@@ -363,7 +534,7 @@ pub async fn set_profile(
     power: Option<PowerConfig>,
     now: DateTime<Utc>,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
-    partial(commander, node_id, now, |base| NodeConfig {
+    partial(commander, node_id, now, None, |base| NodeConfig {
         telemetry_interval_seconds,
         // Always-on is the absence of a battery block, as a person's PUT gives it.
         power: Some(power.unwrap_or(PowerConfig {
@@ -388,7 +559,7 @@ pub async fn set_interval(
     seconds: u32,
     now: DateTime<Utc>,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
-    partial(commander, node_id, now, |base| NodeConfig {
+    partial(commander, node_id, now, None, |base| NodeConfig {
         telemetry_interval_seconds: seconds,
         ..base
     })
@@ -404,11 +575,12 @@ pub async fn set_peripherals(
     commander: &Commander,
     node_id: &str,
     peripherals: PeripheralConfig,
+    plan: Option<PlanSent<'_>>,
     now: DateTime<Utc>,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
     // A block the Node has not applied yet is merged in, not replaced: a Node
     // that slept through both gets what it would hold after both (MOD-11).
-    partial(commander, node_id, now, |base| NodeConfig {
+    partial(commander, node_id, now, plan, |base| NodeConfig {
         peripherals: Some(
             base.peripherals
                 .map_or(peripherals, |pending| pending.merged(peripherals)),
@@ -418,15 +590,55 @@ pub async fn set_peripherals(
     .await
 }
 
-/// The row [`pump_off_config`] reads.
+/// The row [`pump_off_config`] and [`base_config`] read: the reported state,
+/// the stored intent, the peripherals block's versions, the Node's listed
+/// features and the version it last refused, with whether that version
+/// carried a peripherals block.
 async fn stored(db: &HubDb, node_id: &str) -> Result<sqlx::sqlite::SqliteRow, HubError> {
     sqlx::query(
-        "SELECT telemetry_interval_seconds,power_mode,wake_interval_seconds,desired_config_json,peripherals_sent_version,applied_config_version FROM nodes WHERE node_id=?",
+        "SELECT n.telemetry_interval_seconds,n.power_mode,n.wake_interval_seconds,n.desired_config_json,n.peripherals_sent_version,n.peripherals_confirmed_version,n.applied_config_version,
+                json_extract(n.status_json,'$.commands') AS commands,
+                json_extract(n.status_json,'$.config_rejected.config_version') AS rejected_version,
+                (SELECT v.peripherals FROM node_config_versions v WHERE v.node_id=n.node_id AND v.version=json_extract(n.status_json,'$.config_rejected.config_version')) AS rejected_carried
+         FROM nodes n WHERE n.node_id=?",
     )
     .bind(node_id)
     .fetch_one(db.pool())
     .await
-    .map_err(|e| HubError::Storage(rhizo_storage::StorageError::Database(e.to_string())))
+    .map_err(db_error)
+}
+
+/// The configuration features the Node lists in its last status.
+fn features(row: &sqlx::sqlite::SqliteRow) -> Vec<String> {
+    use sqlx::Row as _;
+    row.get::<Option<String>, _>("commands")
+        .and_then(|c| serde_json::from_str(&c).ok())
+        .unwrap_or_default()
+}
+
+/// A peripherals block as far as a Node with these features can take it, as
+/// the plan composes it (`api::components::configuration`): nothing without
+/// `config.peripherals`, the monitoring fields only without
+/// `config.hardware`, no fuel gauge without `config.gauge`.
+fn fit(block: PeripheralConfig, features: &[String]) -> Option<PeripheralConfig> {
+    use rhizo_mqtt_contract::payload::{GAUGE_FEATURE, HARDWARE_FEATURE, PERIPHERALS_FEATURE};
+    let lists = |f: &str| features.iter().any(|x| x == f);
+    if !lists(PERIPHERALS_FEATURE) {
+        return None;
+    }
+    if !lists(HARDWARE_FEATURE) {
+        return Some(PeripheralConfig {
+            sht45: block.sht45,
+            veml7700: block.veml7700,
+            par: block.par,
+            oled: block.oled,
+            ..PeripheralConfig::default()
+        });
+    }
+    Some(PeripheralConfig {
+        battery_gauge: block.battery_gauge.filter(|_| lists(GAUGE_FEATURE)),
+        ..block
+    })
 }
 
 /// What storage knows of a Node's configuration, **with the pump disabled**.
@@ -460,73 +672,120 @@ fn pump_off_config(row: &sqlx::sqlite::SqliteRow, version: u32) -> NodeConfig {
     }
 }
 
-/// What a partial change and a republication start from (MOD-11): the
-/// configuration the Hub last committed, **with the pump disabled**, at
-/// `version`. Its peripherals block is repeated only while the Node has not
-/// applied the version that carried it, so a Node that slept through it still
-/// gets it and one that applied it keeps any later USB provisioning. Without a
-/// stored configuration (a Node configured before the column existed), what
-/// [`pump_off_config`] reconstructs from the reported row.
+/// The stored peripherals block if it has still to reach the Node (MOD-11):
+/// introduced after the newest version the Node applied with a block, and not
+/// refused by the Node (a refused block is not repeated: every later change
+/// would be refused with it; the plan shows the refusal).
+fn pending_block(row: &sqlx::sqlite::SqliteRow, intent: &NodeConfig) -> Option<PeripheralConfig> {
+    use sqlx::Row as _;
+    let sent = row.get::<Option<i64>, _>("peripherals_sent_version")?;
+    let confirmed = row
+        .get::<Option<i64>, _>("peripherals_confirmed_version")
+        .unwrap_or(0);
+    let refused = row.get::<Option<i64>, _>("rejected_version").unwrap_or(0) >= sent
+        && row.get::<Option<i64>, _>("rejected_carried") == Some(1);
+    (sent > confirmed && !refused)
+        .then_some(intent.peripherals)
+        .flatten()
+}
+
+/// What a partial change starts from (MOD-11): the stored intent at
+/// `version`, **with the pump disabled**, carrying the peripherals block only
+/// while it has still to reach the Node ([`pending_block`]). Without a stored
+/// intent (a Node configured before it was kept), what [`pump_off_config`]
+/// reconstructs from the reported row.
 fn base_config(row: &sqlx::sqlite::SqliteRow, version: u32) -> NodeConfig {
     use sqlx::Row as _;
     let fallback = pump_off_config(row, version);
-    let Some(stored) = row
+    let Some(intent) = row
         .get::<Option<String>, _>("desired_config_json")
         .and_then(|j| serde_json::from_str::<NodeConfig>(&j).ok())
     else {
         return fallback;
     };
-    let applied = row
-        .get::<Option<i64>, _>("applied_config_version")
-        .unwrap_or(0);
-    let pending = row
-        .get::<Option<i64>, _>("peripherals_sent_version")
-        .is_some_and(|sent| sent > applied);
     NodeConfig {
         config_version: version,
         pump: fallback.pump,
-        peripherals: stored.peripherals.filter(|_| pending),
-        ..stored
+        peripherals: pending_block(row, &intent),
+        ..intent
     }
 }
 
-/// Republishes every Node's configuration, with the pump disabled.
+/// The peripherals block a complete configuration of this Node must carry:
+/// the pending one, as far as the Node can take it. `None` when nothing is
+/// pending.
 ///
-/// Called when the broker appears to have lost its retained state - an absent
-/// retained status on resubscribe (protocol §8). Without this, a broker that
-/// lost its persistence leaves every Node on stale configuration for ever,
-/// and nothing in the system would say so.
-pub async fn republish_all(commander: &Commander, now: DateTime<Utc>) -> Result<usize, HubError> {
+/// # Errors
+/// If the Node is unknown to storage.
+pub async fn pending_peripherals(
+    db: &HubDb,
+    node_id: &str,
+) -> Result<Option<PeripheralConfig>, HubError> {
     use sqlx::Row as _;
-    let rows = sqlx::query("SELECT node_id FROM nodes")
+    let row = stored(db, node_id).await?;
+    let Some(intent) = row
+        .get::<Option<String>, _>("desired_config_json")
+        .and_then(|j| serde_json::from_str::<NodeConfig>(&j).ok())
+    else {
+        return Ok(None);
+    };
+    Ok(pending_block(&row, &intent).and_then(|p| fit(p, &features(&row))))
+}
+
+/// Puts every Node's newest configuration back on the broker, word for word
+/// under its own version (MOD-11): after a broker restart that lost retained
+/// state, and for a version the Hub committed but could not publish (a crash
+/// between the two, or a broker that was away). Called at every connection
+/// to the broker. A Node that already applied the version ignores it; nothing
+/// is composed or changed here.
+///
+/// # Errors
+/// Storage failures; a failed publish is logged and left for the next
+/// connection.
+pub async fn restore_retained(commander: &Commander) -> Result<usize, HubError> {
+    use sqlx::Row as _;
+    let rows = sqlx::query("SELECT DISTINCT node_id FROM node_config_versions")
         .fetch_all(commander.db().pool())
         .await
-        .map_err(|e| HubError::Storage(rhizo_storage::StorageError::Database(e.to_string())))?;
+        .map_err(db_error)?;
     let mut published = 0;
     for listed in rows {
         let node_id: String = listed.get("node_id");
-        // Read again under the Node's lock, so a change published meanwhile is
-        // not overwritten by its older version (MOD-11).
+        // Under the Node's lock, so a change being committed is not
+        // overtaken by its predecessor.
         let _held = commander.config_lock(&node_id).await;
-        let row = sqlx::query(
-            "SELECT node_id,desired_config_version,telemetry_interval_seconds,power_mode,wake_interval_seconds,desired_config_json,peripherals_sent_version,applied_config_version FROM nodes WHERE node_id=?",
-        )
-        .bind(&node_id)
-        .fetch_one(commander.db().pool())
-        .await
-        .map_err(|e| HubError::Storage(rhizo_storage::StorageError::Database(e.to_string())))?;
-        let version: i64 = row.get("desired_config_version");
-        if version <= 0 {
-            // Never configured, so there is nothing to restore. Publishing a
-            // fabricated version 1 would tell the Node the Hub had an opinion
-            // it does not have.
+        let Some(row) = sqlx::query("SELECT version,payload_json FROM node_config_versions WHERE node_id=? ORDER BY version DESC LIMIT 1")
+            .bind(&node_id)
+            .fetch_optional(commander.db().pool())
+            .await
+            .map_err(db_error)?
+        else {
+            continue;
+        };
+        let version: i64 = row.get("version");
+        let Ok(config) = serde_json::from_str::<NodeConfig>(row.get::<&str, _>("payload_json"))
+        else {
+            tracing::error!(node_id = %node_id, version, "stored configuration unreadable; not restored");
+            continue;
+        };
+        if config.pump.enabled && !commander.pump_released(&node_id) {
+            tracing::warn!(node_id = %node_id, version, "pump no longer released here; its configuration is not restored");
             continue;
         }
-        let config = base_config(&row, u32::try_from(version).unwrap_or(u32::MAX));
-        publish(commander, &node_id, &config, now).await?;
-        published += 1;
+        let (node, payload) = envelope(&node_id, &config)?;
+        match put(commander, node, payload).await {
+            Ok(()) => {
+                mark_published(commander, &node_id, version).await;
+                published += 1;
+            }
+            Err(e) => {
+                tracing::warn!(node_id = %node_id, version, error = %e, "configuration not restored; next connection");
+            }
+        }
     }
-    tracing::warn!(published, "republished retained Node configuration");
+    if published > 0 {
+        tracing::info!(published, "restored retained Node configuration");
+    }
     Ok(published)
 }
 
@@ -839,9 +1098,7 @@ mod publish {
             .await;
         api.transport.clear();
 
-        let published = republish_all(&api.commander, api.clock.now())
-            .await
-            .unwrap();
+        let published = restore_retained(&api.commander).await.unwrap();
         assert_eq!(published, 1);
         let messages = api.transport.published();
         assert_eq!(messages.len(), 1);
@@ -852,9 +1109,18 @@ mod publish {
             envelope.data.config_version, 8,
             "the version is restored, not invented"
         );
-        assert!(
-            !envelope.data.pump.enabled,
-            "a restored configuration has no calibration, so it cannot enable the pump"
+        // Word for word: version 8 names one payload, the person's complete
+        // configuration with its pump enabled (released on this test Hub).
+        // A later stop would be the newer version and be restored instead.
+        let stored: String = sqlx::query_scalar(
+            "SELECT payload_json FROM node_config_versions WHERE node_id='node-01' AND version=8",
+        )
+        .fetch_one(api.db.pool())
+        .await
+        .unwrap();
+        assert_eq!(
+            envelope.data,
+            serde_json::from_str::<NodeConfig>(&stored).unwrap()
         );
     }
 
@@ -952,12 +1218,7 @@ mod publish {
     async fn a_never_configured_node_is_not_republished() {
         let api = TestApi::start().await;
         api.with_node().await;
-        assert_eq!(
-            republish_all(&api.commander, api.clock.now())
-                .await
-                .unwrap(),
-            0
-        );
+        assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
         assert!(api.transport.published().is_empty());
     }
 

@@ -100,7 +100,13 @@ async fn calibrate_tare_replace_and_reservoir() {
         .as_f64()
         .unwrap();
     assert!((factor - PER_GRAM).abs() / PER_GRAM < 0.001, "{factor}");
-    let (code, v) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    let (code, v) = a
+        .json(
+            "POST",
+            &format!("{BASE}/accept"),
+            accept_body(&a, BASE).await,
+        )
+        .await;
     assert_eq!(
         (code.as_u16(), v["calibrated"].as_bool()),
         (200, Some(true)),
@@ -203,7 +209,13 @@ async fn weighed_pump_runs_and_dose_checks_send_nothing() {
     )
     .await;
     assert_eq!(
-        a.json("POST", &format!("{BASE}/accept"), json!({})).await.0,
+        a.json(
+            "POST",
+            &format!("{BASE}/accept"),
+            accept_body(&a, BASE).await
+        )
+        .await
+        .0,
         200
     );
     a.json(
@@ -352,7 +364,9 @@ async fn kit0176_buttons_load_cells_and_rated_load() {
         200
     );
     assert_eq!(
-        a.json("POST", &format!("{KIT}/accept"), json!({})).await.0,
+        a.json("POST", &format!("{KIT}/accept"), accept_body(&a, KIT).await)
+            .await
+            .0,
         200
     );
     let (_, v) = a.get(KIT).await;
@@ -451,6 +465,12 @@ async fn kit0176_buttons_load_cells_and_rated_load() {
     assert_eq!(v["calibrated"], false);
 }
 
+/// What `POST /accept` names: the draft and revision the view shows now.
+async fn accept_body(a: &TestApi, base: &str) -> Value {
+    let (_, v) = a.get(base).await;
+    json!({"calibration_id": v["draft_id"], "revision": v["draft_revision"]})
+}
+
 /// Zero and a 1 kg reference, ready to accept, with a tare in place.
 async fn ready_to_accept(a: &TestApi) {
     node_with_scale(a).await;
@@ -505,7 +525,10 @@ async fn accepting_a_calibration_is_all_or_nothing() {
         .execute(a.db.pool())
         .await
         .unwrap();
-    let (code, _) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    let body = accept_body(&a, BASE).await;
+    let (code, _) = a
+        .json("POST", &format!("{BASE}/accept"), body.clone())
+        .await;
     assert!(code.is_server_error(), "{code}");
     assert_eq!(calibration_state(&a).await, (0, Some(640.0), 0));
     sqlx::query("DROP TRIGGER fail_tare")
@@ -513,7 +536,9 @@ async fn accepting_a_calibration_is_all_or_nothing() {
         .await
         .unwrap();
     // The same draft is accepted once the write succeeds.
-    let (code, v) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    let (code, v) = a
+        .json("POST", &format!("{BASE}/accept"), body.clone())
+        .await;
     assert_eq!(
         (code.as_u16(), v["calibrated"].as_bool()),
         (200, Some(true)),
@@ -521,7 +546,9 @@ async fn accepting_a_calibration_is_all_or_nothing() {
     );
     assert_eq!(calibration_state(&a).await, (1, None, 1));
     // A repeated acceptance finds no draft and records nothing twice.
-    let (code, v) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    let (code, v) = a
+        .json("POST", &format!("{BASE}/accept"), body.clone())
+        .await;
     assert_eq!(
         (code.as_u16(), v["error"]["code"].as_str()),
         (409, Some("no_series")),
@@ -536,10 +563,52 @@ async fn accepting_a_calibration_is_all_or_nothing() {
 async fn a_series_of_a_replaced_unit_is_not_accepted() {
     let a = TestApi::start().await;
     ready_to_accept(&a).await;
+    let body = accept_body(&a, BASE).await;
     crate::scale::new_unit(a.db.pool(), "node-01", "scale-0", Some("nau7802"), 2, None)
         .await
         .unwrap();
-    let (code, _) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    let (code, _) = a.json("POST", &format!("{BASE}/accept"), body).await;
     assert_eq!(code.as_u16(), 409);
     assert_eq!(calibration_state(&a).await, (0, Some(640.0), 0));
+}
+
+/// Review P1: an acceptance names the draft and series it previewed. A new
+/// reference taken after the preview makes it stale: 409, nothing accepted;
+/// the fresh preview is accepted.
+#[tokio::test]
+async fn a_stale_preview_is_not_accepted() {
+    let a = TestApi::start().await;
+    ready_to_accept(&a).await;
+    let previewed = accept_body(&a, BASE).await;
+    // Someone else takes another reference meanwhile.
+    still(&a, 2_000.0, 5).await;
+    assert_eq!(
+        a.json(
+            "POST",
+            &format!("{BASE}/reference"),
+            json!({"grams": 2000.0})
+        )
+        .await
+        .0,
+        200
+    );
+    let (code, v) = a.json("POST", &format!("{BASE}/accept"), previewed).await;
+    assert_eq!(
+        (code.as_u16(), v["error"]["code"].as_str()),
+        (409, Some("calibration_changed")),
+        "{v}"
+    );
+    assert_eq!(calibration_state(&a).await.0, 0);
+    let (code, v) = a
+        .json(
+            "POST",
+            &format!("{BASE}/accept"),
+            accept_body(&a, BASE).await,
+        )
+        .await;
+    assert_eq!(code.as_u16(), 200, "{v}");
+    assert!(
+        (v["calibration"]["reference_g"].as_f64().unwrap() - 2000.0).abs() < 1e-9,
+        "{v}"
+    );
 }

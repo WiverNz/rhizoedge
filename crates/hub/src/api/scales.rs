@@ -98,11 +98,13 @@ async fn draft(
     state: &ApiState,
     node: &str,
     component: &str,
-) -> Result<Option<(String, Value)>, sqlx::Error> {
+) -> Result<Option<(String, Value, String)>, sqlx::Error> {
     let unit = scale::unit(state.db.pool(), node, component).await?;
     let row: Option<(String, String)> = sqlx::query_as("SELECT calibration_id, samples_json FROM component_calibrations WHERE node_id=? AND component_id=? AND kind='scale_factor' AND state='draft' AND unit=? ORDER BY updated_at DESC LIMIT 1")
         .bind(node).bind(component).bind(unit).fetch_optional(state.db.pool()).await?;
-    Ok(row.map(|(id, s)| (id, serde_json::from_str(&s).unwrap_or_default())))
+    // With the stored text: the revision is a digest of it, here and at the
+    // acceptance.
+    Ok(row.map(|(id, s)| (id, serde_json::from_str(&s).unwrap_or_default(), s)))
 }
 
 /// command, outcome, measured g, requested ml, mismatch, reason, checked at.
@@ -152,7 +154,12 @@ async fn view(state: &ApiState, node: &str, component: &str) -> Result<Option<Va
         Some(r) if masses.last().is_some_and(|m| m.at == r.at && !m.stable) => "unstable",
         Some(_) => "ok",
     };
-    let draft = draft(state, node, component).await?.map(|(_, s)| s);
+    let drafted = draft(state, node, component).await?;
+    let draft_id = drafted.as_ref().map(|(id, _, _)| id.clone());
+    let draft_revision = drafted
+        .as_ref()
+        .map(|(_, _, raw)| scale::draft_revision(raw));
+    let draft = drafted.map(|(_, s, _)| s);
     let preview = draft.as_ref().and_then(|d| {
         let zero = (d["zero"]["mean"].as_f64()?, d["zero"]["sd"].as_f64()?);
         let reference = (d["reference"]["mean"].as_f64()?, d["reference"]["sd"].as_f64()?);
@@ -186,6 +193,9 @@ async fn view(state: &ApiState, node: &str, component: &str) -> Result<Option<Va
         "calibrated": cal.is_some(),
         "verifications": verifications,
         "draft": draft,
+        // What `POST /accept` must name, so it accepts what was previewed.
+        "draft_id": draft_id,
+        "draft_revision": draft_revision,
         "preview": preview,
         "series": masses.iter().rev().take(120).rev().map(|m| json!([m.at, m.net_g, m.stable])).collect::<Vec<_>>(),
         "dose_checks": checks.into_iter().map(|(c, o, g, r, mm, why, at)| json!({"command_id": c, "outcome": o, "measured_g": g, "requested_ml": r, "mismatch": mm != 0, "reason": why, "at": timestamp(at)})).collect::<Vec<_>>(),
@@ -305,14 +315,15 @@ async fn save_draft(
 ) -> Result<(), sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
     let unit = scale::unit(state.db.pool(), node, component).await?;
-    if let Some((id, mut samples)) = draft(state, node, component).await? {
+    if let Some((id, mut samples, _)) = draft(state, node, component).await? {
         samples[key] = value;
         if key == "zero" {
             // A new zero invalidates a reference taken against the old one.
             samples.as_object_mut().map(|o| o.remove("reference"));
         }
         sqlx::query(
-            "UPDATE component_calibrations SET samples_json=?, updated_at=? WHERE calibration_id=?",
+            // Never over a calibration accepted meanwhile.
+            "UPDATE component_calibrations SET samples_json=?, updated_at=? WHERE calibration_id=? AND state='draft'",
         )
         .bind(samples.to_string())
         .bind(now)
@@ -387,7 +398,7 @@ pub async fn reference(
         Err(_) => return storage_error(),
     }
     match draft(&state, &node, &component).await {
-        Ok(Some((_, d))) if d["zero"].is_object() => {}
+        Ok(Some((_, d, _))) if d["zero"].is_object() => {}
         Ok(_) => {
             return error(
                 StatusCode::CONFLICT,
@@ -423,9 +434,11 @@ pub async fn reference(
 pub async fn accept(
     State(state): State<ApiState>,
     Path((node, component)): Path<(String, String)>,
+    Json(body): Json<AcceptBody>,
 ) -> Response {
     let now = state.clock.now().timestamp_millis();
-    match scale::accept_calibration(&state.db, &node, &component, now).await {
+    let previewed = (body.calibration_id.as_str(), body.revision.as_str());
+    match scale::accept_calibration(&state.db, &node, &component, previewed, now).await {
         Ok(_) => get(State(state), Path((node, component))).await,
         Err(scale::AcceptError::NoSeries) => error(
             StatusCode::CONFLICT,
@@ -438,8 +451,21 @@ pub async fn accept(
             "the series gives no usable factor",
             json!({"problem": problem}),
         ),
+        Err(scale::AcceptError::Stale) => error(
+            StatusCode::CONFLICT,
+            "calibration_changed",
+            "the series changed since the preview; check it again",
+        ),
         Err(scale::AcceptError::Storage(_)) => storage_error(),
     }
+}
+
+/// Body of `POST /accept`: the draft and revision the preview showed.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AcceptBody {
+    calibration_id: String,
+    revision: String,
 }
 
 /// `DELETE /calibration`: drops the draft; accepted calibrations stay.

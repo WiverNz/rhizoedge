@@ -21,6 +21,15 @@ async fn desired(api: &TestApi) -> i64 {
         .unwrap()
 }
 
+/// Makes the fixture Node list the configuration features, as a current
+/// firmware does: without them no peripherals block is sent at all.
+async fn lists_features(api: &TestApi) {
+    sqlx::query("UPDATE nodes SET status_json=json_set(coalesce(status_json,'{}'),'$.commands',json('[\"config.peripherals\",\"config.hardware\",\"config.gauge\"]')) WHERE node_id='node-01'")
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+}
+
 fn sht45() -> PeripheralConfig {
     PeripheralConfig {
         sht45: Some(true),
@@ -37,8 +46,9 @@ fn sht45() -> PeripheralConfig {
 async fn a_peripherals_change_is_repeated_until_the_node_applied_it() {
     let api = TestApi::start().await;
     api.with_node().await;
+    lists_features(&api).await;
     let now = api.clock.now();
-    let v1 = set_peripherals(&api.commander, "node-01", sht45(), now)
+    let v1 = set_peripherals(&api.commander, "node-01", sht45(), None, now)
         .await
         .unwrap()
         .unwrap();
@@ -68,6 +78,45 @@ async fn a_peripherals_change_is_repeated_until_the_node_applied_it() {
     assert!(!last(&api).pump.enabled);
 }
 
+/// A block is sent only as far as the Node can take it now (review P1): a
+/// Node that lists no configuration features gets none, and one without
+/// `config.hardware` only the monitoring fields, also when an unrelated
+/// change carries a pending block.
+#[tokio::test]
+async fn a_carried_block_fits_the_nodes_current_features() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    let block = PeripheralConfig {
+        sht45: Some(true),
+        rain: Some(true),
+        ..PeripheralConfig::default()
+    };
+    set_peripherals(&api.commander, "node-01", block, None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(last(&api).peripherals, None, "no features listed");
+    sqlx::query("UPDATE nodes SET status_json=json_set(coalesce(status_json,'{}'),'$.commands',json('[\"config.peripherals\"]')) WHERE node_id='node-01'")
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    set_peripherals(&api.commander, "node-01", block, None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let p = last(&api).peripherals.unwrap();
+    assert_eq!(
+        (p.sht45, p.rain),
+        (Some(true), None),
+        "monitoring fields only"
+    );
+}
+
 /// Two peripherals changes the Node has not applied yet reach a sleeping
 /// Node as one block, the second's fields over the first's, as the Node would
 /// hold them after both.
@@ -75,8 +124,9 @@ async fn a_peripherals_change_is_repeated_until_the_node_applied_it() {
 async fn pending_peripherals_changes_are_merged() {
     let api = TestApi::start().await;
     api.with_node().await;
+    lists_features(&api).await;
     let now = api.clock.now();
-    set_peripherals(&api.commander, "node-01", sht45(), now)
+    set_peripherals(&api.commander, "node-01", sht45(), None, now)
         .await
         .unwrap()
         .unwrap();
@@ -84,7 +134,7 @@ async fn pending_peripherals_changes_are_merged() {
         veml7700: Some(true),
         ..PeripheralConfig::default()
     };
-    set_peripherals(&api.commander, "node-01", lux, now)
+    set_peripherals(&api.commander, "node-01", lux, None, now)
         .await
         .unwrap()
         .unwrap();
@@ -103,7 +153,7 @@ async fn concurrent_updates_to_one_node_get_distinct_versions() {
     let c = &api.commander;
     let (a, b, stop, d) = tokio::join!(
         set_interval(c, "node-01", 60, now),
-        set_peripherals(c, "node-01", sht45(), now),
+        set_peripherals(c, "node-01", sht45(), None, now),
         stop_pump(c, "node-01", now),
         set_interval(c, "node-01", 90, now),
     );
@@ -158,13 +208,13 @@ async fn updates_to_different_nodes_are_independent() {
     assert_eq!((a, b), (8, 4));
 }
 
-/// A broker refusal publishes nothing and records nothing: the next attempt
-/// reserves the same version, which is correct because none was sent.
+/// A change the broker refused stays committed and `pending` (MOD-11): it
+/// goes out word for word at the next connection, and the next change takes
+/// the next version, so no version ever names two payloads.
 #[tokio::test]
-async fn a_publish_failure_records_nothing_and_the_retry_reuses_the_version() {
+async fn a_refused_publish_stays_pending_and_goes_out_on_reconnect() {
     let api = TestApi::start().await;
     api.with_node().await;
-    let before = desired(&api).await;
     let now = api.clock.now();
     api.transport.fail_next(1);
     assert!(
@@ -173,13 +223,54 @@ async fn a_publish_failure_records_nothing_and_the_retry_reuses_the_version() {
             .is_err()
     );
     assert!(api.transport.published().is_empty());
-    assert_eq!(desired(&api).await, before);
-    let v = set_interval(&api.commander, "node-01", 60, now)
+    assert_eq!(desired(&api).await, 8);
+    let state: String = sqlx::query_scalar(
+        "SELECT state FROM node_config_versions WHERE node_id='node-01' AND version=8",
+    )
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(state, "pending");
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    let out = last(&api);
+    assert_eq!(
+        (out.config_version, out.telemetry_interval_seconds),
+        (8, 60)
+    );
+    let v = set_interval(&api.commander, "node-01", 90, now)
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(v, 8);
-    assert_eq!(desired(&api).await, 8);
+    assert_eq!(v, 9);
+}
+
+/// A complete configuration that enables the pump and could not be
+/// published is taken back, not delivered later.
+#[tokio::test]
+async fn a_refused_pump_permission_is_not_kept_for_later() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    api.transport.fail_next(1);
+    let (status, _) = api
+        .json(
+            "PUT",
+            "/api/v1/nodes/node-01/config",
+            serde_json::json!({
+                "telemetry_interval_seconds": 300,
+                "pump": { "ml_per_second": 8.2, "enabled": true },
+                "tank": { "min_percent": 15.0 },
+                "sensors": { "soil": true, "weight": false, "tank": true, "leak": true },
+            }),
+        )
+        .await;
+    assert_eq!(status, axum::http::StatusCode::SERVICE_UNAVAILABLE);
+    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM node_config_versions")
+        .fetch_one(api.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(kept, 0);
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
+    assert!(api.transport.published().is_empty());
 }
 
 /// MOD-11 fixed `a_database_failure_after_publication_reuses_a_sent_version_today`:
@@ -273,27 +364,27 @@ async fn a_stored_pump_permission_is_never_carried_forward() {
     assert!(after.sensors.leak, "the other settings are kept");
     stop_pump(&api.commander, "node-01", now).await.unwrap();
     assert!(!last(&api).pump.enabled);
-    assert_eq!(republish_all(&api.commander, now).await.unwrap(), 1);
-    assert!(!last(&api).pump.enabled);
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    assert!(!last(&api).pump.enabled, "the newest version is the stop");
 }
 
-/// Recovery after a lost retained state republishes the stored version with
-/// the pump off: it never restores a pump permission, and it keeps what the
-/// Node has not applied yet, peripherals included.
+/// Recovery after a lost retained state republishes the newest version word
+/// for word: the same version, the same payload, peripherals included.
 #[tokio::test]
-async fn republication_restores_the_version_with_the_pump_off() {
+async fn restoration_republishes_the_newest_version_word_for_word() {
     let api = TestApi::start().await;
     api.with_node().await;
+    lists_features(&api).await;
     let now = api.clock.now();
-    set_peripherals(&api.commander, "node-01", sht45(), now)
+    set_peripherals(&api.commander, "node-01", sht45(), None, now)
         .await
         .unwrap()
         .unwrap();
+    let first = last(&api);
     api.transport.clear();
-    assert_eq!(republish_all(&api.commander, now).await.unwrap(), 1);
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
     let restored = last(&api);
-    assert_eq!(restored.config_version, 8);
-    assert!(!restored.pump.enabled);
+    assert_eq!(restored, first);
     assert_eq!(restored.peripherals, Some(sht45()));
 }
 
@@ -353,4 +444,130 @@ async fn an_unreported_power_change_survives_the_next_update() {
         .unwrap()
         .unwrap();
     assert_eq!(last(&api).power, Some(power));
+}
+
+/// Review P0: a stop never carries a pending hardware change or a power
+/// block, so a Node with an open dose and a used-up settings budget still
+/// takes it ("pump off and stay awake" is never refused). The intent stays:
+/// the next change carries the battery mode and the block again.
+#[tokio::test]
+async fn a_stop_is_minimal_and_keeps_the_intent() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    let power = PowerConfig {
+        mode: PowerMode::Battery,
+        wake_interval_seconds: Some(600),
+        sensor_warmup_ms: None,
+        awake_budget_seconds: None,
+    };
+    set_power(&api.commander, "node-01", power, now)
+        .await
+        .unwrap()
+        .unwrap();
+    set_peripherals(&api.commander, "node-01", sht45(), None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let v = stop_pump(&api.commander, "node-01", now).await.unwrap();
+    let stop = last(&api);
+    assert_eq!(stop.config_version, v);
+    assert!(!stop.pump.enabled);
+    assert_eq!(stop.peripherals, None, "no hardware change in a stop");
+    assert_eq!(stop.power, None, "a stop keeps the Node awake");
+    let kind: String = sqlx::query_scalar(
+        "SELECT kind FROM node_config_versions WHERE node_id='node-01' AND version=?",
+    )
+    .bind(i64::from(v))
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(kind, "stop");
+    // The Node applied the stop only: the block has not reached it.
+    sqlx::query("UPDATE nodes SET applied_config_version=? WHERE node_id='node-01'")
+        .bind(i64::from(v))
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let next = last(&api);
+    assert_eq!(next.power, Some(power));
+    assert_eq!(
+        next.peripherals,
+        Some(sht45()),
+        "still pending after the stop"
+    );
+}
+
+/// Review P1: a complete configuration keeps a hardware change still on its
+/// way, so a sleeping Node that wakes to it alone gets both; and enabling the
+/// pump in the same message as a pending hardware change is refused.
+#[tokio::test]
+async fn a_full_put_keeps_a_pending_hardware_change() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    set_peripherals(&api.commander, "node-01", sht45(), None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let body = |pump: bool| {
+        serde_json::json!({
+            "telemetry_interval_seconds": 120,
+            "pump": { "ml_per_second": 8.2, "enabled": pump },
+            "tank": { "min_percent": 15.0 },
+            "sensors": { "soil": true, "weight": false, "tank": true, "leak": true },
+        })
+    };
+    let (status, _) = api
+        .json("PUT", "/api/v1/nodes/node-01/config", body(true))
+        .await;
+    assert_eq!(status, axum::http::StatusCode::CONFLICT);
+    let (status, response) = api
+        .json("PUT", "/api/v1/nodes/node-01/config", body(false))
+        .await;
+    assert_eq!(status, axum::http::StatusCode::ACCEPTED, "{response}");
+    let full = last(&api);
+    assert_eq!(full.telemetry_interval_seconds, 120);
+    assert_eq!(full.peripherals, Some(sht45()));
+    // Once the Node applied it, the pump may be enabled.
+    sqlx::query("UPDATE nodes SET applied_config_version=? WHERE node_id='node-01'")
+        .bind(i64::from(full.config_version))
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    let (status, _) = api
+        .json("PUT", "/api/v1/nodes/node-01/config", body(true))
+        .await;
+    assert_eq!(status, axum::http::StatusCode::ACCEPTED);
+    assert_eq!(last(&api).peripherals, None, "applied: no longer carried");
+}
+
+/// Review P1: a refused block is not repeated, so an unrelated change after
+/// the refusal is not refused with it.
+#[tokio::test]
+async fn a_refused_block_is_not_repeated() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    let v = set_peripherals(&api.commander, "node-01", sht45(), None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    sqlx::query("UPDATE nodes SET status_json=json_set(status_json,'$.config_rejected',json(?)) WHERE node_id='node-01'")
+        .bind(format!(r#"{{"config_version":{v},"reason":"resources"}}"#))
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(last(&api).peripherals, None);
 }

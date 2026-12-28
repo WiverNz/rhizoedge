@@ -267,6 +267,9 @@ pub enum AcceptError {
     /// No complete draft series for the current physical unit (none, already
     /// accepted, or taken on a unit since replaced).
     NoSeries,
+    /// The draft is not the one previewed: another series replaced it, or
+    /// its zero or reference changed since.
+    Stale,
     /// The series gives no usable factor.
     Invalid(&'static str),
     /// A required write failed; nothing was changed.
@@ -279,8 +282,23 @@ impl From<sqlx::Error> for AcceptError {
     }
 }
 
+/// The revision of a draft series: a digest of its stored samples, so any
+/// change to the zero or the reference is a new revision, also within one
+/// millisecond.
+#[must_use]
+pub fn draft_revision(samples_json: &str) -> String {
+    // FNV-1a, 64 bits: a change detector, not a security measure.
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in samples_json.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
 /// Accepts the draft calibration of a scale's current physical unit, all or
-/// nothing (MOD-03): the factor, clearing the tare taken with the previous
+/// nothing (MOD-03), and only the draft and series that were previewed
+/// (`previewed`: its id and [`draft_revision`]): the factor, clearing the tare taken with the previous
 /// factor, and the durable `scale.calibrated` fact commit together. The draft
 /// and the unit are read inside the transaction, so a replacement or a newer
 /// series between preview and acceptance is not accepted by mistake, and a
@@ -294,6 +312,7 @@ pub async fn accept_calibration(
     db: &rhizo_storage::HubDb,
     node: &str,
     component: &str,
+    previewed: (&str, &str),
     now: i64,
 ) -> Result<Calibration, AcceptError> {
     let mut tx = db.pool().begin().await?;
@@ -313,6 +332,10 @@ pub async fn accept_calibration(
     let Some((id, samples)) = draft else {
         return Err(AcceptError::NoSeries);
     };
+    // Only the draft the person saw, with the series they saw (review P1).
+    if previewed != (id.as_str(), draft_revision(&samples).as_str()) {
+        return Err(AcceptError::Stale);
+    }
     let d: Value = serde_json::from_str(&samples).unwrap_or_default();
     let series = (|| {
         Some((

@@ -832,6 +832,9 @@ fn Scale(node: String, id: String, ctx: Ctx) -> impl IntoView {
             _ => "bad",
         };
         let preview = v["preview"].clone();
+        // The draft and series this preview shows: accepting names them, so a
+        // series changed meanwhile is refused instead of accepted unseen.
+        let accept_body = json!({"calibration_id": v["draft_id"], "revision": v["draft_revision"]});
         let has_zero = v["draft"]["zero"].is_object();
         let verifications = v["verifications"].as_array().cloned().unwrap_or_default();
         let checks = v["dose_checks"].as_array().cloned().unwrap_or_default();
@@ -873,7 +876,7 @@ fn Scale(node: String, id: String, ctx: Ctx) -> impl IntoView {
                     Some(false) => view! { <span class="alert">{coded("sc_problem", preview["problem"].as_str().unwrap_or(""))}</span> }.into_any(),
                     None => view! { <span class="muted">"-"</span> }.into_any(),
                 }}</li>
-                <li>{t("sc_step_accept")}" "<button type="button" class="primary" on:click=move |_| call(Method::POST, "/accept", Some(json!({}))) disabled=move || busy.busy.get() || preview["ok"] != true>{t("cal_accept")}</button>
+                <li>{t("sc_step_accept")}" "<button type="button" class="primary" on:click=move |_| call(Method::POST, "/accept", Some(accept_body.clone())) disabled=move || busy.busy.get() || preview["ok"] != true>{t("cal_accept")}</button>
                     " "<button type="button" on:click=move |_| call(Method::DELETE, "/calibration", None) disabled=busy.busy>{t("cal_discard")}</button></li>
                 <li>{t("sc_step_verify")}" "<input type="number" min="1" step="1" prop:value=check on:input=move |e| check.set(event_target_value(&e))/>" g "
                     <button type="button" on:click=move |_| if let Some(g) = parse(check) { busy.run(sj(Method::POST, format!("{}/verify", base.get_value()), Some(json!({"grams": g}))), move |_| live.reload()) } disabled=move || busy.busy.get() || !calibrated>{t("sc_verify")}</button></li>

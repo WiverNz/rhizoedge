@@ -12,26 +12,66 @@ this file.
 
 ## Status
 
+Revised 2026-12-28 after an external review: "Done" now means the audit item's acceptance
+criteria are met, "Pilot" that one representative slice meets them and the pattern is ready to
+extend, "Partly" that criteria remain open (listed in each section and under "Next").
+
 | ID | Priority | State | Summary |
 | --- | --- | --- | --- |
 | MOD-01 | P0 | Done | Explicit, exhaustive control role per measurement kind |
-| MOD-02 | P0 | Done | Resolved driver key in every driver-specific plan check |
-| MOD-03 | P1 | Done | Atomic scale calibration and tare invalidation |
-| MOD-04 | P1 | Done | Configuration loss and concurrency test matrix |
+| MOD-02 | P0 | Partly | Resolved driver key in plan checks and in the form; no browser test of a changed row yet |
+| MOD-03 | P1 | Done | Atomic acceptance, and only of the previewed draft and series |
+| MOD-04 | P1 | Done | Configuration matrix, extended by the review's stop, full `PUT`, crash and rejection cases |
 | MOD-05 | P1 | Done | Measurement metadata and generic UI |
-| MOD-06 | P1 | Partly | Data-driven accessories and energy presets |
-| MOD-07 | P1 | Done | Board and model registry parity |
-| MOD-08 | P1 | Done | Local routes and proxy coverage |
-| MOD-09 | P1 | Done | Feature messages and scoped CSS |
-| MOD-10 | P1 | Partly | Pilot one reusable peripheral family |
-| MOD-11 | P1 | Done | Configuration service |
-| MOD-12 | P1 | Done | Simulator behavior separated from registration |
-| MOD-13 | P1 | Done | Typed hardware services and domain math |
-| MOD-14 | P1 | Done | Schema evolution and write ownership decision |
-| MOD-15 | P1 | Done | Feature-owned UI pages |
-| MOD-16 | P1 | Partly | Local alert rules and shared messages |
-| MOD-17 | P2 | Partly | Provider registry |
-| MOD-18 | P2 | Partly | Board tooling, scenarios, documentation, metrics |
+| MOD-06 | P1 | Partly | Load cells and calculator profiles from the Hub; energy profile CHECK remains |
+| MOD-07 | P1 | Done | Registry parity; composed blocks fitted to the Node's current features |
+| MOD-08 | P1 | Pilot | Scale routes feature-owned; exposure matrix for all routes |
+| MOD-09 | P1 | Pilot | Seven feature catalogs; shared prefixes remain in the language files |
+| MOD-10 | P1 | Partly | SHT45, VEML7700, HUSB238 as rows; INA260 and SEN0641 remain |
+| MOD-11 | P1 | Done | Versioned configuration lifecycle: immutable versions, minimal stop, restoration |
+| MOD-12 | P1 | Partly | Shared preview incl. gauges; gauge parameters not modelled by the simulator |
+| MOD-13 | P1 | Partly | Domain scale math, `components/` split; no typed hardware service layer yet |
+| MOD-14 | P1 | Done | Decision recorded; migration strategy applies from the first external release |
+| MOD-15 | P1 | Partly | One address table, device sections; page code not feature-owned |
+| MOD-16 | P1 | Partly | Rule declaration, power rules in their module; other rules central |
+| MOD-17 | P2 | Partly | Channel registry for routing and tests; workers and settings per channel |
+| MOD-18 | P2 | Partly | Scenario split, board and reference checks, change impact; CI and walkthroughs open |
+
+## Review of 2026-12-28
+
+An external review of commits `fea6414` to `2c7b312` and the working tree. Each finding was
+checked against the code before changing anything.
+
+| Finding | Verdict | Fix | Tests |
+| --- | --- | --- | --- |
+| P0 Stop rejected by the firmware | Real, introduced by MOD-11: `stop_pump` used `base_config()`, which carried a pending peripherals block (the Node refuses the whole configuration while a dose is open) and the stored battery block (outside the "pump off and stay awake" budget exemption) | `stop_config()`: pump off, no peripherals, no power; the stored intent is kept, so the next change carries battery mode and the block again; kind `stop` | Hub `a_stop_is_minimal_and_keeps_the_intent`; Node App `a_minimal_stop_is_applied_during_a_dose_with_no_budget_left` (the old shape is refused, the new one applied, with a dose open and no budget left); `concurrent_updates_to_one_node_get_distinct_versions` (a stop among concurrent changes) |
+| P1 Full `PUT` loses a pending hardware change | Real | The `PUT` goes through `commit()` and carries `pending_peripherals()`; enabling the pump while a hardware change is pending answers 409 `hardware_pending` | `a_full_put_keeps_a_pending_hardware_change` |
+| P1 Plan confirmed by any later applied version | Real (a stop or a full `PUT` without the block would have confirmed it) | `peripherals_confirmed_version`, set by the trigger `nodes_peripherals_confirmed` only when the applied version carried a block; reconciliation and the pending rule use it; a later refused version refuses the plan only if it carried a block | covered by the stop and `PUT` tests |
+| P1 Recovery incomplete; versions with two payloads | Real: `republish_all()` had no production caller and rebuilt a different payload under the same version | `node_config_versions` keeps each version's exact payload (`pending`, then `published`); `restore_retained()` republishes each Node's newest version word for word at every broker connection (`ingress::run_signalling` and the `config_restore` task); a failed publish stays `pending` and goes out then, except one enabling the pump, which is taken back; a payload enabling a pump no longer released is not restored | `a_refused_publish_stays_pending_and_goes_out_on_reconnect`, `a_refused_pump_permission_is_not_kept_for_later`, `restoration_republishes_the_newest_version_word_for_word`, `lost_retained_state_triggers_republication`; broker test `a_committed_configuration_reaches_the_broker_after_a_crash` (real Mosquitto) |
+| P1 Rejected settings inherited | Real | A block whose carrying version the Node refused is not repeated | `a_refused_block_is_not_repeated` |
+| P1 Plan publication outside the transaction | Real | `commit()` writes the plan's `sent_version`, `sent_json` and history with the version, conditional on the plan revision (409 `plan_changed`); `save()` writes only over the revision it read | existing plan tests; conditional write by inspection |
+| P1 Stale calibration preview | Real | The view returns `draft_id` and `draft_revision` (a digest of the stored series); `POST /accept` requires both and answers 409 `calibration_changed`; draft updates never touch an accepted row | `a_stale_preview_is_not_accepted`; all scale tests and `windows_scales.py` send the previewed pair |
+| P1 Carried block bypasses capability checks | Real | `fit()` reduces a carried block to what the Node lists now, as the plan composer does | `a_carried_block_fits_the_nodes_current_features` |
+| P2 Form shows the previous driver's fields | Real | The plan view serves `model_drivers` for every choosable model; the form resolves the row's current model; the gauge selector also matches the driver | `the_plan_view_names_the_driver_of_every_choosable_model`; no browser test yet |
+| P2 Simulator gauge preview | Real | A block that fits, removes or moves a gauge is a hardware change in the preview | `a_gauge_change_during_a_dose_is_refused` |
+| P2 Localization test tied to one feature file | Real | The rule test reads the language files and every feature file at run time | `every_rule_has_an_id_and_words_everywhere` |
+| Progress report overstated | Agreed | Status table above revised; "Next" rewritten | - |
+
+Decisions taken here:
+
+- A stop keeps a battery Node awake until the next change re-applies its power settings. That
+  is the firmware's protective exemption; a stop that the budget can refuse would be worse.
+- Restoration republishes the newest version exactly, including a pump permission a person
+  sent, because that is what the broker retained; a later stop is the newer version.
+- Stop latency: the per-Node lock is held for one database transaction and one publish, so a
+  stop waits for at most one other publish; under MQTT back-pressure every publish, the stop
+  included, waits on the same client queue.
+
+Not done from the review: a Hub plus simulator test that lands a hardware change inside a
+running dose before the stop (the dose window at time-scale 60 is a few seconds, so it would
+be timing-dependent; the three levels are tested separately); a browser test of changing a
+row's model; versions published before 2026-12-28 are not in `node_config_versions`, so the
+bench Nodes are covered by restoration from their next configuration change on.
 
 ## MOD-01 - Explicit measurement eligibility
 
@@ -471,17 +511,21 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
 | 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
 | 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
+| 2026-12-28 | Review fixes | Hub nextest, Node App, simulator, storage, `check.py standard`, broker suite `irrigation` in WSL with `RHIZO_REQUIRE_BROKER=1` | all passed; standard 16 ok; broker 9 passed |
+| 2026-12-28 | Review fixes | bench backup `hub.sqlite.20261227T235842Z.bak`, rehearsal (`nodes` +1 column, `node_config_versions`, trigger; 166,621 rows unchanged), apply, deploy | all images `ok`, Hub healthy |
 | 2026-12-27 | MOD-06, MOD-07 | `cargo nextest run -p rhizo-hub`, `-p rhizo-board-resources`, node-app `--test board_resources`, UI wasm check | 572, 21, 6 passed; wasm check clean |
 
 ## Next
 
-All eighteen items have their main work in; each section lists what is deliberately left:
+In the review's recommended order:
 
-- MOD-06: the energy profile SQL CHECK (a new profile still edits the baseline).
-- MOD-09: shared word prefixes (`pl_`, `o_`, `h_`, `notice_`, ...) need an owner per key.
-- MOD-10: INA260 and SEN0641 keep their own branches in `env.rs`.
-- MOD-16: component and node rules stay in `notify.rs` and `evidence.rs`.
-- MOD-17: per-channel workers, settings and forms stay per channel on purpose.
-- MOD-18: generated walkthrough consistency.
+1. MOD-02, MOD-12: browser test of changing a Component's model; simulator gauge parameters.
+2. MOD-13: a typed hardware service (`hardware/identity`, `validation`, `diff`,
+   `reconciliation`) behind `api/components/`, resolving each model once per operation.
+3. MOD-10: INA260 (several instances, configure step, identity) and SEN0641 (Modbus) need
+   their own row types; MOD-06: energy profile CHECK.
+4. MOD-15 to MOD-17: page code, alert rules and providers owned by their features.
+5. MOD-18: CI selection from board metadata, walkthrough consistency, a follow-up
+   change-locality measurement with `scripts/change-impact.py`.
 
 Not run: hardware, flashing, physical verification.

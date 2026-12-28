@@ -380,6 +380,64 @@ mod tests {
         assert_eq!(power_mode(&state), PowerMode::AlwaysOn);
     }
 
+    /// Review P0, the Node's side: with a dose open and the settings budget
+    /// used up, the stop the Hub sent before (a pending hardware block and a
+    /// battery power block with the pump off) is refused and leaves the pump
+    /// as it was; the minimal stop the Hub sends now (pump off, neither block)
+    /// is applied.
+    #[test]
+    fn a_minimal_stop_is_applied_during_a_dose_with_no_budget_left() {
+        let mut state = PersistedState::default();
+        let battery = Some(PowerConfig {
+            mode: PowerMode::Battery,
+            wake_interval_seconds: Some(600),
+            sensor_warmup_ms: None,
+            awake_budget_seconds: None,
+        });
+        let mut version = 1;
+        while !matches!(
+            apply(
+                &mut state,
+                &NodeConfig {
+                    power: battery,
+                    ..config(version)
+                }
+            ),
+            ConfigOutcome::TooOften { .. }
+        ) {
+            version += 1;
+            assert!(version < 100, "the budget never ran out");
+        }
+        assert!(state.config.is_some_and(|c| c.pump.enabled));
+        let mut old_stop = config(version + 1);
+        old_stop.pump.enabled = false;
+        old_stop.power = battery;
+        old_stop.peripherals = Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+            sht45: Some(true),
+            ..rhizo_mqtt_contract::payload::PeripheralConfig::default()
+        });
+        let (outcome, _) = apply_with_peripherals(&mut state, &old_stop, None, true);
+        assert!(
+            !matches!(outcome, ConfigOutcome::Applied { .. }),
+            "{outcome:?}"
+        );
+        assert!(
+            state.config.is_some_and(|c| c.pump.enabled),
+            "the pump stays enabled"
+        );
+        let mut stop = config(version + 2);
+        stop.pump.enabled = false;
+        let (outcome, rebuild) = apply_with_peripherals(&mut state, &stop, None, true);
+        assert_eq!(
+            outcome,
+            ConfigOutcome::Applied {
+                config_version: version + 2
+            }
+        );
+        assert!(!rebuild);
+        assert!(state.config.is_some_and(|c| !c.pump.enabled));
+    }
+
     #[test]
     fn a_lower_or_equal_version_is_ignored() {
         let mut state = PersistedState::default();

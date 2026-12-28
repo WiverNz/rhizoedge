@@ -30,9 +30,13 @@ CREATE TABLE nodes (
     -- republication start from. Never a basis for enabling a pump: those
     -- paths always send it disabled.
     desired_config_json TEXT CHECK (desired_config_json IS NULL OR json_type(desired_config_json) = 'object'),
-    -- The version of the last configuration that carried a peripherals block.
-    -- Later partial changes repeat that block until the Node has applied it.
-    peripherals_sent_version INTEGER
+    -- The version that introduced the current peripherals block. Later
+    -- changes repeat the block until the Node applied a version carrying it.
+    peripherals_sent_version INTEGER,
+    -- The newest applied version that carried a peripherals block, set by
+    -- `nodes_peripherals_confirmed` below: the block of every version up to it
+    -- has reached the Node.
+    peripherals_confirmed_version INTEGER
 );
 CREATE TABLE plant_profiles (profile_id TEXT PRIMARY KEY, name TEXT NOT NULL, profile_json TEXT NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE plants (
@@ -847,6 +851,30 @@ CREATE TABLE node_config_history (
     detail TEXT
 );
 CREATE INDEX idx_node_config_history ON node_config_history(node_id, id);
+-- Every configuration version the Hub committed for a Node, with its exact
+-- payload (MOD-11): a version names one payload, never another. `pending`
+-- until the broker took it; the latest row of each Node is what a restart or a
+-- broker that lost its retained state gets back, word for word. `kind` is
+-- `change` (a partial change from the stored intent), `full` (a person's
+-- complete configuration) or `stop` (the minimal pump-off message).
+CREATE TABLE node_config_versions (
+    node_id TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK (version > 0),
+    payload_json TEXT NOT NULL CHECK (json_type(payload_json) = 'object'),
+    peripherals INTEGER NOT NULL CHECK (peripherals IN (0, 1)),
+    kind TEXT NOT NULL CHECK (kind IN ('change', 'full', 'stop')),
+    state TEXT NOT NULL CHECK (state IN ('pending', 'published')),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (node_id, version)
+);
+-- A Node that applied a version carrying a peripherals block has that block.
+CREATE TRIGGER nodes_peripherals_confirmed AFTER UPDATE OF applied_config_version ON nodes
+WHEN NEW.applied_config_version IS NOT NULL
+ AND EXISTS (SELECT 1 FROM node_config_versions v WHERE v.node_id = NEW.node_id AND v.version = NEW.applied_config_version AND v.peripherals = 1)
+BEGIN
+    UPDATE nodes SET peripherals_confirmed_version = NEW.applied_config_version
+    WHERE node_id = NEW.node_id AND coalesce(peripherals_confirmed_version, 0) < NEW.applied_config_version;
+END;
 -- Where a Node is and what it is for, and Nodes registered by hand before their
 -- first connection (`expected` 1 until a status arrives). Names stay in `nodes`.
 CREATE TABLE node_setup (

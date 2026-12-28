@@ -311,7 +311,7 @@ pub async fn put(
         Ok(version) => version,
         Err(_) => return storage_error(),
     };
-    let config = match config::validate(&typed.desired(), version) {
+    let mut config = match config::validate(&typed.desired(), version) {
         Ok(config) => config,
         Err(rejection) => {
             return error_with(
@@ -327,8 +327,34 @@ pub async fn put(
     {
         return *refusal;
     }
+    // A complete configuration replaces the intent but not a hardware change
+    // still on its way (MOD-11): the pending block goes with it, so a Node
+    // that wakes to this message only still gets it. Enabling the pump in
+    // the same message as a hardware change is refused: the change first.
+    let pending = match config::pending_peripherals(&state.db, &id).await {
+        Ok(p) => p,
+        Err(_) => return storage_error(),
+    };
+    if config.pump.enabled && pending.is_some() {
+        return error(
+            StatusCode::CONFLICT,
+            "hardware_pending",
+            "a hardware change has not reached the Node yet; enable the pump once it has",
+        );
+    }
+    config.peripherals = pending;
     let now = state.clock.now();
-    match config::publish(&state.commander, &id, &config, now).await {
+    match config::commit(
+        &state.commander,
+        &id,
+        &config,
+        config::Kind::Full,
+        Some(&config),
+        None,
+        now,
+    )
+    .await
+    {
         Ok(()) => (
             StatusCode::ACCEPTED,
             Json(serde_json::json!({
@@ -338,10 +364,15 @@ pub async fn put(
             })),
         )
             .into_response(),
+        Err(crate::error::HubError::Mqtt(_)) if config.pump.enabled => error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "publish_failed",
+            "the configuration could not be published to the broker; nothing was kept",
+        ),
         Err(crate::error::HubError::Mqtt(_)) => error(
             StatusCode::SERVICE_UNAVAILABLE,
             "publish_failed",
-            "the configuration could not be published to the broker",
+            "the broker is unavailable; the configuration is kept and sent when it is back",
         ),
         Err(_) => storage_error(),
     }

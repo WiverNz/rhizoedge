@@ -69,8 +69,10 @@ atomic is one transaction. What stays required, whoever writes:
 
 - the ingest persist-and-dedup transaction below;
 - a command is persisted before it is published (`control/command.rs`);
-- a Node configuration is stored before it is published, and restored if the
-  publish fails, under one lock per Node (`control/config.rs`, MOD-11);
+- a Node configuration version is committed with its exact payload before it is
+  published, under one lock per Node; a version names one payload, a failed publish
+  stays pending and goes out at the next broker connection, except a pump permission,
+  which is taken back (`control/config.rs`, `node_config_versions`, MOD-11);
 - an outbox entry commits in the transaction of the change it reports;
 - a change made of several writes is one transaction (example: accepting a scale
   calibration, its tare and its observer fact, `scale::accept_calibration`);

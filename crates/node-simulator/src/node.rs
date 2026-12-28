@@ -1848,9 +1848,26 @@ impl Node {
                     .ok()
             })
             .fold(0u8, |m, c| m | (1 << (c.saturating_sub(1))));
-        // The preview is the application itself, on a copy (MOD-12).
+        // The preview is the application itself, on a copy (MOD-12), and a
+        // gauge the block fits, removes or moves is a hardware change as in
+        // the firmware's `remote::next` (review P2).
         let mut after = self.capabilities.clone();
-        let changes = crate::components::apply_to(&mut after, p);
+        let gauge_now = self
+            .environment
+            .gauge
+            .as_ref()
+            .map(|m| (m.key.as_str(), m.address));
+        let gauge_changes = p.battery_gauge.is_some_and(|g| {
+            let wanted = Self::gauge_key(g);
+            match (wanted, gauge_now) {
+                (None, None) => false,
+                (Some(k), Some((now, address))) => {
+                    k != now || (g.address != 0 && g.address != address)
+                }
+                _ => true,
+            }
+        });
+        let changes = crate::components::apply_to(&mut after, p) || gauge_changes;
         if changes && (self.actuator_active || self.pump.is_running()) {
             return Some("watering");
         }
@@ -2864,6 +2881,33 @@ mod tests {
             assert_eq!(node.capabilities, preview, "{p:?}");
             assert_eq!(changes, node.capabilities != before, "{p:?}");
         }
+    }
+
+    /// Review P2: a block that only fits a fuel gauge is a hardware change
+    /// too, so it is refused while a dose runs, as the firmware refuses it; the
+    /// same gauge again is not a change.
+    #[test]
+    fn a_gauge_change_during_a_dose_is_refused() {
+        use rhizo_mqtt_contract::payload::{GaugeConfig, GaugeDriver, PeripheralConfig};
+        let mut node = Node::new(&cli(&[]));
+        node.actuator_active = true;
+        let max = PeripheralConfig {
+            battery_gauge: Some(GaugeConfig {
+                driver: GaugeDriver::Max17043,
+                ..GaugeConfig::default()
+            }),
+            ..PeripheralConfig::default()
+        };
+        assert_eq!(node.peripherals_refused(max), Some("watering"));
+        node.actuator_active = false;
+        node.apply_peripherals(max);
+        node.actuator_active = true;
+        assert_ne!(node.peripherals_refused(max), Some("watering"));
+        let none = PeripheralConfig {
+            battery_gauge: Some(GaugeConfig::default()),
+            ..PeripheralConfig::default()
+        };
+        assert_eq!(node.peripherals_refused(none), Some("watering"));
     }
 
     /// Like the firmware (`remote::next`), any change of declared hardware is

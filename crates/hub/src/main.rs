@@ -209,16 +209,40 @@ async fn start() -> Result<(), String> {
             ),
         );
     }
+    // Every connection to the broker puts each Node's newest configuration
+    // back, word for word (MOD-11): a broker that lost its retained state, or
+    // a version committed while the broker was away, reaches the Node.
+    let (connections, mut connected) = tokio::sync::watch::channel(0u64);
     supervisor.spawn(
         "mqtt_ingress",
-        ingress::run(
+        ingress::run_signalling(
             client.clone(),
             eventloop,
             tx,
             supervisor.shutdown_receiver(),
             metrics.clone(),
+            Some(connections),
         ),
     );
+    {
+        let commander = commander.clone();
+        let mut shutdown = supervisor.shutdown_receiver();
+        supervisor.spawn("config_restore", async move {
+            loop {
+                tokio::select! {
+                    changed = connected.changed() => {
+                        if changed.is_err() {
+                            return Ok(());
+                        }
+                        if let Err(e) = rhizo_hub::control::config::restore_retained(&commander).await {
+                            tracing::warn!(error = %e, "configuration restore failed; next connection");
+                        }
+                    }
+                    _ = shutdown.changed() => return Ok(()),
+                }
+            }
+        });
+    }
     supervisor.spawn(
         "pipeline",
         rhizo_hub::pipeline::run(

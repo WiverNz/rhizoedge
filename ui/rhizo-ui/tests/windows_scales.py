@@ -50,6 +50,11 @@ def wait(what, check, seconds=180):
     raise AssertionError("timed out: " + what)
 
 
+def previewed(view):
+    """What accepting names: the draft and series the preview showed."""
+    return {"calibration_id": view["draft_id"], "revision": view["draft_revision"]}
+
+
 def retry(what, url, data, seconds=120, method=None):
     """A calibration step waits for enough still readings: retried on 409."""
     end = time.time() + seconds
@@ -171,7 +176,7 @@ def check(start, env, work):
     time.sleep(35)
     body = retry("reference", SCALE + "/reference", {"grams": 1000.0})
     assert body["preview"]["ok"], body
-    body = retry("accept", SCALE + "/accept", {})
+    body = retry("accept", SCALE + "/accept", previewed(body))
     assert body["calibrated"] and abs(body["mass"]["gross_g"] - 1000.0) < 2.0, body
     assert retry("verify", SCALE + "/verify", {"grams": 1000.0})["passed"], "verification"
     assert journal("scale.calibrated"), "calibration event"
@@ -292,8 +297,8 @@ def check(start, env, work):
     time.sleep(25)
     code, body = call(KIT + "/reference", {"grams": 950.0})
     assert code == 400 and body["error"]["code"] == "reference_above_rated", body
-    retry("kit reference", KIT + "/reference", {"grams": 500.0})
-    body = retry("kit accept", KIT + "/accept", {})
+    body = retry("kit reference", KIT + "/reference", {"grams": 500.0})
+    body = retry("kit accept", KIT + "/accept", previewed(body))
     assert body["calibrated"] and abs(body["mass"]["gross_g"] - 500.0) < 2.0, body
     call(SIM + "state", {"scale_id": "scale-66", "scale_button": "calibrate"})
     wait("module button recorded", lambda: journal("scale.module_calibrated"), 90)

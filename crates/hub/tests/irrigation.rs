@@ -1083,3 +1083,73 @@ async fn a_full_cycle_waters_a_real_simulated_plant() {
     assert_eq!(count(&hub.db, "commands").await, 1, "and one command only");
     node.stop_cleanly().await;
 }
+
+/// Review P1, against a real broker: a configuration version committed but
+/// never published (the Hub crashed between the two) reaches the broker,
+/// retained and word for word, once a new Hub process restores; a Node that
+/// subscribes afterwards gets exactly that version.
+#[tokio::test]
+async fn a_committed_configuration_reaches_the_broker_after_a_crash() {
+    let Some(broker) = support::broker("config_restore_after_crash").await else {
+        return;
+    };
+    let db = rhizo_storage::HubDb::in_memory().await.unwrap();
+    db.migrate().await.unwrap();
+    let node = format!(
+        "node-restore-{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    let payload = serde_json::json!({
+        "config_version": 5,
+        "telemetry_interval_seconds": 120,
+        "pump": { "ml_per_second": 1.0, "enabled": false },
+        "tank": { "min_percent": 15.0 },
+        "sensors": { "soil": true, "weight": false, "tank": true, "leak": true },
+    });
+    sqlx::query("INSERT INTO nodes(node_id,created_at,desired_config_version) VALUES(?,1,5)")
+        .bind(&node)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO node_config_versions(node_id,version,payload_json,peripherals,kind,state,created_at) VALUES(?,5,?,0,'change','pending',1)")
+        .bind(&node)
+        .bind(payload.to_string())
+        .execute(db.pool())
+        .await
+        .unwrap();
+
+    let hub = Hub::start_on(&broker, db.clone()).await;
+    assert!(
+        rhizo_hub::control::config::restore_retained(&hub.commander)
+            .await
+            .unwrap()
+            >= 1
+    );
+    let mut late = broker
+        .hub_subscriber(
+            &format!("restore-watch-{}", uuid::Uuid::new_v4()),
+            &format!("rhizo/v1/nodes/{node}/config"),
+        )
+        .await;
+    let retained = late
+        .next_matching(support::RECEIVE_TIMEOUT, |m| m.retain)
+        .await
+        .expect("the committed version is retained on the broker");
+    assert_eq!(retained.json()["data"], payload);
+    let state: String =
+        sqlx::query_scalar("SELECT state FROM node_config_versions WHERE node_id=? AND version=5")
+            .bind(&node)
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+    assert_eq!(state, "published");
+    // Clean the retained message off the shared broker.
+    rhizo_hub::control::transport::Transport::publish(
+        hub.transport.as_ref(),
+        format!("rhizo/v1/nodes/{node}/config"),
+        Vec::new(),
+        true,
+    )
+    .await
+    .unwrap();
+}

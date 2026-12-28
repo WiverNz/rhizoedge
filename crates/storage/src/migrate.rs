@@ -188,6 +188,7 @@ mod tests {
                 "node_capabilities",
                 "node_component_plans",
                 "node_config_history",
+                "node_config_versions",
                 "node_diagnostics",
                 "node_events",
                 "node_isolation_periods",
@@ -349,7 +350,8 @@ mod tests {
                 "missed_wake_count",
                 "status_received_at",
                 "desired_config_json",
-                "peripherals_sent_version"
+                "peripherals_sent_version",
+                "peripherals_confirmed_version"
             ]
         );
         assert_eq!(

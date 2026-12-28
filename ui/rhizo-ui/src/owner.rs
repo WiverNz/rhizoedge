@@ -1945,7 +1945,9 @@ pub fn NodeConfigPage(
             let known = options.iter().any(|(k, _)| *k == model);
             // The driver the Hub resolved for this Component: an owner's model
             // linked to a built-in driver gets that driver's fields.
-            let driver = live.data.with_untracked(|p| p.as_ref().and_then(|p| p["drivers"][c["id"].as_str().unwrap_or("")].as_str().map(str::to_owned))).unwrap_or_else(|| model.clone());
+            // From the model chosen in this row now, saved or not (review P2);
+            // a model without a link is its own driver.
+            let driver = live.data.with_untracked(|p| p.as_ref().and_then(|p| p["model_drivers"][model.as_str()].as_str().map(str::to_owned))).unwrap_or_else(|| model.clone());
             // The load cells that fit this driver, as the Hub lists them (MOD-06).
             let cells: Vec<String> = live.data.with_untracked(|p| {
                 p.as_ref().and_then(|p| p["load_cells"].as_array().cloned()).unwrap_or_default()
@@ -1967,7 +1969,7 @@ pub fn NodeConfigPage(
             let sc = c["scale"].clone();
             // A fuel gauge module (ADR-036): its battery and charge current.
             let gauge = batteries.data.with(|b| b.as_ref().and_then(|b| b["modules"].as_array().cloned()).unwrap_or_default())
-                .into_iter().find(|m| m["model"] == model.as_str());
+                .into_iter().find(|m| m["model"] == model.as_str() || m["model"] == driver.as_str());
             let gc = c["gauge"].clone();
             let gauge_field = move |key: &'static str| move |e: leptos::ev::Event| {
                 let raw = event_target_value(&e);

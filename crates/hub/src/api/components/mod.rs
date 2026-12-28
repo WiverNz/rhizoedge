@@ -463,7 +463,15 @@ async fn reconcile(
     let (Some(version), Some(sent_at)) = (s.sent_version, s.sent_at) else {
         return Ok(());
     };
-    let applied = node["config"]["applied_version"].as_i64().unwrap_or(0);
+    // A plan is applied once the Node applied a version that carried its
+    // block, not merely a later one: a stop carries no block (MOD-11).
+    let applied: i64 = sqlx::query_scalar(
+        "SELECT coalesce(peripherals_confirmed_version,0) FROM nodes WHERE node_id=?",
+    )
+    .bind(node_id)
+    .fetch_optional(state.db.pool())
+    .await?
+    .unwrap_or(0);
     let now = state.clock.now().timestamp_millis();
     let refused = &node["config"]["rejected"];
     if applied >= version {
@@ -486,8 +494,18 @@ async fn reconcile(
             None,
         )
         .await?;
-    } else if refused["config_version"].as_i64() == Some(version) {
-        // The Node said why it kept what it had (mqtt-v1 §5.7).
+    } else if let Some(r) = refused["config_version"].as_i64().filter(|r| *r >= version)
+        && sqlx::query_scalar::<_, i64>(
+            "SELECT peripherals FROM node_config_versions WHERE node_id=? AND version=?",
+        )
+        .bind(node_id)
+        .bind(r)
+        .fetch_optional(state.db.pool())
+        .await?
+        .is_none_or(|carried| carried == 1)
+    {
+        // The refused version carried this plan's block (or is too old to
+        // know): the Node said why it kept what it had (mqtt-v1 §5.7).
         if s.problem.as_deref() == Some("rejected") {
             return Ok(());
         }
@@ -611,8 +629,28 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
         .into_iter()
         .map(|(id, k)| (id, Value::String(k)))
         .collect();
+    // The driver of every model a form can choose, built-in or the owner's:
+    // the form follows the model chosen in a row, saved or not (review P2).
+    let mut model_drivers = serde_json::Map::new();
+    for (kind, id, e) in catalog::shown() {
+        if kind != "board"
+            && let Some(d) = e["driver_model"].as_str()
+        {
+            model_drivers.insert(id.to_owned(), Value::String(d.to_owned()));
+        }
+    }
+    let own: Vec<(String, String)> = sqlx::query_as(
+        "SELECT model_id, driver_model FROM hardware_models WHERE deleted_at IS NULL AND driver_model IS NOT NULL",
+    )
+    .fetch_all(state.db.pool())
+    .await?;
+    for (id, _) in own {
+        let key = model_key(&state.db, &id).await?;
+        model_drivers.insert(id, Value::String(key));
+    }
     Ok(Some(json!({
         "drivers": drivers,
+        "model_drivers": model_drivers,
         // The load cells the Hub knows, each with the modules it fits: the
         // same list calibration uses, so setup offers no other (MOD-06).
         "load_cells": crate::scale::LOAD_CELLS,
@@ -728,16 +766,28 @@ pub(super) async fn save(
         )));
     }
     let now = state.clock.now().timestamp_millis();
-    sqlx::query(
+    // Written only over the revision just read (MOD-11): two saves that read
+    // the same revision cannot both win.
+    let done = sqlx::query(
         "INSERT INTO node_component_plans(node_id,revision,desired_json,desired_at) VALUES(?,?,?,?)
-         ON CONFLICT(node_id) DO UPDATE SET revision=excluded.revision, desired_json=excluded.desired_json, desired_at=excluded.desired_at",
+         ON CONFLICT(node_id) DO UPDATE SET revision=excluded.revision, desired_json=excluded.desired_json, desired_at=excluded.desired_at
+         WHERE node_component_plans.revision=?",
     )
     .bind(node_id)
     .bind(now_rev + 1)
     .bind(text(plan))
     .bind(now)
+    .bind(now_rev)
     .execute(state.db.pool())
     .await?;
+    if done.rows_affected() != 1 {
+        return Ok(Err(error_with(
+            StatusCode::CONFLICT,
+            "plan_changed",
+            "the plan was changed elsewhere; load it again",
+            json!({"revision": now_rev}),
+        )));
+    }
     record(
         &state.db,
         node_id,
@@ -906,34 +956,23 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
                 );
             }
         };
-        match config::set_peripherals(&state.commander, node_id, block, state.clock.now()).await {
-            Ok(Ok(version)) => {
-                let now = state.clock.now().timestamp_millis();
-                let done = sqlx::query("UPDATE node_component_plans SET sent_version=?,sent_json=?,sent_at=?,problem=NULL WHERE node_id=?")
-                    .bind(i64::from(version))
-                    .bind(text(&reached))
-                    .bind(now)
-                    .bind(node_id)
-                    .execute(state.db.pool())
-                    .await;
-                let revision = s.as_ref().map(|s| s.revision);
-                if done.is_err()
-                    || record(
-                        &state.db,
-                        node_id,
-                        now,
-                        "sent",
-                        revision,
-                        Some(i64::from(version)),
-                        Some(&reached),
-                        None,
-                    )
-                    .await
-                    .is_err()
-                {
-                    return storage_error();
-                }
-            }
+        // The plan's sent revision and history are written with the version,
+        // before it is published (MOD-11): refused when the plan changed.
+        let sent = text(&reached);
+        let plan = config::PlanSent {
+            revision: s.as_ref().map_or(0, |s| s.revision),
+            sent_json: &sent,
+        };
+        match config::set_peripherals(
+            &state.commander,
+            node_id,
+            block,
+            Some(plan),
+            state.clock.now(),
+        )
+        .await
+        {
+            Ok(Ok(_)) => {}
             Ok(Err(rejection)) => {
                 return error(
                     StatusCode::UNPROCESSABLE_ENTITY,
@@ -944,13 +983,21 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
             Err(crate::error::HubError::PumpNotReleased(n)) => {
                 return super::support::pump_not_released(&n);
             }
-            Err(_) => {
+            Err(crate::error::HubError::Conflict(_)) => {
+                return error(
+                    StatusCode::CONFLICT,
+                    "plan_changed",
+                    "the plan was changed elsewhere; load it again",
+                );
+            }
+            Err(crate::error::HubError::Mqtt(_)) => {
                 return error(
                     StatusCode::SERVICE_UNAVAILABLE,
                     "broker_unavailable",
-                    "the configuration could not be published; nothing changed on the Node",
+                    "the broker is unavailable; the change is kept and sent when it is back",
                 );
             }
+            Err(_) => return storage_error(),
         }
     }
     get(State(state.clone()), Path(node_id.to_owned())).await
@@ -1328,6 +1375,28 @@ mod tests {
                 assert!(catalog::known(cell.key).is_some(), "{}", cell.key);
             }
         }
+    }
+
+    /// Review P2: the plan view names the driver of every model a form can
+    /// choose, so a row whose model was just changed shows that driver's
+    /// fields before the plan is saved.
+    #[tokio::test]
+    async fn the_plan_view_names_the_driver_of_every_choosable_model() {
+        let a = crate::api::testsupport::TestApi::start().await;
+        a.with_node().await;
+        let (_, made) = a
+            .json(
+                "POST",
+                "/api/v1/hardware/models",
+                json!({"name": "Shelf scale", "category": "sensor", "interfaces": ["i2c"],
+                       "driver_model": "nau7802"}),
+            )
+            .await;
+        let own = made["model_id"].as_str().unwrap().to_owned();
+        let (_, v) = a.get("/api/v1/nodes/node-01/components/plan").await;
+        assert_eq!(v["model_drivers"][own.as_str()], "nau7802");
+        assert_eq!(v["model_drivers"]["dfr0563"], "max17043");
+        assert!(v["model_drivers"]["sht45"].is_null(), "its own driver");
     }
 
     /// MOD-02: an owner's model linked to the NAU7802 driver gets the same

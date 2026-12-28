@@ -809,7 +809,7 @@ mod tests {
     #![allow(clippy::unwrap_used)]
     /// MOD-16: every rule has a unique durable id, its words in the four
     /// languages of outgoing messages, and its `notice_<id>` text in the four
-    /// UI catalogs (their own files and the feature files). A new rule fails
+    /// UI catalogs (their own files and all feature files). A new rule fails
     /// here until both exist, and nothing else has to list it.
     #[test]
     fn every_rule_has_an_id_and_words_everywhere() {
@@ -818,37 +818,32 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), n, "a rule id is used twice");
-        let catalogs: Vec<serde_json::Map<String, Value>> = [
-            (
-                "en",
-                include_str!("../../../ui/rhizo-ui/src/locales/en.json"),
-            ),
-            (
-                "de",
-                include_str!("../../../ui/rhizo-ui/src/locales/de.json"),
-            ),
-            (
-                "ru",
-                include_str!("../../../ui/rhizo-ui/src/locales/ru.json"),
-            ),
-            (
-                "es",
-                include_str!("../../../ui/rhizo-ui/src/locales/es.json"),
-            ),
-        ]
-        .iter()
-        .map(|(code, text)| {
-            let mut words: serde_json::Map<String, Value> = serde_json::from_str(text).unwrap();
-            let features: serde_json::Map<String, Value> = serde_json::from_str(include_str!(
-                "../../../ui/rhizo-ui/src/locales/features/energy.json"
-            ))
-            .unwrap();
-            for (key, texts) in features {
-                words.insert(key, texts[*code].clone());
-            }
-            words
-        })
-        .collect();
+        // Every UI catalog as the dashboard's build assembles it: each
+        // language's file and every feature file (review P2: no feature named
+        // here, so texts can move between files freely).
+        let locales =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/rhizo-ui/src/locales");
+        let mut features: Vec<std::path::PathBuf> = std::fs::read_dir(locales.join("features"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "json"))
+            .collect();
+        features.sort();
+        let read = |path: &std::path::Path| -> serde_json::Map<String, Value> {
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        let catalogs: Vec<serde_json::Map<String, Value>> = ["en", "de", "ru", "es"]
+            .iter()
+            .map(|code| {
+                let mut words = read(&locales.join(format!("{code}.json")));
+                for file in &features {
+                    for (key, texts) in read(file) {
+                        words.insert(key, texts[*code].clone());
+                    }
+                }
+                words
+            })
+            .collect();
         for rule in RULES {
             let id = rule.id();
             let words = delivery::label(id).unwrap_or_else(|| panic!("{id}: no message words"));

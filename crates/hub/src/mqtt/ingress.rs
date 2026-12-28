@@ -82,10 +82,23 @@ pub fn connect(options: MqttOptions, capacity: usize) -> (AsyncClient, EventLoop
 /// Polls forever, restoring all narrow Node-originated subscriptions at every ConnAck.
 pub async fn run(
     client: AsyncClient,
+    events: EventLoop,
+    tx: mpsc::Sender<Inbound>,
+    shutdown: watch::Receiver<bool>,
+    metrics: Metrics,
+) -> Result<(), String> {
+    run_signalling(client, events, tx, shutdown, metrics, None).await
+}
+
+/// [`run`], counting every connection to the broker in `connections`, so the
+/// Hub can put its retained configuration back after each one (MOD-11).
+pub async fn run_signalling(
+    client: AsyncClient,
     mut events: EventLoop,
     tx: mpsc::Sender<Inbound>,
     mut shutdown: watch::Receiver<bool>,
     metrics: Metrics,
+    connections: Option<watch::Sender<u64>>,
 ) -> Result<(), String> {
     metrics.connection.set(1);
     let mut connected_once = false;
@@ -94,7 +107,7 @@ pub async fn run(
         std::time::Duration::from_secs(60),
     );
     loop {
-        tokio::select! {changed=shutdown.changed()=>{if changed.is_err()||*shutdown.borrow(){let _=client.disconnect().await;return Ok(())}},ev=events.poll()=>match ev{Ok(Event::Incoming(Incoming::ConnAck(_)))=>{backoff.reset();metrics.connection.set(2);if connected_once{metrics.reconnects.inc()}connected_once=true;client.subscribe_many(rhizo_mqtt_contract::Topic::HUB_SUBSCRIPTIONS.into_iter().map(|path|rumqttc::SubscribeFilter::new(path.to_owned(),QoS::AtLeastOnce))).await.map_err(|e|e.to_string())?;},Ok(Event::Incoming(Incoming::SubAck(_)))=>metrics.connection.set(3),Ok(Event::Incoming(Incoming::Publish(p)))=>forward(&tx,Inbound{topic:p.topic.clone(),payload:p.payload.to_vec(),publish:Some(p)}).await?,Ok(_)=>{},Err(e)=>{let delay=backoff.next_delay();tracing::warn!(error=%e,?delay,"MQTT disconnected; rumqttc will reconnect");tokio::time::sleep(delay).await;metrics.connection.set(0);}}}
+        tokio::select! {changed=shutdown.changed()=>{if changed.is_err()||*shutdown.borrow(){let _=client.disconnect().await;return Ok(())}},ev=events.poll()=>match ev{Ok(Event::Incoming(Incoming::ConnAck(_)))=>{backoff.reset();metrics.connection.set(2);if connected_once{metrics.reconnects.inc()}connected_once=true;if let Some(c)=&connections{c.send_modify(|n|*n+=1);}client.subscribe_many(rhizo_mqtt_contract::Topic::HUB_SUBSCRIPTIONS.into_iter().map(|path|rumqttc::SubscribeFilter::new(path.to_owned(),QoS::AtLeastOnce))).await.map_err(|e|e.to_string())?;},Ok(Event::Incoming(Incoming::SubAck(_)))=>metrics.connection.set(3),Ok(Event::Incoming(Incoming::Publish(p)))=>forward(&tx,Inbound{topic:p.topic.clone(),payload:p.payload.to_vec(),publish:Some(p)}).await?,Ok(_)=>{},Err(e)=>{let delay=backoff.next_delay();tracing::warn!(error=%e,?delay,"MQTT disconnected; rumqttc will reconnect");tokio::time::sleep(delay).await;metrics.connection.set(0);}}}
     }
 }
 
