@@ -7,9 +7,10 @@ Firmware packages for updates over Wi-Fi have their own numbers:
 ## Making a release
 
 The root Cargo workspace owns the release number. The release scripts keep the
-host, node application, ESP32 binary, dashboard and Tauri shell in sync,
-including local packages in all five lockfiles. MQTT protocol, database schema
-and Node configuration versions have separate lifecycles.
+host, Node application, ESP32 and RP2350 firmware, RP2350 bootloader, dashboard
+and Tauri shell in sync, including local packages in each lockfile. Vendored
+third-party crates keep their own versions. MQTT protocol, database schema and
+Node configuration versions have separate lifecycles.
 
 Use Git and Python 3.11+ from a checkout with the relevant tags. Preview a
 patch, minor, major or explicit higher X.Y.Z release with either command.
@@ -28,8 +29,11 @@ After confirmation the script updates metadata, creates a local release commit
 and adds an annotated `vX.Y.Z` tag. Use `--yes` or `-Yes` to skip confirmation.
 Every run, dry runs included, refuses a tag that already exists on origin and a
 branch that is behind origin; unreachable origin only stops `--push`. `--push`
-or `-Push` pushes the current branch and tag atomically. If a step fails,
-inspect Git status and history before retrying. Build and deploy from the tag
+or `-Push` pushes the current branch and tag atomically. It does not create a
+GitHub Release or wait for GitHub Actions. Check the branch and tag runs
+separately, even when they point to the same commit. A failed workflow leaves
+the pushed tag in place. If a step fails, inspect Git status and history
+before retrying. Build and deploy from the tag
 separately ([local bench](local-bench.md#update)). Existing processes and
 flashed Nodes keep their previous versions until updated.
 

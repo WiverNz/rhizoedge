@@ -8,29 +8,49 @@ pub(super) fn sleeping_manual_water<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         wait_battery_sleep(h).await?;
         h.clear_mqtt().await;
         let held = request_battery_water(h, 30.0).await?;
+        let intent = held["intent_id"].as_str().context("intent_id")?;
         ensure!(held["expected_delivery_after"].as_str().is_some());
         ensure!(held["intent_expires_at"].as_str().is_some());
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        ensure!(
-            h.mqtt().await.iter().all(|m| !is_hub_command(&m.topic)),
-            "a command was published while the battery Node slept"
-        );
         // Stop the accelerated Hub clock immediately: waiting through a
         // graceful container timeout would itself consume hours of virtual
         // intent lifetime and turn this crash-recovery case into an expiry
         // case. The sleeping simulator remains alive and wakes normally.
         h.kill_service("hub")?;
+        // Check the durable boundary with the Hub stopped. A wake can race
+        // readiness after restart, so keep the entire capture from the POST.
+        let pending: bool = sqlx::query_scalar(
+            "SELECT state='pending_for_node_wake' AND command_id IS NULL FROM command_intents WHERE intent_id=?",
+        )
+        .bind(intent)
+        .fetch_one(&h.sqlite)
+        .await?;
+        ensure!(pending, "intent {intent} was not pending at the crash");
+        ensure!(
+            h.mqtt().await.iter().all(|m| !is_hub_command(&m.topic)),
+            "a command was published while the battery Node slept"
+        );
         h.start_service("hub")?;
         wait_hub_ready(h).await?;
-        h.clear_mqtt().await;
-        wait_mqtt(h, |m| m.topic.ends_with("/commands/water"), 800).await?;
+        let command = wait_mqtt_until(h, Duration::from_secs(20), "the held water command", |m| {
+            m.topic == "rhizo/v1/nodes/battery-node-01/commands/water"
+        })
+        .await?;
+        let envelope: Value = serde_json::from_slice(&command.payload)?;
+        let id = envelope["data"]["command_id"]
+            .as_str()
+            .context("command_id")?;
         for _ in 0..800 {
-            let rows: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM watering_events WHERE plant_id='battery-plant'",
+            let (rows, matched): (i64, i64) = sqlx::query_as(
+                "SELECT count(*), count(i.intent_id) FROM watering_events w \
+                 LEFT JOIN command_intents i ON i.command_id=w.command_id AND i.intent_id=? AND i.command_id=? \
+                 WHERE w.plant_id='battery-plant'",
             )
+            .bind(intent)
+            .bind(id)
             .fetch_one(&h.sqlite)
             .await?;
-            if rows == 1 {
+            ensure!(rows <= 1, "intent {intent} produced {rows} watering events");
+            if matched == 1 {
                 let published = h
                     .mqtt()
                     .await
@@ -42,7 +62,7 @@ pub(super) fn sleeping_manual_water<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
-        bail!("held battery intent produced no watering event")
+        bail!("no watering event for intent {intent} and command {id}")
     })
 }
 
@@ -76,6 +96,7 @@ pub(super) fn sleeping_safety_refusal<'a>(h: &'a Harness) -> ScenarioFuture<'a> 
             // ordered, so stale inputs answer `uncertain` before it ever reaches
             // the leak, the tank, or the cap - correct behaviour about the wrong
             // subject, and a race that failed a different variant each run.
+            h.clear_mqtt().await;
             let held = if variant == "budget" {
                 request_battery_water_mode(h, 30.0, "recommended").await?
             } else {
@@ -94,7 +115,6 @@ pub(super) fn sleeping_safety_refusal<'a>(h: &'a Harness) -> ScenarioFuture<'a> 
                 sqlx::query("INSERT INTO watering_events(watering_event_id,plant_id,node_id,mode,origin,started_at,completed_at,requested_ml,delivered_ml,status) VALUES('battery-cap','battery-plant','battery-node-01','recommended','hub_command',?,?,300,300,'completed')")
                     .bind(now).bind(now).execute(&h.sqlite).await?;
             }
-            h.clear_mqtt().await;
             let mut refusal = None;
             for _ in 0..800 {
                 refusal = sqlx::query_as::<_, (String, Option<String>)>(
@@ -136,10 +156,10 @@ pub(super) fn sleeping_intent_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
         setup_battery_plant(h).await?;
         wait_battery_sleep(h).await?;
+        h.clear_mqtt().await;
         let held = request_battery_water(h, 30.0).await?;
         let intent = held["intent_id"].as_str().context("intent_id")?;
         h.stop_service("battery-simulator")?;
-        h.clear_mqtt().await;
         for _ in 0..1_000 {
             let state: Option<String> =
                 sqlx::query_scalar("SELECT state FROM command_intents WHERE intent_id=?")
@@ -165,9 +185,14 @@ pub(super) fn sleeping_intent_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         h.reset_scenario().await?;
         setup_battery_plant(h).await?;
         wait_battery_sleep(h).await?;
-        request_battery_water(h, 30.0).await?;
         h.clear_mqtt().await;
-        let command = wait_mqtt(h, |m| m.topic.ends_with("/commands/water"), 800).await?;
+        request_battery_water(h, 30.0).await?;
+        let command = wait_mqtt(
+            h,
+            |m| m.topic == "rhizo/v1/nodes/battery-node-01/commands/water",
+            800,
+        )
+        .await?;
         let value: Value = serde_json::from_slice(&command.payload)?;
         let issued = value["data"]["issued_at_ms"]
             .as_i64()
@@ -183,7 +208,7 @@ pub(super) fn sleeping_intent_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .mqtt()
             .await
             .iter()
-            .position(|m| m.topic.ends_with("/time"))
+            .position(|m| m.topic == "rhizo/v1/nodes/battery-node-01/time")
             .context("fresh hub.time")?;
         let water = h
             .mqtt()
