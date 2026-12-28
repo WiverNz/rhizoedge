@@ -11,7 +11,7 @@ members = ["."]
 [package]
 name = "rp2350-boot"
 description = "Rhizo Edge bootloader for the Raspberry Pi Pico 2 W (embassy-boot-rp)"
-version = "0.1.14"
+version = "0.1.15"
 edition = "2024"
 license = "LicenseRef-Rhizo-Edge-Proprietary"
 rust-version = "1.101.0"
