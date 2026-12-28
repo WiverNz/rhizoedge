@@ -1,104 +1,9 @@
 use super::*;
 use std::sync::Arc;
 
-/// Provider secrets, each in its own file beside the database and never in
-/// SQLite, synchronization, events, exports or API answers. The names below
-/// are files in [`dir`].
 pub(super) const TOKEN: &str = "telegram";
 pub(super) const SMTP: &str = "smtp";
 pub(super) const WEBHOOK: &str = "webhook";
-
-/// `local/secrets` under the Hub's working directory (its data volume on
-/// Docker). Tests use a directory of their own, never the checkout.
-pub(super) fn dir() -> &'static std::path::Path {
-    static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
-    DIR.get_or_init(|| {
-        if cfg!(test) {
-            std::env::temp_dir().join(format!("rhizo-hub-test-secrets-{}", std::process::id()))
-        } else {
-            std::path::PathBuf::from("local/secrets")
-        }
-    })
-}
-
-/// Whether a secret is saved; never its value.
-pub(super) fn exists(name: &str) -> bool {
-    dir().join(name).is_file()
-}
-
-pub(super) fn save(name: &str, value: &str) -> std::io::Result<()> {
-    use std::io::Write as _;
-    std::fs::create_dir_all(dir())?;
-    let path = dir().join(name);
-    let tmp = dir().join(format!("{name}.{}", Uuid::new_v4()));
-    let mut options = std::fs::OpenOptions::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt as _;
-        options.mode(0o600);
-    }
-    let mut f = options.create_new(true).write(true).open(&tmp)?;
-    f.write_all(value.as_bytes())?;
-    f.sync_all()?;
-    drop(f);
-    std::fs::rename(tmp, path)
-}
-
-/// A saved secret. A file written by hand usually ends with a line break.
-pub(super) fn secret(name: &str) -> Option<String> {
-    let value = std::fs::read_to_string(dir().join(name)).ok()?;
-    let value = value.trim();
-    (!value.is_empty()).then(|| value.to_owned())
-}
-
-/// The file of a secret at a settings revision: revision 0 is the plain name
-/// (secrets saved before revisions, or by hand), later ones `<name>.r<n>`.
-fn at(name: &str, revision: u64) -> String {
-    if revision == 0 {
-        name.to_owned()
-    } else {
-        format!("{name}.r{revision}")
-    }
-}
-
-/// The secret that goes with these settings (ninth review P1-02).
-pub(super) fn secret_for(s: &Settings, name: &str) -> Option<String> {
-    secret(&at(name, s.secrets_revision))
-}
-
-/// Whether the secret that goes with these settings is saved.
-pub(super) fn exists_for(s: &Settings, name: &str) -> bool {
-    exists(&at(name, s.secrets_revision))
-}
-
-/// Writes every channel secret at `revision`: a new value where one is
-/// given, else the one of `from` carried forward. Done before the settings
-/// that name `revision` are committed; if that commit fails, the settings
-/// still name `from` and these files are never read.
-pub(super) fn save_revision(
-    values: &[(&str, &str)],
-    from: u64,
-    revision: u64,
-) -> std::io::Result<()> {
-    for &(name, value) in values {
-        if !value.is_empty() {
-            save(&at(name, revision), value)?;
-        } else if let Some(old) = secret(&at(name, from)) {
-            save(&at(name, revision), &old)?;
-        }
-    }
-    Ok(())
-}
-
-/// After `revision` is committed: drops the files older than the one before
-/// it (that one stays for a send that loaded the earlier settings).
-pub(super) fn prune(names: &[&str], revision: u64) {
-    for name in names {
-        for old in 0..revision.saturating_sub(1) {
-            let _ = std::fs::remove_file(dir().join(at(name, old)));
-        }
-    }
-}
 
 pub(super) enum Outcome {
     Sent,
@@ -124,6 +29,7 @@ pub(super) trait Provider {
         s: &Settings,
         r: &sqlx::sqlite::SqliteRow,
         now: i64,
+        credential: Option<&str>,
     ) -> impl std::future::Future<Output = Outcome> + Send;
 }
 
@@ -228,8 +134,14 @@ impl Provider for Telegram {
     fn recipients(s: &Settings) -> Vec<String> {
         s.recipients.clone()
     }
-    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
-        let Some(token) = self.token.clone().or_else(|| secret_for(s, TOKEN)) else {
+    async fn send(
+        &self,
+        s: &Settings,
+        r: &sqlx::sqlite::SqliteRow,
+        _: i64,
+        credential: Option<&str>,
+    ) -> Outcome {
+        let Some(token) = self.token.as_deref().or(credential) else {
             return Outcome::Failed;
         };
         let text = message(s, r).1;
@@ -266,9 +178,14 @@ impl Provider for Email {
     fn recipients(s: &Settings) -> Vec<String> {
         s.email.to.clone()
     }
-    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
-        let password = secret_for(s, SMTP);
-        if !s.email.username.is_empty() && password.is_none() {
+    async fn send(
+        &self,
+        s: &Settings,
+        r: &sqlx::sqlite::SqliteRow,
+        now: i64,
+        credential: Option<&str>,
+    ) -> Outcome {
+        if !s.email.username.is_empty() && credential.is_none() {
             return Outcome::Failed;
         }
         let (subject, text) = message(s, r);
@@ -276,7 +193,7 @@ impl Provider for Email {
         let content = super::smtp::message(&s.email.from, to, &subject, &text, r.get("id"), now);
         super::smtp::send(
             &s.email,
-            password.as_deref(),
+            credential,
             to,
             &content,
             self.roots.clone(),
@@ -307,14 +224,20 @@ impl Provider for Webhook {
     fn recipients(_: &Settings) -> Vec<String> {
         vec!["webhook".into()]
     }
-    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
+    async fn send(
+        &self,
+        s: &Settings,
+        r: &sqlx::sqlite::SqliteRow,
+        now: i64,
+        credential: Option<&str>,
+    ) -> Outcome {
         let body = payload(&self.hub_id, s, r, now).to_string();
         #[cfg(test)]
         if let (Some(addrs), Ok(url)) = (&self.pinned, reqwest::Url::parse(&s.webhook.url)) {
             let host = url.host_str().unwrap_or_default().to_owned();
             return super::webhook::deliver(
                 &s.webhook,
-                secret_for(s, WEBHOOK).as_deref(),
+                credential,
                 &url,
                 &host,
                 addrs,
@@ -327,7 +250,7 @@ impl Provider for Webhook {
         }
         super::webhook::send(
             &s.webhook,
-            secret_for(s, WEBHOOK).as_deref(),
+            credential,
             r.get("id"),
             body.as_bytes(),
             now,
@@ -422,19 +345,29 @@ pub(super) fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> (String, Str
 
 /// One attempt of the next due job of this provider's channel.
 pub(super) async fn process<P: Provider>(pool: &SqlitePool, now: i64, provider: &P) -> Result<()> {
-    let s = Settings::load(pool).await?;
+    // Select the job and its destination from the same snapshot. Copy the
+    // credential before releasing it. Never keep a database lock across I/O
+    // to the provider.
+    let mut snapshot = pool.begin().await?;
+    let s = Settings::read(&mut *snapshot).await?;
     if !P::enabled(&s) {
         return Ok(());
     }
-    let row=sqlx::query("SELECT n.*,e.node_id,e.plant_id,e.component_id,e.first_at,e.simulated FROM notifications n LEFT JOIN alert_episodes e ON e.id=n.episode WHERE n.channel=? AND n.status='pending' AND n.due<=? AND (?=0 OR n.severity='critical' OR n.stage='test') ORDER BY n.severity='critical' DESC,n.due,n.id LIMIT 1").bind(P::CHANNEL).bind(now).bind(s.quiet(now)).fetch_optional(pool).await?;
+    let row=sqlx::query("SELECT n.*,e.node_id,e.plant_id,e.component_id,e.first_at,e.simulated FROM notifications n LEFT JOIN alert_episodes e ON e.id=n.episode WHERE n.channel=? AND n.status='pending' AND n.due<=? AND (?=0 OR n.severity='critical' OR n.stage='test') ORDER BY n.severity='critical' DESC,n.due,n.id LIMIT 1").bind(P::CHANNEL).bind(now).bind(s.quiet(now)).fetch_optional(&mut *snapshot).await?;
     let Some(r) = row else { return Ok(()) };
+    let credential = if P::SECRET.is_empty() {
+        None
+    } else {
+        secrets::read(pool, P::SECRET, s.secrets_revision)?
+    };
+    snapshot.commit().await?;
     let id: i64 = r.get("id");
     let recipient: &str = r.get("recipient");
     let attempts: i64 = r.get("attempts");
     let outcome = if !P::recipients(&s).iter().any(|v| v == recipient) {
         Outcome::Failed
     } else {
-        provider.send(&s, &r, now).await
+        provider.send(&s, &r, now, credential.as_deref()).await
     };
     let (state, delay) = match outcome {
         Outcome::Sent => ("sent", 0),
@@ -560,14 +493,21 @@ pub(super) async fn supervised<P: Provider + Send + Sync + 'static>(
 struct ArcProvider<P>(Arc<P>);
 impl<P: Provider + Send + Sync> Provider for ArcProvider<P> {
     const CHANNEL: &'static str = P::CHANNEL;
+    const SECRET: &'static str = P::SECRET;
     fn enabled(s: &Settings) -> bool {
         P::enabled(s)
     }
     fn recipients(s: &Settings) -> Vec<String> {
         P::recipients(s)
     }
-    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
-        self.0.send(s, r, now).await
+    async fn send(
+        &self,
+        s: &Settings,
+        r: &sqlx::sqlite::SqliteRow,
+        now: i64,
+        credential: Option<&str>,
+    ) -> Outcome {
+        self.0.send(s, r, now, credential).await
     }
 }
 
@@ -633,7 +573,13 @@ mod tests {
         fn recipients(s: &Settings) -> Vec<String> {
             s.recipients.clone()
         }
-        async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
+        async fn send(
+            &self,
+            s: &Settings,
+            r: &sqlx::sqlite::SqliteRow,
+            _: i64,
+            _: Option<&str>,
+        ) -> Outcome {
             assert!(message(s, r).1.contains("node.offline"));
             if self.0 {
                 telegram_result(200, br#"{"ok":true}"#)

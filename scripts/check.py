@@ -296,7 +296,8 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
     # Release boards follow the shared board table and the firmware manifests (MOD-18).
     boards = ROOT / 'scripts/test_firmware_boards.py'
     if (touched('crates/board-resources/src/boards/') or touched('firmware/esp32-node/Cargo.toml')
-            or touched('firmware/rp2350-node/Cargo.toml')) and boards not in chosen:
+            or touched('firmware/rp2350-node/Cargo.toml') or touched('firmware/rp2350-node/.cargo/config.toml')
+            or touched('.github/workflows/ci.yml')) and boards not in chosen:
         chosen = [*chosen, boards]
     # Walkthroughs follow the hardware catalog (MOD-18).
     wiring = ROOT / 'scripts/test_wiring_catalog.py'

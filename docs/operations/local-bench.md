@@ -153,10 +153,14 @@ an older record of the daily limit.
 | PostgreSQL password | `local/secrets/postgres.env` | Write a new value into both lines, run `ALTER USER rhizo PASSWORD '...'` through `docker exec -i ... psql -f -` (never on the command line), then `$C up -d --force-recreate postgres cloud-api` |
 | Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, then `python3 scripts/broker-accounts.py apply --reload` in WSL ([below](#broker-accounts)); a Node needs `provision mqtt` over USB. A new Node: add its id to `NODE_IDS` and its `RHIZO_<ID>_PASSWORD` first |
 | Wi-Fi and MQTT on the Node | its NVS | `provision` over USB |
-| Telegram bot token | `local/secrets/telegram` in the Hub data volume, mode 0600 | Enter a new token in Notifications, Delivery settings; it is write-only and waiting jobs are cancelled |
-| SMTP password | `local/secrets/smtp`, same | A new password in the e-mail section ([channels](notifications.md)) |
-| Webhook HMAC or bearer secret | `local/secrets/webhook`, same | A new secret in the webhook section; tell the receiver |
+| Telegram bot token | `local/secrets/telegram.rN` in the Hub data volume, mode 0600 | Enter a new token in Notifications, Delivery settings; it is write-only and waiting jobs are cancelled |
+| SMTP password | `local/secrets/smtp.rN`, same | A new password in the e-mail section ([channels](notifications.md)) |
+| Webhook HMAC or bearer secret | `local/secrets/webhook.rN`, same | A new secret in the webhook section; tell the receiver |
 | Home Assistant broker account | `.env` `HOMEASSISTANT_MQTT_PASSWORD`, `deploy/mosquitto/passwd` | `gen-mosquitto-passwd.sh`, reload the broker, update Home Assistant |
+
+For notification files, `N` is the committed `secrets_revision`. Revision zero
+uses the original filenames without a suffix. Restore these files and the
+database together. See [delivery settings](notifications.md#saving-and-restoring-delivery-settings).
 
 ## What was checked
 

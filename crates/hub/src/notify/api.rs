@@ -234,7 +234,7 @@ fn invalid() -> Response {
 }
 async fn settings(State(a): State<ApiState>) -> Response {
     reply(Settings::load(a.db.pool()).await.map(|s| {
-        json!({"settings":s,"channels":delivery::CHANNELS.iter().map(|c| c.name).collect::<Vec<_>>(),"configured":delivery::exists_for(&s, delivery::TOKEN),"smtp_password":delivery::exists_for(&s, delivery::SMTP),"webhook_secret":delivery::exists_for(&s, delivery::WEBHOOK)})
+        json!({"settings":s,"channels":delivery::CHANNELS.iter().map(|c| c.name).collect::<Vec<_>>(),"configured":secrets::exists(a.db.pool(), delivery::TOKEN, s.secrets_revision),"smtp_password":secrets::exists(a.db.pool(), delivery::SMTP, s.secrets_revision),"webhook_secret":secrets::exists(a.db.pool(), delivery::WEBHOOK, s.secrets_revision)})
     }))
 }
 async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
@@ -244,9 +244,26 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
     let token = body["token"].as_str().unwrap_or_default();
     let smtp_password = body["smtp_password"].as_str().unwrap_or_default();
     let webhook_secret = body["webhook_secret"].as_str().unwrap_or_default();
-    let Ok(old) = Settings::load(a.db.pool()).await else {
+    let pool = a.db.pool();
+    // Read the base only after taking SQLite's writer lock. The file set and
+    // pending-job decisions belong to this same settings revision.
+    let Ok(mut tx) = pool.begin_write().await else {
         return storage_error();
     };
+    let Ok(old) = Settings::read(&mut *tx).await else {
+        return storage_error();
+    };
+    if s.revision != old.revision {
+        return error(
+            StatusCode::CONFLICT,
+            "settings_changed",
+            "Notification settings changed. Reload the page before saving again.",
+        );
+    }
+    let Some(revision) = old.revision.checked_add(1) else {
+        return storage_error();
+    };
+    s.revision = revision;
     if !super::routes::valid(&s)
         || !s.email.valid()
         || !s.webhook.valid()
@@ -258,11 +275,11 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
         || s.email.enabled
             && !s.email.username.is_empty()
             && smtp_password.is_empty()
-            && !delivery::exists_for(&old, delivery::SMTP)
+            && !secrets::exists(pool, delivery::SMTP, old.secrets_revision)
         || s.webhook.enabled
             && s.webhook.auth != "none"
             && webhook_secret.is_empty()
-            && !delivery::exists_for(&old, delivery::WEBHOOK)
+            && !secrets::exists(pool, delivery::WEBHOOK, old.secrets_revision)
         || s.categories.iter().chain(&s.objects).any(|v| {
             v.is_empty()
                 || v.len() > 96
@@ -279,7 +296,8 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
         || (old.recipients != s.recipients && token.is_empty())
         || s.telegram
             && (s.recipients.is_empty()
-                || token.is_empty() && !delivery::exists_for(&old, delivery::TOKEN))
+                || token.is_empty()
+                    && !secrets::exists(pool, delivery::TOKEN, old.secrets_revision))
         || s.delay_s.unwrap_or_default() > 86400
         || s.cooldown_s.unwrap_or_default() > 604800
         || s.repeat_s > 604800
@@ -319,33 +337,41 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
         .filter(|c| !c.secret.is_empty())
         .map(|c| (c.secret, body[c.secret_field].as_str().unwrap_or_default()))
         .collect();
-    let names: Vec<&str> = given.iter().map(|(n, _)| *n).collect();
-    let renewed = given.iter().any(|(_, v)| !v.is_empty());
-    s.secrets_revision = old.secrets_revision + u64::from(renewed);
-    if renewed && delivery::save_revision(&given, old.secrets_revision, s.secrets_revision).is_err()
-    {
-        return storage_error();
+    let mut obsolete = Vec::new();
+    s.secrets_revision = old.secrets_revision;
+    if given.iter().any(|(_, v)| !v.is_empty()) {
+        let Ok((next, files)) = secrets::prepare(pool, old.secrets_revision, &given) else {
+            return storage_error();
+        };
+        s.secrets_revision = next;
+        obsolete = files;
     }
-    let revision = s.secrets_revision;
-    let answer = reply(async {
- let mut tx=a.db.pool().begin_write().await?;
- sqlx::query("UPDATE notification_settings SET settings=?").bind(json!(s).to_string()).execute(&mut *tx).await?;
- // A disabled, re-addressed or re-keyed channel drops what waits for it.
- // A disabled, re-addressed or re-keyed channel drops what waits for it,
- // each as its registration says (MOD-17).
- for c in delivery::CHANNELS {
-     let rekeyed = !c.secret_field.is_empty() && body[c.secret_field].as_str().is_some_and(|v| !v.is_empty());
-     if !(c.enabled)(&s) || (c.addressed)(&old, &s) || rekeyed {
-         sqlx::query("UPDATE notifications SET status='cancelled' WHERE channel=? AND status='pending'").bind(c.name).execute(&mut *tx).await?;
-     }
- }
- tx.commit().await?;
- Ok(json!({}))
- }.await);
-    if renewed {
-        delivery::prune(&names, revision);
-    }
-    answer
+    reply(async {
+        sqlx::query("UPDATE notification_settings SET settings=?")
+            .bind(json!(s).to_string())
+            .execute(&mut *tx)
+            .await?;
+        for c in delivery::CHANNELS {
+            let rekeyed = !c.secret_field.is_empty()
+                && body[c.secret_field].as_str().is_some_and(|v| !v.is_empty());
+            if !(c.enabled)(&s) || (c.addressed)(&old, &s) || rekeyed {
+                sqlx::query("UPDATE notifications SET status='cancelled' WHERE channel=? AND status='pending'")
+                    .bind(c.name)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+        }
+        tx.commit().await?;
+        // Never prune a failed save, or files created by a subsequent save.
+        for file in obsolete {
+            if let Err(e) = std::fs::remove_file(file)
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!("could not retire an old notification credential");
+            }
+        }
+        Ok(json!({"revision": revision}))
+    }.await)
 }
 /// Queue a test for the saved, enabled destinations of one channel.
 async fn test(State(a): State<ApiState>, body: Option<Json<Value>>) -> Response {

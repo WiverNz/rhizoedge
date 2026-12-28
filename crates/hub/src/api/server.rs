@@ -899,7 +899,7 @@ mod tests {
             Request::put("/api/v1/nodes/node-01/scales/scale-0")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
-                    r#"{"role":"generic","density":1.0,"stability_g":2.0}"#,
+                    r#"{"role":"generic","density":1.1,"stability_g":4.0}"#,
                 ))
                 .unwrap()
         };
@@ -923,7 +923,8 @@ mod tests {
             "the first write is saved"
         );
         let after_first = read().await;
-        assert_eq!(after_first.0["role"], "generic");
+        assert_eq!(after_first.0["density"], 1.1);
+        assert_eq!(after_first.0["stability_g"], 4.0);
         assert_eq!(send(put()).await.status(), StatusCode::OK);
         assert_eq!(
             read().await,

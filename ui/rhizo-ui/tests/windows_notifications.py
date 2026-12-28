@@ -202,6 +202,7 @@ http.server.HTTPServer(('0.0.0.0',int(sys.argv[1])),H).serve_forever()
     configs = retained()
     assert not any("command_topic" in l for l in configs), "read only"
     assert not any("node_01" in l for l in configs), "a simulated Node is not offered"
+    settings = request(API + "notifications/settings")["settings"]
     settings["home_assistant"]["enabled"] = False
     settings["webhook"]["enabled"] = False
     settings["email"]["enabled"] = False
@@ -232,7 +233,8 @@ def check(start, env, work, postgres, broker):
     remote.terminate()
     remote.wait()
     providers(start, env, work, broker)
-    request(API + "notifications/settings", {"settings": {"delay_s": 4}})
+    revision = request(API + "notifications/settings")["settings"]["revision"]
+    request(API + "notifications/settings", {"settings": {"revision": revision, "delay_s": 4}})
     start(["python", "-m", "http.server", "19983", "--bind", "127.0.0.1",
            "--directory", ROOT / "ui/rhizo-ui/dist"], os.environ)
     node = simulator()

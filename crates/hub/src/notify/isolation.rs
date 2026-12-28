@@ -328,7 +328,13 @@ async fn hung_providers_do_not_hold_back_control() {
         fn recipients(s: &Settings) -> Vec<String> {
             s.recipients.clone()
         }
-        async fn send(&self, _: &Settings, _: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
+        async fn send(
+            &self,
+            _: &Settings,
+            _: &sqlx::sqlite::SqliteRow,
+            _: i64,
+            _: Option<&str>,
+        ) -> Outcome {
             let _ = self.0;
             Outcome::Sent
         }
@@ -408,7 +414,13 @@ async fn queue_is_bounded_and_retries_end() {
         fn recipients(s: &Settings) -> Vec<String> {
             s.recipients.clone()
         }
-        async fn send(&self, _: &Settings, _: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
+        async fn send(
+            &self,
+            _: &Settings,
+            _: &sqlx::sqlite::SqliteRow,
+            _: i64,
+            _: Option<&str>,
+        ) -> Outcome {
             Outcome::Retry(0)
         }
     }
@@ -463,7 +475,13 @@ async fn a_failing_worker_is_restarted() {
         fn recipients(s: &Settings) -> Vec<String> {
             s.recipients.clone()
         }
-        async fn send(&self, _: &Settings, _: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
+        async fn send(
+            &self,
+            _: &Settings,
+            _: &sqlx::sqlite::SqliteRow,
+            _: i64,
+            _: Option<&str>,
+        ) -> Outcome {
             assert!(
                 self.0.fetch_add(1, Ordering::SeqCst) > 0,
                 "first call fails hard"
@@ -619,7 +637,8 @@ async fn a_scale_alert_reaches_a_webhook_receiver() {
             .await
             .unwrap();
     assert!(!simulated, "a real Node");
-    delivery::save(delivery::WEBHOOK, "test-secret-0123456789").unwrap();
+    let _files = secrets::test_files(pool);
+    secrets::write(pool, delivery::WEBHOOK, 0, "test-secret-0123456789").unwrap();
     settings(pool, &json!({"webhook": {"enabled": true, "url": format!("http://127.0.0.1:{}/hook", addr.port()), "scope": "local", "auth": "hmac"}, "delay_s": 0})).await;
     // The kit stops answering: a fault reading, fresh.
     let now = a.clock.now().timestamp_millis();

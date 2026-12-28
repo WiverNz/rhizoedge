@@ -1,0 +1,8 @@
+{
+  "err_settings_changed": {
+    "en": "Notification settings changed. Reload the page before saving again.",
+    "de": "Die Benachrichtigungseinstellungen wurden geändert. Laden Sie die Seite vor dem nächsten Speichern neu.",
+    "ru": "Настройки уведомлений изменились. Обновите страницу перед повторным сохранением.",
+    "es": "La configuración de notificaciones ha cambiado. Vuelve a cargar la página antes de guardar."
+  }
+}

@@ -11,6 +11,25 @@ Hub keeps each in its own file under `local/secrets/` in its data volume, mode
 0600, never in SQLite, Cloud sync, events, exports, logs or API answers. The
 [bench backup](local-bench.md#back-up) copies that folder unread.
 
+## Saving and restoring delivery settings
+
+The dashboard edits the revision it opened. If another tab saves first, reload
+the page and reapply your changes. API clients read `settings.revision` from
+`GET /api/v1/notifications/settings` and send it back inside `settings` on
+POST. Each successful save returns the new `revision`, even for edits without
+a new secret. A missing revision means zero. HTTP 409 (`settings_changed`)
+leaves the stored settings and credentials untouched.
+
+The Hub chooses `secrets_revision`. Generation zero reads the original
+`telegram`, `smtp` and `webhook` files. Rotating a credential writes a fresh
+set of files such as `webhook.r3`, including unchanged credentials. A failed
+save can leave unreferenced files. The next successful rotation skips those
+numbers and retires obsolete files, keeping the previous committed set.
+Restore the database and its secrets directory from the same backup.
+Never select a file by its timestamp or highest number.
+
+## Checking delivery
+
 After saving, use the test button of the channel. A test goes only to the
 saved recipients of that channel, at most one per recipient a minute, and is
 listed under the attempts. Deliveries are at least once within the retry
@@ -61,7 +80,7 @@ Fields: server, port, encryption, user name, sender, recipients (up to 10).
   in the clear. Certificates are checked against the system trust store; there
   is no switch to skip that.
 - An empty user name sends without login. Otherwise enter the password; it is
-  stored in `local/secrets/smtp`. Many providers need an app password.
+  stored in the active SMTP credential file. Many providers need an app password.
 - Wrong credentials and 5xx answers fail at once; 4xx and network trouble are
   retried.
 
@@ -81,7 +100,7 @@ Fields: URL, destination, authentication, secret.
   refusal. 8 s timeout, at most 64 KiB of answer read, no proxy.
 - Authentication: HMAC (header `X-Rhizo-Signature: sha256=<hex>` over
   `<X-Rhizo-Timestamp>.<body>`), a bearer token, or none. The secret (16 or
-  more characters) is stored in `local/secrets/webhook`. A configured scheme
+  more characters) is stored in the active webhook credential file. A configured scheme
   without its secret sends nothing.
 - 2xx is delivered; 408, 425, 429 and 5xx are retried; anything else fails.
 

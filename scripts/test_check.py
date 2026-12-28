@@ -34,6 +34,11 @@ class Selection(unittest.TestCase):
         steps, _ = plan('quick', 'crates/domain/src/lib.rs')
         self.assertNotIn('scripts are 100755 in Git', steps)
 
+    def test_firmware_board_checks_follow_target_and_ci(self):
+        for changed in ('firmware/rp2350-node/.cargo/config.toml', '.github/workflows/ci.yml'):
+            steps, _ = plan('quick', changed)
+            self.assertIn('test_firmware_boards.py', steps, changed)
+
     def test_quick_tests_the_users_of_a_changed_crate(self):
         packages = host_packages('quick', 'crates/domain/src/lib.rs')
         self.assertIn('rhizo-domain', packages)

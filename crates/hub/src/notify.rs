@@ -19,6 +19,7 @@ mod plants;
 mod power;
 mod routes;
 mod scales;
+mod secrets;
 mod smtp;
 mod webhook;
 pub(crate) use api::routes;
@@ -48,6 +49,8 @@ struct Settings {
     email: smtp::Config,
     webhook: webhook::Config,
     home_assistant: homeassistant::Config,
+    /// Optimistic concurrency token for every settings write, including non-secret edits.
+    revision: u64,
     /// The revision of the channel secrets these settings go with (ninth
     /// review P1-02): set by the Hub, never by a client. A worker reads the
     /// secrets of exactly this revision, so an address and a secret always
@@ -71,8 +74,12 @@ impl Settings {
         }
     }
     async fn load(pool: &SqlitePool) -> Result<Self> {
+        Self::read(pool).await
+    }
+
+    async fn read<'e>(db: impl sqlx::SqliteExecutor<'e>) -> Result<Self> {
         let raw: String = sqlx::query_scalar("SELECT settings FROM notification_settings")
-            .fetch_one(pool)
+            .fetch_one(db)
             .await?;
         serde_json::from_str(&raw).map_err(|e| sqlx::Error::Decode(Box::new(e)))
     }
@@ -1193,25 +1200,30 @@ mod tests {
     async fn settings_and_secrets_change_together() {
         let a = TestApi::start().await;
         let pool = a.db.pool();
-        let hook = |url: &str, revision: u64| json!({"settings": {"webhook": {"enabled": true, "url": url, "scope": "local", "auth": "hmac"}, "secrets_revision": revision}, "webhook_secret": format!("webhook-secret-for-{}", url.len())});
+        let _files = secrets::test_files(pool);
+        let hook = |url: &str, revision: u64| json!({"settings": {"revision": revision, "webhook": {"enabled": true, "url": url, "scope": "local", "auth": "hmac"}, "secrets_revision": 99}, "webhook_secret": format!("webhook-secret-for-{}", url.len())});
         let save = |body: Value| a.json("POST", "/api/v1/notifications/settings", body);
-        let r = save(hook("http://192.168.1.5:1880/a", 99)).await;
+        let r = save(hook("http://192.168.1.5:1880/a", 0)).await;
         assert_eq!(r.0, 200, "{}", r.1);
         let first = Settings::load(pool).await.unwrap();
         assert_eq!(first.secrets_revision, 1, "the Hub sets the revision");
-        assert_eq!(save(hook("http://192.168.1.5:1880/bbbb", 0)).await.0, 200);
+        assert_eq!(save(hook("http://192.168.1.5:1880/bbbb", 1)).await.0, 200);
         let second = Settings::load(pool).await.unwrap();
         assert_eq!(second.secrets_revision, 2);
         assert_eq!(
             (
                 first.webhook.url.as_str(),
-                delivery::secret_for(&first, delivery::WEBHOOK).as_deref()
+                secrets::read(pool, delivery::WEBHOOK, first.secrets_revision)
+                    .unwrap()
+                    .as_deref()
             ),
             ("http://192.168.1.5:1880/a", Some("webhook-secret-for-25")),
             "a send that loaded the earlier settings uses the earlier pair"
         );
         assert_eq!(
-            delivery::secret_for(&second, delivery::WEBHOOK).as_deref(),
+            secrets::read(pool, delivery::WEBHOOK, second.secrets_revision)
+                .unwrap()
+                .as_deref(),
             Some("webhook-secret-for-28")
         );
         // The settings cannot be committed: the stored pair stays.
@@ -1220,7 +1232,7 @@ mod tests {
             .await
             .unwrap();
         assert!(
-            save(hook("http://192.168.1.5:1880/cc", 0))
+            save(hook("http://192.168.1.5:1880/cc", 2))
                 .await
                 .0
                 .is_server_error()
@@ -1229,8 +1241,111 @@ mod tests {
         assert_eq!(now.secrets_revision, 2);
         assert_eq!(now.webhook.url, "http://192.168.1.5:1880/bbbb");
         assert_eq!(
-            delivery::secret_for(&now, delivery::WEBHOOK).as_deref(),
+            secrets::read(pool, delivery::WEBHOOK, now.secrets_revision)
+                .unwrap()
+                .as_deref(),
             Some("webhook-secret-for-28")
+        );
+    }
+
+    #[tokio::test]
+    async fn two_editors_cannot_mix_addresses_and_credentials() {
+        let a = TestApi::start().await;
+        let pool = a.db.pool();
+        let _files = secrets::test_files(pool);
+        let path = "/api/v1/notifications/settings";
+        let initial = a.get(path).await.1["settings"].clone();
+        assert_eq!(initial["revision"], 0);
+        let edit = |owner: &str| {
+            let mut s = initial.clone();
+            s["webhook"] = json!({"enabled":true, "url":format!("http://192.168.1.5/{owner}"), "auth":"bearer"});
+            a.json(
+                "POST",
+                path,
+                json!({"settings":s,"webhook_secret":format!("test-only-credential-{owner}")}),
+            )
+        };
+        let (left, right) = tokio::join!(edit("left"), edit("right"));
+        let winner = match (left.0.as_u16(), right.0.as_u16()) {
+            (200, 409) => "left",
+            (409, 200) => "right",
+            codes => panic!("unexpected results: {codes:?}"),
+        };
+        let mut current = a.get(path).await.1["settings"].clone();
+        assert_eq!(current["revision"], 1);
+        assert_eq!(
+            current["webhook"]["url"],
+            format!("http://192.168.1.5/{winner}")
+        );
+        assert_eq!(
+            secrets::read(pool, delivery::WEBHOOK, 1).unwrap(),
+            Some(format!("test-only-credential-{winner}"))
+        );
+        // A stale form with an empty password must not restore its address.
+        assert_eq!(
+            a.json("POST", path, json!({"settings":initial})).await.0,
+            409
+        );
+        current["language"] = json!("de");
+        let (status, answer) = a.json("POST", path, json!({"settings":current})).await;
+        assert_eq!(status, 200);
+        assert_eq!(answer["revision"], 2);
+        assert_eq!(
+            a.json("POST", path, json!({"settings":current})).await.0,
+            409
+        );
+        let now = Settings::load(pool).await.unwrap();
+        assert_eq!((now.revision, now.secrets_revision), (2, 1));
+        assert_eq!(now.language, "de");
+    }
+
+    #[tokio::test]
+    async fn failed_secret_files_never_become_live_or_prune_older_files() {
+        let a = TestApi::start().await;
+        let pool = a.db.pool();
+        let _files = secrets::test_files(pool);
+        let other = TestApi::start().await;
+        let _other_files = secrets::test_files(other.db.pool());
+        let path = "/api/v1/notifications/settings";
+        secrets::write(pool, delivery::SMTP, 0, "legacy-test-password").unwrap();
+        assert_eq!(a.get(path).await.1["smtp_password"], true);
+        assert_eq!(other.get(path).await.1["smtp_password"], false);
+        let save = |body: Value| a.json("POST", path, body);
+        assert_eq!(
+            save(json!({"settings":{}, "smtp_password":"new-test-password"}))
+                .await
+                .0,
+            200
+        );
+        sqlx::query("CREATE TRIGGER fail_rotation BEFORE UPDATE ON notification_settings BEGIN SELECT RAISE(ABORT,'refused'); END")
+            .execute(pool).await.unwrap();
+        assert!(
+            save(json!({"settings":{"revision":1}, "webhook_secret":"uncommitted-test-secret"}))
+                .await
+                .0
+                .is_server_error()
+        );
+        assert!(secrets::exists(pool, delivery::SMTP, 0));
+        assert!(secrets::exists(pool, delivery::WEBHOOK, 2));
+        sqlx::query("DROP TRIGGER fail_rotation")
+            .execute(pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            save(json!({"settings":{"revision":1}, "smtp_password":"third-test-password"}))
+                .await
+                .0,
+            200
+        );
+        let s = Settings::load(pool).await.unwrap();
+        assert_eq!((s.revision, s.secrets_revision), (2, 3));
+        assert_eq!(a.get(path).await.1["webhook_secret"], false);
+        assert!(!secrets::exists(pool, delivery::WEBHOOK, 2));
+        assert!(!secrets::exists(pool, delivery::SMTP, 0));
+        assert!(secrets::exists(pool, delivery::SMTP, 1));
+        assert_eq!(
+            secrets::read(pool, delivery::SMTP, 3).unwrap().as_deref(),
+            Some("third-test-password")
         );
     }
 
@@ -1242,6 +1357,7 @@ mod tests {
         rhizo_storage::repo::outbox::configure(&a.db, true, 10000)
             .await
             .unwrap();
+        let _files = secrets::test_files(pool);
         let token = "4242:AAH-secret-token-value-123456789";
         let password = "smtp-secret-password-xyz";
         let hook = "webhook-secret-value-0123456789";
@@ -1254,7 +1370,9 @@ mod tests {
         assert_eq!(code, 200);
         let s = Settings::load(pool).await.unwrap();
         assert_eq!(
-            delivery::secret_for(&s, delivery::SMTP).as_deref(),
+            secrets::read(pool, delivery::SMTP, s.secrets_revision)
+                .unwrap()
+                .as_deref(),
             Some(password)
         );
         observe(

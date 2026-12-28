@@ -1,6 +1,6 @@
 //! One journal component for the notification center and object pages.
 use crate::{
-    browser::{HUB, Method, now, write_path},
+    browser::{HUB, Method, now, send_json, write_path},
     dashboard::Ctx,
     hardware::Route,
     i18n::{coded, t},
@@ -258,6 +258,31 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
             form.set(v["settings"].clone());
         }
     });
+    let saving = RwSignal::new(false);
+    let save = move |_| {
+        if saving.get_untracked() {
+            return;
+        }
+        let body = json!({"settings":form.get_untracked(),"token":token.get_untracked(),
+            "smtp_password":smtp_password.get_untracked(),"webhook_secret":webhook_secret.get_untracked()});
+        saving.set(true);
+        token.set(String::new());
+        smtp_password.set(String::new());
+        webhook_secret.set(String::new());
+        spawn_local(async move {
+            let result = send_json(Method::POST, "/notifications/settings", Some(body)).await;
+            if let Ok(answer) = &result
+                && let Some(revision) = answer["revision"].as_u64()
+            {
+                // Keep later edits based on our own save, never a background refresh.
+                let _ = form.try_update(|v| v["revision"] = json!(revision));
+            }
+            let _ = status.try_set(result.err().unwrap_or_else(|| t("notice_done").into()));
+            if saving.try_set(false).is_none() {
+                saved.reload();
+            }
+        });
+    };
     let ready = Memo::new(move |_| !form.get().is_null());
     view! {<section class="panel block">
     {saved.notice()}
@@ -286,7 +311,7 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
         fields=&[("prefix","")]/>
     <RouteEditor form ctx saved/>
     <div class="notice-row">
-    <button on:click=move |_|{action("/notifications/settings".into(),json!({"settings":form.get(),"token":token.get(),"smtp_password":smtp_password.get(),"webhook_secret":webhook_secret.get()}),saved,status);token.set(String::new());smtp_password.set(String::new());webhook_secret.set(String::new());}>{t("save")}</button>
+    <button on:click=save disabled=saving>{t("save")}</button>
     // One test button per channel the Hub registers (MOD-17), labelled
     // `notice_test_<channel>`; an older Hub's list is the three of before.
     {move||{let mut channels:Vec<String>=saved.data.get().unwrap_or_default()["channels"].as_array().map(|l|l.iter().filter_map(|c|c.as_str().map(str::to_owned)).collect()).unwrap_or_default();
