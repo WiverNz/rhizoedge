@@ -1594,7 +1594,11 @@ async fn a_killed_hub_process_leaves_its_change_for_the_next_one() {
                 "../../../test/fixtures/protocol/valid/status-with-capabilities.json"
             ))
             .unwrap();
-        rhizo_storage::repo::ingest::persist_status(&db, &envelope, Utc::now().timestamp_millis())
+        // The real Hub process started below runs on the wall clock, so the
+        // status must be as fresh as its clock says; no test clock reaches it.
+        #[allow(clippy::disallowed_methods)]
+        let now = Utc::now().timestamp_millis();
+        rhizo_storage::repo::ingest::persist_status(&db, &envelope, now)
             .await
             .unwrap();
         db.pool().close().await;
