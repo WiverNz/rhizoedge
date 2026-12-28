@@ -571,3 +571,166 @@ async fn a_refused_block_is_not_repeated() {
         .unwrap();
     assert_eq!(last(&api).peripherals, None);
 }
+
+/// Follow-up review P1: a pump permission committed but never handed to the
+/// broker (the Hub stopped between the two) is not delivered by the next
+/// connection; the newest version stays committed and visible as `pending`.
+#[tokio::test]
+async fn a_pending_pump_permission_is_not_restored_after_a_crash() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let row = stored(api.commander.db(), "node-01").await.unwrap();
+    let mut full = base_config(&row, 8);
+    full.pump.enabled = true;
+    sqlx::query("INSERT INTO node_config_versions(node_id,version,payload_json,peripherals,kind,state,created_at) VALUES('node-01',8,?,0,'full','pending',1)")
+        .bind(serde_json::to_string(&full).unwrap())
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
+    assert!(api.transport.published().is_empty());
+    // A version without a pump permission is restored in the same situation.
+    full.pump.enabled = false;
+    sqlx::query(
+        "UPDATE node_config_versions SET payload_json=? WHERE node_id='node-01' AND version=8",
+    )
+    .bind(serde_json::to_string(&full).unwrap())
+    .execute(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    let state: String = sqlx::query_scalar(
+        "SELECT state FROM node_config_versions WHERE node_id='node-01' AND version=8",
+    )
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        state, "enqueued",
+        "the client queue took it; no broker ack is claimed"
+    );
+}
+
+/// Follow-up review P1: the Node's refusal is kept on the version, so it is
+/// not lost when a later status no longer names it (a stop applied since);
+/// a version refused for good is neither repeated by later changes nor
+/// restored, a refusal for now is.
+#[tokio::test]
+async fn a_kept_refusal_outlives_the_status_that_reported_it() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    let v = set_peripherals(&api.commander, "node-01", sht45(), None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let refuse = |reason: &'static str| {
+        sqlx::query("UPDATE nodes SET status_json=json_set(status_json,'$.config_rejected',json(?)) WHERE node_id='node-01'")
+            .bind(format!(r#"{{"config_version":{v},"reason":"{reason}"}}"#))
+    };
+    // For now: refused while watering. Restored, and repeated by a change.
+    refuse("watering").execute(api.db.pool()).await.unwrap();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    // For good: refused for its resources.
+    refuse("resources").execute(api.db.pool()).await.unwrap();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
+    // A stop is applied and the Node's status no longer names the refusal.
+    let stop = stop_pump(&api.commander, "node-01", now).await.unwrap();
+    sqlx::query("UPDATE nodes SET applied_config_version=?,status_json=json_remove(status_json,'$.config_rejected') WHERE node_id='node-01'")
+        .bind(i64::from(stop))
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        last(&api).peripherals,
+        None,
+        "the refused block does not come back"
+    );
+}
+
+/// Follow-up review P1: a block the Node can no longer take (it lists fewer
+/// features now) is not restored word for word, since the Node would refuse it.
+#[tokio::test]
+async fn a_block_the_node_cannot_take_now_is_not_restored() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    let block = PeripheralConfig {
+        rain: Some(true),
+        ..PeripheralConfig::default()
+    };
+    set_peripherals(&api.commander, "node-01", block, None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    sqlx::query("UPDATE nodes SET status_json=json_set(status_json,'$.commands',json('[\"config.peripherals\"]')) WHERE node_id='node-01'")
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
+}
+
+/// Follow-up review P1: a stop waits for at most the change already holding
+/// the Node's lock, not for every change queued before it.
+#[tokio::test]
+async fn a_stop_goes_ahead_of_queued_changes() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    let c = &api.commander;
+    let holder = c.config_lock("node-01").await;
+    let queued: Vec<_> = (0..3)
+        .map(|i| {
+            let c = c.clone();
+            tokio::spawn(async move { set_interval(&c, "node-01", 60 + i, now).await })
+        })
+        .collect();
+    tokio::task::yield_now().await;
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    let stop = {
+        let c = c.clone();
+        tokio::spawn(async move { stop_pump(&c, "node-01", now).await })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    drop(holder);
+    let stop_version = stop.await.unwrap().unwrap();
+    for q in queued {
+        q.await.unwrap().unwrap().unwrap();
+    }
+    let versions: Vec<u32> = api
+        .transport
+        .published()
+        .iter()
+        .map(|p| {
+            Envelope::<NodeConfig>::from_json(&p.payload)
+                .unwrap()
+                .data
+                .config_version
+        })
+        .collect();
+    assert_eq!(
+        versions.first(),
+        Some(&stop_version),
+        "the stop went first: {versions:?}"
+    );
+    assert_eq!(versions.len(), 4);
+}
+
+/// The newest version's state is visible in the Node's view.
+#[tokio::test]
+async fn the_newest_versions_state_is_visible() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    api.transport.fail_next(1);
+    let _ = set_interval(&api.commander, "node-01", 60, now).await;
+    let (_, v) = api.get("/api/v1/hardware/nodes/node-01").await;
+    assert_eq!(v["config"]["newest"]["state"], "pending", "{v}");
+    assert_eq!(v["config"]["newest"]["version"], 8);
+}

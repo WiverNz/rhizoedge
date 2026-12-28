@@ -594,6 +594,22 @@ pub(super) async fn all(state: &ApiState) -> Result<Vec<Value>, sqlx::Error> {
 }
 
 /// One Node as the list describes it, with the commands it lists.
+/// Where a Node's newest configuration version is (MOD-11): `pending` (not
+/// yet handed to the MQTT client), `enqueued` (handed over; the Node's applied
+/// version is the confirmation) or `rejected` with the Node's reason. `null`
+/// before the Hub committed any.
+async fn newest_version(db: &rhizo_storage::HubDb, id: &str) -> Result<Value, sqlx::Error> {
+    let newest: Option<(i64, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT version,kind,state,rejection FROM node_config_versions WHERE node_id=? ORDER BY version DESC LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(db.pool())
+    .await?;
+    Ok(newest.map_or(Value::Null, |(version, kind, st, rejection)| {
+        json!({"version": version, "kind": kind, "state": st, "rejection": rejection})
+    }))
+}
+
 pub(super) async fn one(state: &ApiState, id: &str) -> Result<Option<Value>, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
     let raw = load(&state.db, Some(id)).await?;
@@ -604,6 +620,7 @@ pub(super) async fn one(state: &ApiState, id: &str) -> Result<Option<Value>, sql
     super::components::mark_service(&state.db, &mut node).await?;
     let mut node = node.remove(0);
     node["commands"] = json!(raw.status.as_ref().and_then(|s| s.commands.clone()));
+    node["config"]["newest"] = newest_version(&state.db, id).await?;
     Ok(Some(node))
 }
 
@@ -748,6 +765,10 @@ pub async fn node(State(state): State<ApiState>, Path(id): Path<String>) -> Resp
         .is_err()
     {
         return storage_error();
+    }
+    match newest_version(&state.db, &id).await {
+        Ok(v) => node[0]["config"]["newest"] = v,
+        Err(_) => return storage_error(),
     }
     let mut node = node.remove(0);
     node["as_of"] = json!(timestamp(now));

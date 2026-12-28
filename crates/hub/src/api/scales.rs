@@ -93,6 +93,15 @@ fn gone() -> Response {
     )
 }
 
+/// 409 for a draft series changed by another request meanwhile.
+fn draft_changed() -> Response {
+    error(
+        StatusCode::CONFLICT,
+        "calibration_changed",
+        "the series changed meanwhile; check it again",
+    )
+}
+
 /// The draft calibration of the current unit.
 async fn draft(
     state: &ApiState,
@@ -312,31 +321,36 @@ async fn save_draft(
     key: &str,
     value: Value,
     (module, simulated): (&str, bool),
-) -> Result<(), sqlx::Error> {
+) -> Result<bool, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
     let unit = scale::unit(state.db.pool(), node, component).await?;
-    if let Some((id, mut samples, _)) = draft(state, node, component).await? {
+    if let Some((id, mut samples, raw)) = draft(state, node, component).await? {
         samples[key] = value;
         if key == "zero" {
             // A new zero invalidates a reference taken against the old one.
             samples.as_object_mut().map(|o| o.remove("reference"));
         }
-        sqlx::query(
-            // Never over a calibration accepted meanwhile.
-            "UPDATE component_calibrations SET samples_json=?, updated_at=? WHERE calibration_id=? AND state='draft'",
+        // Only over the series read here, and never over a calibration
+        // accepted meanwhile (review P2): a lost race is reported, not lost.
+        let done = sqlx::query(
+            "UPDATE component_calibrations SET samples_json=?, updated_at=? WHERE calibration_id=? AND state='draft' AND samples_json=?",
         )
         .bind(samples.to_string())
         .bind(now)
         .bind(id)
+        .bind(raw)
         .execute(state.db.pool())
         .await?;
+        if done.rows_affected() != 1 {
+            return Ok(false);
+        }
     } else {
         sqlx::query("INSERT INTO component_calibrations(calibration_id,node_id,component_id,kind,model,unit,source,state,samples_json,created_at,updated_at) VALUES(?,?,?,'scale_factor',?,?,?,'draft',?,?,?)")
             .bind(uuid::Uuid::now_v7().to_string()).bind(node).bind(component).bind(module).bind(unit)
             .bind(if simulated { "simulated" } else { "real" }).bind(json!({ key: value }).to_string()).bind(now).bind(now)
             .execute(state.db.pool()).await?;
     }
-    Ok(())
+    Ok(true)
 }
 
 /// `POST /zero`: the empty platform.
@@ -352,7 +366,7 @@ pub async fn zero(
         Ok(Err(r)) => return r,
         Err(_) => return storage_error(),
     };
-    if save_draft(
+    match save_draft(
         &state,
         &node,
         &component,
@@ -361,9 +375,10 @@ pub async fn zero(
         (&module, simulated),
     )
     .await
-    .is_err()
     {
-        return storage_error();
+        Ok(true) => {}
+        Ok(false) => return draft_changed(),
+        Err(_) => return storage_error(),
     }
     get(State(state), Path((node, component))).await
 }
@@ -413,7 +428,7 @@ pub async fn reference(
         Ok(Err(r)) => return r,
         Err(_) => return storage_error(),
     };
-    if save_draft(
+    match save_draft(
         &state,
         &node,
         &component,
@@ -422,9 +437,10 @@ pub async fn reference(
         (&module, simulated),
     )
     .await
-    .is_err()
     {
-        return storage_error();
+        Ok(true) => {}
+        Ok(false) => return draft_changed(),
+        Err(_) => return storage_error(),
     }
     get(State(state), Path((node, component))).await
 }

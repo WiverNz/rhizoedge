@@ -136,8 +136,18 @@ pub struct Commander {
     config_locks: ConfigLocks,
 }
 
-type ConfigLocks =
-    Arc<std::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>>;
+/// Per Node: its configuration lock, and how many stops wait for it.
+type ConfigLocks = Arc<
+    std::sync::Mutex<
+        std::collections::HashMap<
+            String,
+            (
+                Arc<tokio::sync::Mutex<()>>,
+                Arc<std::sync::atomic::AtomicUsize>,
+            ),
+        >,
+    >,
+>;
 
 impl Commander {
     /// Builds a commander.
@@ -159,18 +169,45 @@ impl Commander {
         }
     }
 
+    fn config_entry(
+        &self,
+        node_id: &str,
+    ) -> (
+        Arc<tokio::sync::Mutex<()>>,
+        Arc<std::sync::atomic::AtomicUsize>,
+    ) {
+        let mut locks = self
+            .config_locks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        locks.entry(node_id.to_owned()).or_default().clone()
+    }
+
     /// Holds this Node's configuration lock until the guard is dropped. Held
-    /// only from reserving a version to publishing it: a database read and
-    /// one publish, so a stop waits at most for one other publish.
+    /// from reserving a version to handing it to the MQTT client (bounded by
+    /// the publish timeout). A stop goes first (review P1): an ordinary
+    /// holder that finds a stop waiting gives the lock back and queues again,
+    /// so a stop waits for at most the change already holding it.
     pub async fn config_lock(&self, node_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
-        let lock = {
-            let mut locks = self
-                .config_locks
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            locks.entry(node_id.to_owned()).or_default().clone()
-        };
-        lock.lock_owned().await
+        let (lock, stops) = self.config_entry(node_id);
+        loop {
+            let held = lock.clone().lock_owned().await;
+            if stops.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+                return held;
+            }
+            drop(held);
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// The configuration lock for a stop: ahead of every ordinary change
+    /// that has not taken the lock yet.
+    pub async fn stop_lock(&self, node_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let (lock, stops) = self.config_entry(node_id);
+        stops.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let held = lock.lock_owned().await;
+        stops.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        held
     }
 
     /// Lets Node cameras upload pictures (PRD 200). Without it every capture

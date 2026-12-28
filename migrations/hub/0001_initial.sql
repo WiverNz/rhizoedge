@@ -852,21 +852,36 @@ CREATE TABLE node_config_history (
 );
 CREATE INDEX idx_node_config_history ON node_config_history(node_id, id);
 -- Every configuration version the Hub committed for a Node, with its exact
--- payload (MOD-11): a version names one payload, never another. `pending`
--- until the broker took it; the latest row of each Node is what a restart or a
--- broker that lost its retained state gets back, word for word. `kind` is
--- `change` (a partial change from the stored intent), `full` (a person's
--- complete configuration) or `stop` (the minimal pump-off message).
+-- payload (MOD-11): a version names one payload, never another. `state` is
+-- `pending` (committed, not yet handed to the MQTT client), `enqueued` (the
+-- client queue took it; no broker acknowledgement is tracked) or `rejected`
+-- (the Node refused it, `rejection` its reason, kept also after the Node
+-- reports later versions). Applied is the Node's own report
+-- (`nodes.applied_config_version`). `kind` is `change` (a partial change
+-- from the stored intent), `full` (a person's complete configuration) or
+-- `stop` (the minimal pump-off message); `plan_revision` the hardware plan
+-- whose block it introduced.
 CREATE TABLE node_config_versions (
     node_id TEXT NOT NULL,
     version INTEGER NOT NULL CHECK (version > 0),
     payload_json TEXT NOT NULL CHECK (json_type(payload_json) = 'object'),
     peripherals INTEGER NOT NULL CHECK (peripherals IN (0, 1)),
     kind TEXT NOT NULL CHECK (kind IN ('change', 'full', 'stop')),
-    state TEXT NOT NULL CHECK (state IN ('pending', 'published')),
+    state TEXT NOT NULL CHECK (state IN ('pending', 'enqueued', 'rejected')),
+    rejection TEXT,
+    plan_revision INTEGER,
     created_at INTEGER NOT NULL,
     PRIMARY KEY (node_id, version)
 );
+-- The refusal a Node reports is kept on the version it refused.
+CREATE TRIGGER nodes_config_rejected AFTER UPDATE OF status_json ON nodes
+WHEN json_extract(NEW.status_json, '$.config_rejected.config_version') IS NOT NULL
+BEGIN
+    UPDATE node_config_versions
+    SET state = 'rejected', rejection = json_extract(NEW.status_json, '$.config_rejected.reason')
+    WHERE node_id = NEW.node_id
+      AND version = json_extract(NEW.status_json, '$.config_rejected.config_version');
+END;
 -- A Node that applied a version carrying a peripherals block has that block.
 CREATE TRIGGER nodes_peripherals_confirmed AFTER UPDATE OF applied_config_version ON nodes
 WHEN NEW.applied_config_version IS NOT NULL

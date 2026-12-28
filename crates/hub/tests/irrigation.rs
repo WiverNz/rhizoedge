@@ -61,6 +61,20 @@ impl Hub {
     /// Starts a Hub on an existing database, which is how a restart is
     /// simulated: the process is new, the durable state is not.
     async fn start_on(broker: &support::TestBroker, db: rhizo_storage::HubDb) -> Self {
+        Self::start_with(broker, db, false).await
+    }
+
+    /// As the Hub binary starts: every connection to the broker puts the
+    /// newest configuration of each Node back (`config_restore`).
+    async fn start_restoring(broker: &support::TestBroker, db: rhizo_storage::HubDb) -> Self {
+        Self::start_with(broker, db, true).await
+    }
+
+    async fn start_with(
+        broker: &support::TestBroker,
+        db: rhizo_storage::HubDb,
+        restoring: bool,
+    ) -> Self {
         db.migrate().await.unwrap();
         let mut options = MqttOptions::new(
             format!("hub-m6-{}", uuid::Uuid::new_v4()),
@@ -75,12 +89,14 @@ impl Hub {
         let (tx, rx) = tokio::sync::mpsc::channel(16);
         let (stop, shutdown) = tokio::sync::watch::channel(false);
         let metrics = Metrics::new().unwrap();
-        let ingress = tokio::spawn(ingress::run(
+        let (connections, mut connected) = tokio::sync::watch::channel(0u64);
+        let ingress = tokio::spawn(ingress::run_signalling(
             client.clone(),
             events,
             tx,
             shutdown.clone(),
             metrics.clone(),
+            restoring.then_some(connections),
         ));
         let clock = Arc::new(TestClock::new(
             Utc.timestamp_millis_opt(1_900_000_000_000)
@@ -95,6 +111,14 @@ impl Hub {
             metrics.clone(),
         )
         .with_pump_nodes(vec!["*".to_owned()]);
+        if restoring {
+            let commander = commander.clone();
+            tokio::spawn(async move {
+                while connected.changed().await.is_ok() {
+                    let _ = rhizo_hub::control::config::restore_retained(&commander).await;
+                }
+            });
+        }
         let pipeline = tokio::spawn(pipeline::run(
             rx,
             db.clone(),
@@ -1142,7 +1166,7 @@ async fn a_committed_configuration_reaches_the_broker_after_a_crash() {
             .fetch_one(db.pool())
             .await
             .unwrap();
-    assert_eq!(state, "published");
+    assert_eq!(state, "enqueued");
     // Clean the retained message off the shared broker.
     rhizo_hub::control::transport::Transport::publish(
         hub.transport.as_ref(),
@@ -1152,4 +1176,135 @@ async fn a_committed_configuration_reaches_the_broker_after_a_crash() {
     )
     .await
     .unwrap();
+}
+
+/// Follow-up review: a Hub process that stopped with a configuration
+/// committed but not on the broker (here its broker refused the publish,
+/// which leaves the same durable state as a crash) and a new process on the
+/// same database file: the connection itself puts the committed version on
+/// the broker, retained; a committed but undelivered pump permission is not.
+#[tokio::test]
+async fn a_new_hub_process_restores_committed_configuration_on_connect() {
+    let Some(broker) = support::broker("config_restore_on_connect").await else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("hub.sqlite");
+    let node = format!(
+        "node-reopen-{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    let other = format!(
+        "node-pump-{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    {
+        // The first process: its transport refuses, so nothing reaches the broker.
+        let db = rhizo_storage::HubDb::connect(&path).await.unwrap();
+        db.migrate().await.unwrap();
+        for id in [&node, &other] {
+            sqlx::query("INSERT INTO nodes(node_id,created_at,desired_config_version,applied_config_version) VALUES(?,1,0,4)")
+                .bind(id)
+                .execute(db.pool())
+                .await
+                .unwrap();
+        }
+        let transport = Arc::new(rhizo_hub::control::transport::RecordingTransport::default());
+        transport.fail_next(10);
+        let clock = Arc::new(TestClock::new(
+            Utc.timestamp_millis_opt(1_900_000_000_000)
+                .single()
+                .unwrap(),
+        ));
+        let commander = Commander::new(
+            db.clone(),
+            clock.clone(),
+            transport,
+            Metrics::new().unwrap(),
+        )
+        .with_pump_nodes(vec!["*".to_owned()]);
+        assert!(
+            rhizo_hub::control::config::set_interval(&commander, &node, 90, clock.now())
+                .await
+                .is_err()
+        );
+        let pump = serde_json::json!({
+            "config_version": 5, "telemetry_interval_seconds": 300,
+            "pump": {"ml_per_second": 8.0, "enabled": true},
+            "tank": {"min_percent": 15.0},
+            "sensors": {"soil": true, "weight": false, "tank": true, "leak": true},
+        });
+        sqlx::query("INSERT INTO node_config_versions(node_id,version,payload_json,peripherals,kind,state,created_at) VALUES(?,5,?,0,'full','pending',1)")
+            .bind(&other)
+            .bind(pump.to_string())
+            .execute(db.pool())
+            .await
+            .unwrap();
+        db.close().await;
+    }
+    let db = rhizo_storage::HubDb::connect(&path).await.unwrap();
+    let hub = Hub::start_restoring(&broker, db.clone()).await;
+    // No call here: the connection itself restores.
+    let reopened = db.clone();
+    let id = node.clone();
+    assert!(
+        eventually_async(Duration::from_secs(10), move || {
+            let db = reopened.clone();
+            let id = id.clone();
+            async move {
+                sqlx::query_scalar::<_, String>(
+                    "SELECT state FROM node_config_versions WHERE node_id=? AND version=5",
+                )
+                .bind(&id)
+                .fetch_optional(db.pool())
+                .await
+                .ok()
+                .flatten()
+                .as_deref()
+                    == Some("enqueued")
+            }
+        })
+        .await,
+        "the connection restored the committed version"
+    );
+    // A Node subscribing now gets it from the broker, retained.
+    let mut late = broker
+        .hub_subscriber(
+            &format!("reopen-watch-{}", uuid::Uuid::new_v4()),
+            "rhizo/v1/nodes/+/config",
+        )
+        .await;
+    let wanted = node.clone();
+    let restored = late
+        .next_matching(support::RECEIVE_TIMEOUT, move |m| {
+            m.retain && m.topic.contains(&wanted)
+        })
+        .await
+        .expect("the committed version is retained on the broker");
+    assert_eq!(restored.json()["data"]["config_version"], 5);
+    assert_eq!(restored.json()["data"]["telemetry_interval_seconds"], 90);
+    let unwanted = other.clone();
+    assert!(
+        late.next_matching(Duration::from_secs(2), move |m| m.topic.contains(&unwanted))
+            .await
+            .is_none(),
+        "an undelivered pump permission is not delivered by a reconnection"
+    );
+    let pump_state: String =
+        sqlx::query_scalar("SELECT state FROM node_config_versions WHERE node_id=? AND version=5")
+            .bind(&other)
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+    assert_eq!(pump_state, "pending");
+    for id in [&node, &other] {
+        rhizo_hub::control::transport::Transport::publish(
+            hub.transport.as_ref(),
+            format!("rhizo/v1/nodes/{id}/config"),
+            Vec::new(),
+            true,
+        )
+        .await
+        .unwrap();
+    }
 }

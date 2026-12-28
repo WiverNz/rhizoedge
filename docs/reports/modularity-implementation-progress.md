@@ -12,30 +12,53 @@ this file.
 
 ## Status
 
-Revised 2026-12-28 after an external review: "Done" now means the audit item's acceptance
-criteria are met, "Pilot" that one representative slice meets them and the pattern is ready to
-extend, "Partly" that criteria remain open (listed in each section and under "Next").
+Revised again after the follow-up review of 2026-12-28. "Done" means the audit item's
+acceptance criteria are met, "Pilot" that one representative slice meets them, "Partly" that
+criteria remain open (listed in the item's section and under "Next"). Count: 4 done, 2 pilots,
+12 partly.
 
 | ID | Priority | State | Summary |
 | --- | --- | --- | --- |
 | MOD-01 | P0 | Done | Explicit, exhaustive control role per measurement kind |
-| MOD-02 | P0 | Partly | Resolved driver key in plan checks and in the form; no browser test of a changed row yet |
-| MOD-03 | P1 | Done | Atomic acceptance, and only of the previewed draft and series |
-| MOD-04 | P1 | Done | Configuration matrix, extended by the review's stop, full `PUT`, crash and rejection cases |
+| MOD-02 | P0 | Partly | Driver key in plan checks and the form; no browser test of a changed row |
+| MOD-03 | P1 | Partly | Previewed-draft acceptance; draft edits revision-aware, their race not tested |
+| MOD-04 | P1 | Partly | Matrix extended; no queue-saturation or Hub-plus-simulator dose test yet |
 | MOD-05 | P1 | Done | Measurement metadata and generic UI |
 | MOD-06 | P1 | Partly | Load cells and calculator profiles from the Hub; energy profile CHECK remains |
-| MOD-07 | P1 | Done | Registry parity; composed blocks fitted to the Node's current features |
+| MOD-07 | P1 | Partly | Registry parity; blocks fitted to features, plan confirmation by content |
 | MOD-08 | P1 | Pilot | Scale routes feature-owned; exposure matrix for all routes |
 | MOD-09 | P1 | Pilot | Seven feature catalogs; shared prefixes remain in the language files |
 | MOD-10 | P1 | Partly | SHT45, VEML7700, HUSB238 as rows; INA260 and SEN0641 remain |
-| MOD-11 | P1 | Done | Versioned configuration lifecycle: immutable versions, minimal stop, restoration |
-| MOD-12 | P1 | Partly | Shared preview incl. gauges; gauge parameters not modelled by the simulator |
-| MOD-13 | P1 | Partly | Domain scale math, `components/` split; no typed hardware service layer yet |
+| MOD-11 | P1 | Partly | Versioned lifecycle; no broker acknowledgement, RP2350 stop latency open |
+| MOD-12 | P1 | Partly | Shared preview incl. gauges; gauge parameters not modelled |
+| MOD-13 | P1 | Partly | Domain scale math, `components/` split; no typed hardware service layer |
 | MOD-14 | P1 | Done | Decision recorded; migration strategy applies from the first external release |
 | MOD-15 | P1 | Partly | One address table, device sections; page code not feature-owned |
 | MOD-16 | P1 | Partly | Rule declaration, power rules in their module; other rules central |
 | MOD-17 | P2 | Partly | Channel registry for routing and tests; workers and settings per channel |
 | MOD-18 | P2 | Partly | Scenario split, board and reference checks, change impact; CI and walkthroughs open |
+
+## Follow-up review of 2026-12-28
+
+A second review of `2c7b312` and `1eddb00`. Each finding was checked against the code.
+
+| Finding | Verdict | Fix | Tests |
+| --- | --- | --- | --- |
+| P1 Unconfirmed pump permission restored after a crash | Real | `not_restored()`: a version enabling the pump is restored only once the Node reports it applied that version (and only while the pump is released) | `a_pending_pump_permission_is_not_restored_after_a_crash`; `lost_retained_state_triggers_republication` (not restored before the Node applied it, word for word after); broker test `a_new_hub_process_restores_committed_configuration_on_connect` (a pending pump permission stays `pending` and undelivered after a new process connects) |
+| P1 Enqueue taken for broker acknowledgement | Real (rumqttc 0.25.1 `publish().await` returns when the request is queued; it exposes no packet id to match a `PubAck`) | States renamed honestly: `pending` → `enqueued` → `rejected`; applied is the Node's own report; recovery and the pump rule use the Node's applied version, not the queue | `a_pending_pump_permission_is_not_restored_after_a_crash` checks `enqueued` |
+| P1 Plan confirmed after its block was cut down | Real | Reconciliation compares content: the newest applied block-carrying version must hold every field of the block the plan's own version sent (`covers`) | `a_cut_down_block_does_not_confirm_the_plan`, `covers_compares_every_field_the_plan_set` |
+| P1 Rejections replayed, lost after a stop | Real | Trigger `nodes_config_rejected` keeps the Node's refusal on the version (`state = 'rejected'`, `rejection`); `pending_block` and restoration read it, so a later status that no longer names it does not bring it back; `watering` and `too_often` are refusals for now and are repeated; restoration also skips a block the Node can no longer take; a discarded plan's pending block is no longer repeated (`forget_pending_peripherals`) | `a_kept_refusal_outlives_the_status_that_reported_it`, `a_block_the_node_cannot_take_now_is_not_restored` |
+| P1 Reconciliation overwrites a newer plan | Real | The plan row is written only over the revision and sent version read, with its history in the same transaction; a lost race reads the plan again; `rollback` returns the inner conflict; service marks are written after the configuration commit | `a_stale_reconciliation_does_not_overwrite_a_newer_plan` |
+| P1 MQTT back-pressure; stop behind queued changes | Real (the event loop awaited `subscribe_many` on the queue it drains; the FIFO lock had no bound for a stop) | `resubscribe()` uses `try_subscribe_many` and hands a full queue to a task, so polling never waits; each configuration publish waits at most 5 s for queue room (then stays `pending`); `Commander::stop_lock`: an ordinary holder that finds a stop waiting gives the lock back, so a stop waits for at most the change holding it | `a_stop_goes_ahead_of_queued_changes` (fails without the priority: versions 8-11 in arrival order) |
+| P2 Calibration draft edits lose races | Real | Draft updates write only over the series read (`samples_json` compared) and answer 409 `calibration_changed` when they lose | by inspection only: the race cannot be injected deterministically in SQLite |
+| RP2350 stop latency | Real, pre-existing | Not changed: on ESP32 the MQTT callback disarms a running pump at once (`ARMING.received`); on RP2350 nothing calls `received` and `drive` blocks between steps, so a stop takes effect after the run ends (bounded by the Node's run limit and guards). Needs an RP2350 run-loop change and hardware verification | - |
+| Progress overstated | Agreed | Table above | - |
+
+Also: the Node view (`GET /hardware/nodes/{id}`) shows `config.newest` (version, kind, state,
+rejection), so a pending or refused configuration is visible.
+
+Not done: a Hub plus simulator test that holds a dose open (needs a test pause in the
+simulator's dose path), a reconnect test with a saturated client queue, the RP2350 change.
 
 ## Review of 2026-12-28
 
@@ -511,21 +534,20 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
 | 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
 | 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
+| 2026-12-28 | Follow-up review fixes | Hub nextest 592, `check.py standard`, broker suite `irrigation` in WSL with `RHIZO_REQUIRE_BROKER=1` | all passed; standard 5 ok; broker 10 passed |
+| 2026-12-28 | Follow-up review fixes | bench backup `hub.sqlite.20261228T002810Z.bak`, rehearsal (`node_config_versions` +2 columns, trigger `nodes_config_rejected`; 167,775 rows unchanged), apply, deploy | all images `ok` |
 | 2026-12-28 | Review fixes | Hub nextest, Node App, simulator, storage, `check.py standard`, broker suite `irrigation` in WSL with `RHIZO_REQUIRE_BROKER=1` | all passed; standard 16 ok; broker 9 passed |
 | 2026-12-28 | Review fixes | bench backup `hub.sqlite.20261227T235842Z.bak`, rehearsal (`nodes` +1 column, `node_config_versions`, trigger; 166,621 rows unchanged), apply, deploy | all images `ok`, Hub healthy |
 | 2026-12-27 | MOD-06, MOD-07 | `cargo nextest run -p rhizo-hub`, `-p rhizo-board-resources`, node-app `--test board_resources`, UI wasm check | 572, 21, 6 passed; wasm check clean |
 
 ## Next
 
-In the review's recommended order:
-
-1. MOD-02, MOD-12: browser test of changing a Component's model; simulator gauge parameters.
-2. MOD-13: a typed hardware service (`hardware/identity`, `validation`, `diff`,
-   `reconciliation`) behind `api/components/`, resolving each model once per operation.
-3. MOD-10: INA260 (several instances, configure step, identity) and SEN0641 (Modbus) need
-   their own row types; MOD-06: energy profile CHECK.
-4. MOD-15 to MOD-17: page code, alert rules and providers owned by their features.
-5. MOD-18: CI selection from board metadata, walkthrough consistency, a follow-up
-   change-locality measurement with `scripts/change-impact.py`.
+1. RP2350: act on a disabling configuration during a run (as `ARMING.received` does on
+   ESP32), with a hardware check of stop latency.
+2. MOD-04: a deterministic Hub plus simulator test with a dose held open, and a reconnect
+   with a saturated client queue.
+3. MOD-02, MOD-12: browser test of changing a Component's model; simulator gauge parameters.
+4. MOD-13: a typed hardware service behind `api/components/`.
+5. MOD-10, MOD-06, MOD-15 to MOD-18 as listed in their sections.
 
 Not run: hardware, flashing, physical verification.
