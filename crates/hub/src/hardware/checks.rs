@@ -1,10 +1,18 @@
 //! Plan checks before anything is sent: models, buses, limits, pins, addresses, the board table, the NAU7802 excitation and fuel gauges.
-#![allow(clippy::wildcard_imports)]
-use super::*;
+#![allow(missing_docs)]
+use crate::api::catalog;
+use crate::hardware::board::{board_table, group_pins, resource_check};
+use crate::hardware::models::{battery_profile, key, model, module_facts};
+use crate::hardware::observed::{observed_ids, remote};
+use crate::hardware::plan::{Plan, Wanted};
+use rhizo_board_resources::models;
+use rhizo_storage::HubDb;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// The I2C addresses a model may have, and the one it has when none is given,
 /// from the table the firmware and the simulator share.
-pub(super) fn i2c_addresses(model: &str) -> Option<(&'static [u8], u8)> {
+pub(crate) fn i2c_addresses(model: &str) -> Option<(&'static [u8], u8)> {
     match models::spec(model)?.need {
         models::Need::I2c { allowed, default } => Some((allowed, default)),
         _ => None,
@@ -12,16 +20,16 @@ pub(super) fn i2c_addresses(model: &str) -> Option<(&'static [u8], u8)> {
 }
 
 /// How many of a model one Node can have.
-pub(super) fn limit(model: &str) -> Option<usize> {
+pub(crate) fn limit(model: &str) -> Option<usize> {
     models::spec(model)?.max_per_node.map(usize::from)
 }
 
-pub(super) fn issue(severity: &str, code: &str, component: Option<&str>, detail: Value) -> Value {
+pub(crate) fn issue(severity: &str, code: &str, component: Option<&str>, detail: Value) -> Value {
     json!({"severity": severity, "code": code, "component_id": component, "detail": detail})
 }
 
 /// Checks a plan against the board, the drivers, addresses, pins and limits.
-pub(super) async fn check(
+pub(crate) async fn check(
     db: &HubDb,
     plan: &Plan,
     node: &Value,
@@ -288,7 +296,7 @@ pub(super) async fn check(
 /// A gauge and its battery, before anything is sent (ADR-036): what the
 /// domain refuses blocks the plan, what needs a bench check warns. A module
 /// whose board charges is checked against the battery's limits too.
-pub(super) fn gauge_issues(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<Value>) {
+pub(crate) fn gauge_issues(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<Value>) {
     for w in plan.components.iter().filter(|w| w.enabled) {
         // An owner's model linked to a gauge driver has the driver's facts,
         // as in the block sent to the Node (MOD-02).
@@ -348,7 +356,7 @@ pub(super) fn gauge_issues(plan: &Plan, keys: &[(String, String)], issues: &mut 
 /// with two load cells their current must stay within 10 mA, and a cell
 /// with a rated minimum excitation must get it. A bridge whose resistance is
 /// neither published nor measured blocks a second channel until measured.
-pub(super) fn excitation(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<Value>) {
+pub(crate) fn excitation(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<Value>) {
     let chans: Vec<&Wanted> = plan
         .components
         .iter()
@@ -403,4 +411,9 @@ pub(super) fn excitation(plan: &Plan, keys: &[(String, String)], issues: &mut Ve
         )),
         Some(_) => {}
     }
+}
+
+/// Whether any issue is an error, which stops a plan from being sent.
+pub(crate) fn blocks(issues: &[Value]) -> bool {
+    issues.iter().any(|i| i["severity"] == "error")
 }

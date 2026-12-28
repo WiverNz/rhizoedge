@@ -541,6 +541,13 @@ a plan with errors (422) and publishes nothing; it sends only monitoring
 peripherals, to a Node that lists `config.peripherals`, with the pump off.
 Only sensors can be taken out of service.
 
+`apply`, `rollback` and `discard` take `{"revision": n}`, the plan revision the
+request was made against (0 when no plan is stored); a plan saved since answers
+409 `plan_changed` with the current revision, and nothing is sent or changed.
+A `rollback` to the setup the Node reports withdraws an unapplied hardware change
+as `discard` does: its versions are superseded and a newer version without it
+replaces the retained message.
+
 ### 2.9 CORS
 
 Disabled by default. `RHIZO_HUB__API__CORS_ALLOWED_ORIGINS` enables specific

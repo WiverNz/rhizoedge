@@ -1,13 +1,19 @@
 //! From what is there to what is wanted: pairing, the changes and how each travels, and what the Node can confirm.
-#![allow(clippy::wildcard_imports)]
-use super::*;
+#![allow(missing_docs)]
+use crate::hardware::models::{key, keys_of, model, remote_class};
+use crate::hardware::observed::Remote;
+use crate::hardware::plan::{Plan, Wanted};
+use crate::hardware::usb::provision;
+use rhizo_board_resources::models;
+use rhizo_storage::HubDb;
+use serde_json::{Value, json};
 
 /// Pairs each wanted Component with one that is there: the same id, or else
 /// one of the same model that nothing else claimed. A Node chooses the ids of
 /// what is provisioned over USB, so a new one may arrive under another id.
 /// The model compares by its resolved driver key, which is what a Node
 /// reports, so an owner's linked model pairs with it (MOD-02).
-pub(super) fn pair<'a>(
+pub(crate) fn pair<'a>(
     plan: &'a Plan,
     there: &'a Plan,
     keys: &[(String, String)],
@@ -46,7 +52,7 @@ pub(super) fn pair<'a>(
 }
 
 /// What has to happen to get from what is there to what is wanted, and how.
-pub(super) async fn changes(
+pub(crate) async fn changes(
     db: &HubDb,
     plan: &Plan,
     there: &Plan,
@@ -144,7 +150,7 @@ pub(super) async fn changes(
 
 /// What the Node can confirm of a plan: the wanted setup without the changes
 /// that still need USB or new firmware, which keep what is there.
-pub(super) fn reachable(desired: &Plan, there: &Plan, pending: &[Value]) -> Plan {
+pub(crate) fn reachable(desired: &Plan, there: &Plan, pending: &[Value]) -> Plan {
     let waits =
         |c: &&Value| c["how"] == "usb" || c["how"] == "firmware" || c["how"] == "firmware_update";
     let mut out: Vec<Wanted> = desired

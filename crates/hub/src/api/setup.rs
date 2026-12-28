@@ -60,7 +60,7 @@ fn board_json(b: &boards::Board) -> Value {
             .map(|u| format!("{u:?}"))
             .collect();
         json!({
-            "name": g.name, "always": always, "pins": components::group_pins(b, g.name),
+            "name": g.name, "always": always, "pins": crate::hardware::board::group_pins(b, g.name),
             "units": other, "i2c_addresses": g.i2c_addresses,
         })
     };
@@ -382,14 +382,14 @@ pub async fn suggest(
     let mut plan = Plan { components: list };
     let mut keys = Vec::new();
     for w in &plan.components {
-        match components::model_key(&state.db, &w.model).await {
+        match crate::hardware::models::model_key(&state.db, &w.model).await {
             Ok(k) => keys.push((w.id.clone(), k)),
             Err(_) => return storage_error(),
         }
     }
     let mut notes: Vec<Value> = Vec::new();
-    if let Some(table) = components::board_table(&node) {
-        let checked = components::resource_check(table, &plan, &keys, true);
+    if let Some(table) = crate::hardware::board::board_table(&node) {
+        let checked = crate::hardware::board::resource_check(table, &plan, &keys, true);
         for p in &checked.placements {
             if let Some(w) = plan
                 .components
@@ -549,16 +549,16 @@ pub async fn wiring(
     let Ok(plan) = components::desired(&state, &id, &node).await else {
         return storage_error();
     };
-    let Ok(placements) = components::placements(&state.db, &plan, &node).await else {
+    let Ok(placements) = crate::hardware::board::placements(&state.db, &plan, &node).await else {
         return storage_error();
     };
-    let table = components::board_table(&node);
+    let table = crate::hardware::board::board_table(&node);
     let mut steps = Vec::new();
     let mut extra: Vec<String> = Vec::new();
     let mut generic: Vec<String> = Vec::new();
     let mut warnings: Vec<Value> = Vec::new();
     for w in plan.components.iter().filter(|w| w.enabled) {
-        let Ok(key) = components::model_key(&state.db, &w.model).await else {
+        let Ok(key) = crate::hardware::models::model_key(&state.db, &w.model).await else {
             return storage_error();
         };
         let entry = catalog::known(&key).map(|(_, e)| e);

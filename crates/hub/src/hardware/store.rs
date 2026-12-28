@@ -95,6 +95,26 @@ pub async fn record(
     plan: Option<&Plan>,
     detail: Option<&str>,
 ) -> Result<(), sqlx::Error> {
+    let mut conn = db.pool().acquire().await?;
+    record_on(&mut conn, node, at, event, revision, version, plan, detail).await
+}
+
+/// [`record`] on a connection: a transaction's, so the entry is stored with
+/// the change it describes or not at all.
+///
+/// # Errors
+/// Storage failures.
+#[allow(clippy::too_many_arguments, reason = "one history row")]
+pub async fn record_on(
+    conn: &mut sqlx::SqliteConnection,
+    node: &str,
+    at: i64,
+    event: &str,
+    revision: Option<i64>,
+    version: Option<i64>,
+    plan: Option<&Plan>,
+    detail: Option<&str>,
+) -> Result<(), sqlx::Error> {
     sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,?,?,?,?,?)")
         .bind(node)
         .bind(at)
@@ -103,13 +123,207 @@ pub async fn record(
         .bind(version)
         .bind(plan.map(Plan::text))
         .bind(detail)
-        .execute(db.pool())
+        .execute(&mut *conn)
         .await?;
     sqlx::query("DELETE FROM node_config_history WHERE node_id=?1 AND id NOT IN (SELECT id FROM node_config_history WHERE node_id=?1 ORDER BY id DESC LIMIT 200)")
         .bind(node)
-        .execute(db.pool())
+        .execute(&mut *conn)
         .await?;
     Ok(())
+}
+
+/// Makes `plan` the desired plan over `expected` and records `event`, on a
+/// transaction's connection. Returns whether the plan still stood at
+/// `expected` (else nothing is written).
+///
+/// # Errors
+/// Storage failures.
+pub async fn write_desired(
+    conn: &mut sqlx::SqliteConnection,
+    node: &str,
+    expected: i64,
+    plan: &Plan,
+    event: &str,
+    at: i64,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query(
+        "UPDATE node_component_plans SET revision=revision+1,desired_json=?,desired_at=? WHERE node_id=? AND revision=?",
+    )
+    .bind(plan.text())
+    .bind(at)
+    .bind(node)
+    .bind(expected)
+    .execute(&mut *conn)
+    .await?;
+    if done.rows_affected() != 1 {
+        return Ok(false);
+    }
+    record_on(
+        conn,
+        node,
+        at,
+        event,
+        Some(expected + 1),
+        None,
+        Some(plan),
+        None,
+    )
+    .await?;
+    Ok(true)
+}
+
+// ---------------------------------------- written with a configuration
+
+/// A discarded hardware plan, written in the transaction that withdraws its
+/// change (fourth review P1): the plan wanted becomes `desired_json`, only
+/// over the revision the request read, and the sent version, payload, block,
+/// time and problem of the withdrawn plan are cleared.
+#[derive(Clone, Copy, Debug)]
+pub struct PlanDiscard<'a> {
+    /// The plan revision the discard read.
+    pub revision: i64,
+    /// The plan wanted after the discard (what the Node reports).
+    pub desired_json: &'a str,
+    /// The history event: `discarded`, or `rollback` for a rollback to the
+    /// setup the Node reports.
+    pub event: &'a str,
+}
+
+/// Writes a discard into the plan and its history inside `tx`. Returns
+/// whether the plan still stood at the discard's revision (else nothing is
+/// written).
+///
+/// # Errors
+/// Storage failures.
+pub async fn write_discard(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    node_id: &str,
+    discard: PlanDiscard<'_>,
+    version: Option<i64>,
+    at: i64,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query("UPDATE node_component_plans SET revision=revision+1,desired_json=?,desired_at=?,sent_version=NULL,sent_json=NULL,sent_block_json=NULL,sent_at=NULL,problem=NULL WHERE node_id=? AND revision=?")
+        .bind(discard.desired_json)
+        .bind(at)
+        .bind(node_id)
+        .bind(discard.revision)
+        .execute(&mut **tx)
+        .await?;
+    if done.rows_affected() != 1 {
+        return Ok(false);
+    }
+    sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,?,?,?,?,NULL)")
+        .bind(node_id)
+        .bind(at)
+        .bind(discard.event)
+        .bind(discard.revision + 1)
+        .bind(version)
+        .bind(discard.desired_json)
+        .execute(&mut **tx)
+        .await?;
+    Ok(true)
+}
+
+/// The hardware plan a configuration carries, recorded with its version in
+/// the same transaction (MOD-11): `revision` must still be the plan's.
+pub struct PlanSent<'a> {
+    /// The plan revision the block was built from.
+    pub revision: i64,
+    /// What the Node can confirm of the plan, as `sent_json`.
+    pub sent_json: &'a str,
+    /// The Hub-side in-service changes of the same plan, written in the same
+    /// transaction (fourth review P1): either the hardware change and these
+    /// marks are both stored, or neither, whatever the broker does after.
+    pub service: &'a [ServiceMark],
+    /// A rollback's plan (fifth review P1-04): it becomes the desired plan
+    /// over `revision` in the same transaction, recorded as `rollback`, and
+    /// the block is recorded as sent under the revision after it.
+    pub desired: Option<&'a Plan>,
+}
+
+/// One Hub-side in-service change of a plan: a sensor taken out of service
+/// or put back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServiceMark {
+    /// The Component.
+    pub component_id: String,
+    /// In service after the change.
+    pub in_service: bool,
+}
+
+/// Writes in-service marks on `conn` (a transaction's connection).
+///
+/// # Errors
+/// Storage failures.
+pub async fn write_service(
+    conn: &mut sqlx::SqliteConnection,
+    node_id: &str,
+    marks: &[ServiceMark],
+    at: i64,
+) -> Result<(), sqlx::Error> {
+    for mark in marks {
+        if mark.in_service {
+            sqlx::query("DELETE FROM component_service WHERE node_id=? AND component_id=?")
+                .bind(node_id)
+                .bind(&mark.component_id)
+                .execute(&mut *conn)
+                .await?;
+        } else {
+            sqlx::query("INSERT OR IGNORE INTO component_service(node_id,component_id,since,source) VALUES(?,?,?,'plan')")
+                .bind(node_id)
+                .bind(&mark.component_id)
+                .bind(at)
+                .execute(&mut *conn)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+/// Records `plan` as sent with `version` (its `block`, what the Node is to
+/// confirm) inside `tx`, with its history and service marks; a rollback's
+/// plan becomes the desired plan first. Returns whether the plan still stood
+/// at its revision (else the caller rolls the transaction back).
+///
+/// # Errors
+/// Storage failures.
+pub async fn write_sent(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    node_id: &str,
+    plan: &PlanSent<'_>,
+    version: i64,
+    block: Option<String>,
+    at: i64,
+) -> Result<bool, sqlx::Error> {
+    let mut sent_revision = plan.revision;
+    if let Some(wanted) = plan.desired {
+        if !write_desired(tx, node_id, plan.revision, wanted, "rollback", at).await? {
+            return Ok(false);
+        }
+        sent_revision += 1;
+    }
+    let done = sqlx::query("UPDATE node_component_plans SET sent_version=?,sent_json=?,sent_at=?,problem=NULL,sent_block_json=? WHERE node_id=? AND revision=?")
+        .bind(version)
+        .bind(plan.sent_json)
+        .bind(at)
+        .bind(block)
+        .bind(node_id)
+        .bind(sent_revision)
+        .execute(&mut **tx)
+        .await?;
+    if done.rows_affected() != 1 {
+        return Ok(false);
+    }
+    sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,'sent',?,?,?,NULL)")
+        .bind(node_id)
+        .bind(at)
+        .bind(sent_revision)
+        .bind(version)
+        .bind(plan.sent_json)
+        .execute(&mut **tx)
+        .await?;
+    write_service(tx, node_id, plan.service, at).await?;
+    Ok(true)
 }
 
 /// Saves `plan` as the desired plan, only over `revision` when given and
@@ -126,8 +340,15 @@ pub async fn save(
     (event, detail): (&str, Option<&str>),
     now: i64,
 ) -> Result<Result<i64, Changed>, sqlx::Error> {
-    let current = stored(db, node_id).await?;
-    let now_rev = current.as_ref().map_or(0, |s| s.revision);
+    // One transaction (fifth review P2-04): the plan and its history entry
+    // are stored together or not at all.
+    let mut tx = db.pool().begin().await?;
+    let now_rev: i64 =
+        sqlx::query_scalar("SELECT revision FROM node_component_plans WHERE node_id=?")
+            .bind(node_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .unwrap_or(0);
     if revision.is_some_and(|r| r != now_rev) {
         return Ok(Err(Changed { revision: now_rev }));
     }
@@ -143,13 +364,13 @@ pub async fn save(
     .bind(plan.text())
     .bind(now)
     .bind(now_rev)
-    .execute(db.pool())
+    .execute(&mut *tx)
     .await?;
     if done.rows_affected() != 1 {
         return Ok(Err(Changed { revision: now_rev }));
     }
-    record(
-        db,
+    record_on(
+        &mut tx,
         node_id,
         now,
         event,
@@ -159,6 +380,7 @@ pub async fn save(
         detail,
     )
     .await?;
+    tx.commit().await?;
     Ok(Ok(now_rev + 1))
 }
 

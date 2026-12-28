@@ -1532,6 +1532,7 @@ dependencies = [
  "rhizo-build-info",
  "rhizo-mqtt-contract",
  "rhizo-policy",
+ "rust-mqtt",
  "serde",
  "serde_json",
  "uuid",

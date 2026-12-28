@@ -39,46 +39,126 @@ pub const MAX_INTERVAL_SECONDS: u32 = 3_600;
 /// is accepted for a custom profile.
 pub const SUGGESTED_INTERVALS: [u32; 6] = [10, 60, 300, 900, 1_800, 3_600];
 
-/// A named power profile.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Profile {
-    /// Always connected, a reading every 10 s. Development and diagnosis.
-    Performance,
-    /// Always connected, a reading every minute.
-    Balanced,
-    /// Deep sleep, a wake every 15 minutes.
-    Eco,
-    /// Deep sleep, a wake every hour.
-    UltraLowPower,
-    /// Deep sleep, the interval set by the energy state inside owner bounds.
-    Adaptive,
-    /// The owner's own settings.
-    Custom,
+/// One named power profile: its stored id and its built-in settings (`None`
+/// for the owner's own). A new preset is one row of [`PRESETS`] (MOD-06):
+/// the id, its settings, and its labels in the interface's catalog; the
+/// schema stores any id and the API admits only these.
+#[derive(Clone, Copy, Debug)]
+pub struct Preset {
+    /// The stored name, also the wire and label key.
+    pub id: &'static str,
+    /// The settings it stands for; `None` for [`Profile::Custom`].
+    pub settings: Option<Settings>,
+}
+
+const fn always_on(interval: u32) -> Option<Settings> {
+    Some(Settings {
+        measure_interval_seconds: interval,
+        transmit_interval_seconds: interval,
+        sleep: SleepKind::None,
+        awake_budget_seconds: 30,
+        sensor_warmup_ms: 0,
+        actuators_allowed: true,
+        adaptive: None,
+    })
+}
+
+const fn deep(interval: u32, budget: u32, adaptive: Option<AdaptiveBounds>) -> Option<Settings> {
+    Some(Settings {
+        measure_interval_seconds: interval,
+        transmit_interval_seconds: interval,
+        sleep: SleepKind::Deep,
+        awake_budget_seconds: budget,
+        sensor_warmup_ms: 2_000,
+        actuators_allowed: false,
+        adaptive,
+    })
 }
 
 /// Every profile, in the order the interface lists them.
-pub const PROFILES: [Profile; 6] = [
-    Profile::Performance,
-    Profile::Balanced,
-    Profile::Eco,
-    Profile::UltraLowPower,
-    Profile::Adaptive,
-    Profile::Custom,
+pub const PRESETS: [Preset; 6] = [
+    // Always connected, a reading every 10 s. Development and diagnosis.
+    Preset {
+        id: "performance",
+        settings: always_on(10),
+    },
+    // Always connected, a reading every minute.
+    Preset {
+        id: "balanced",
+        settings: always_on(60),
+    },
+    // Deep sleep, a wake every 15 minutes.
+    Preset {
+        id: "eco",
+        settings: deep(900, 30, None),
+    },
+    // Deep sleep, a wake every hour.
+    Preset {
+        id: "ultra_low_power",
+        settings: deep(3_600, 20, None),
+    },
+    // Deep sleep, the interval set by the energy state inside owner bounds.
+    Preset {
+        id: "adaptive",
+        settings: deep(
+            900,
+            30,
+            Some(AdaptiveBounds {
+                min_interval_seconds: 300,
+                max_interval_seconds: 3_600,
+            }),
+        ),
+    },
+    // The owner's own settings.
+    Preset {
+        id: "custom",
+        settings: None,
+    },
 ];
 
+/// A named power profile: one row of [`PRESETS`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub struct Profile(u8);
+
+#[allow(non_upper_case_globals, reason = "read like the profiles they name")]
 impl Profile {
+    /// `performance`.
+    pub const Performance: Self = Self(0);
+    /// `balanced`.
+    pub const Balanced: Self = Self(1);
+    /// `eco`.
+    pub const Eco: Self = Self(2);
+    /// `ultra_low_power`.
+    pub const UltraLowPower: Self = Self(3);
+    /// `adaptive`.
+    pub const Adaptive: Self = Self(4);
+    /// `custom`: the owner's own settings.
+    pub const Custom: Self = Self(5);
+}
+
+/// Every profile, in the order the interface lists them.
+pub const PROFILES: [Profile; PRESETS.len()] = {
+    let mut all = [Profile(0); PRESETS.len()];
+    let mut i = 0;
+    while i < all.len() {
+        #[allow(clippy::cast_possible_truncation, reason = "a handful of rows")]
+        {
+            all[i] = Profile(i as u8);
+        }
+        i += 1;
+    }
+    all
+};
+
+impl Profile {
+    const fn row(self) -> &'static Preset {
+        &PRESETS[self.0 as usize]
+    }
+
     /// The stored name.
     #[must_use]
     pub const fn id(self) -> &'static str {
-        match self {
-            Self::Performance => "performance",
-            Self::Balanced => "balanced",
-            Self::Eco => "eco",
-            Self::UltraLowPower => "ultra_low_power",
-            Self::Adaptive => "adaptive",
-            Self::Custom => "custom",
-        }
+        self.row().id
     }
 
     /// The profile a stored name names, if any.
@@ -89,40 +169,22 @@ impl Profile {
 
     /// The built-in settings. `None` for [`Profile::Custom`].
     #[must_use]
-    pub fn preset(self) -> Option<Settings> {
-        let always_on = |interval: u32| Settings {
-            measure_interval_seconds: interval,
-            transmit_interval_seconds: interval,
-            sleep: SleepKind::None,
-            awake_budget_seconds: 30,
-            sensor_warmup_ms: 0,
-            actuators_allowed: true,
-            adaptive: None,
-        };
-        let deep = |interval: u32, budget: u32| Settings {
-            measure_interval_seconds: interval,
-            transmit_interval_seconds: interval,
-            sleep: SleepKind::Deep,
-            awake_budget_seconds: budget,
-            sensor_warmup_ms: 2_000,
-            actuators_allowed: false,
-            adaptive: None,
-        };
-        match self {
-            Self::Performance => Some(always_on(10)),
-            Self::Balanced => Some(always_on(60)),
-            Self::Eco => Some(deep(900, 30)),
-            Self::UltraLowPower => Some(deep(3_600, 20)),
-            Self::Adaptive => {
-                let mut s = deep(900, 30);
-                s.adaptive = Some(AdaptiveBounds {
-                    min_interval_seconds: 300,
-                    max_interval_seconds: 3_600,
-                });
-                Some(s)
-            }
-            Self::Custom => None,
-        }
+    pub const fn preset(self) -> Option<Settings> {
+        self.row().settings
+    }
+}
+
+impl Serialize for Profile {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.id())
+    }
+}
+
+impl<'de> Deserialize<'de> for Profile {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(d)?;
+        Self::parse(&raw)
+            .ok_or_else(|| serde::de::Error::custom(format!("unknown power profile `{raw}`")))
     }
 }
 
@@ -1250,6 +1312,32 @@ mod tests {
             low_load_verified: verified,
             ..Source::default()
         }
+    }
+
+    /// MOD-06: a preset is one row. Its id is unique, round-trips through
+    /// serde as the stored name, and has its label in the interface's energy
+    /// catalog; the schema stores any id (no list to keep in step).
+    #[test]
+    fn a_preset_is_one_row_with_its_label() {
+        let catalog: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../ui/rhizo-ui/src/locales/features/energy.json"
+        ))
+        .unwrap();
+        let mut seen = std::collections::HashSet::new();
+        for p in PROFILES {
+            assert!(seen.insert(p.id()), "{} twice", p.id());
+            let json = serde_json::to_string(&p).unwrap();
+            assert_eq!(json, format!("\"{}\"", p.id()));
+            assert_eq!(serde_json::from_str::<Profile>(&json).unwrap(), p);
+            assert!(
+                catalog.get(format!("en_p_{}", p.id())).is_some(),
+                "no label for {}",
+                p.id()
+            );
+        }
+        assert!(serde_json::from_str::<Profile>("\"turbo\"").is_err());
+        assert_eq!(Profile::Custom.preset(), None);
+        assert_eq!(PROFILES.len(), PRESETS.len());
     }
 
     #[test]

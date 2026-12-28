@@ -202,101 +202,27 @@ pub enum Intent<'a> {
     Withdraw(&'a NodeConfig, Option<PlanDiscard<'a>>),
 }
 
-/// A discarded hardware plan, written in the transaction that withdraws its
-/// change (fourth review P1): the plan wanted becomes `desired_json`, only
-/// over the revision the request read, and the sent version, payload, block,
-/// time and problem of the withdrawn plan are cleared.
-#[derive(Clone, Copy, Debug)]
-pub struct PlanDiscard<'a> {
-    /// The plan revision the discard read.
-    pub revision: i64,
-    /// The plan wanted after the discard (what the Node reports).
-    pub desired_json: &'a str,
-}
+pub use crate::hardware::store::{PlanDiscard, PlanSent, ServiceMark, write_service};
 
-/// Writes a discard into the plan and its history inside `tx`.
-async fn write_discard(
+/// [`crate::hardware::store::write_discard`], a plan changed meanwhile as a
+/// conflict.
+async fn withdrawn(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     node_id: &str,
     discard: PlanDiscard<'_>,
     version: Option<i64>,
     at: i64,
 ) -> Result<(), HubError> {
-    let done = sqlx::query("UPDATE node_component_plans SET revision=revision+1,desired_json=?,desired_at=?,sent_version=NULL,sent_json=NULL,sent_block_json=NULL,sent_at=NULL,problem=NULL WHERE node_id=? AND revision=?")
-        .bind(discard.desired_json)
-        .bind(at)
-        .bind(node_id)
-        .bind(discard.revision)
-        .execute(&mut **tx)
+    if crate::hardware::store::write_discard(tx, node_id, discard, version, at)
         .await
-        .map_err(db_error)?;
-    if done.rows_affected() != 1 {
-        return Err(HubError::Conflict(format!(
+        .map_err(db_error)?
+    {
+        Ok(())
+    } else {
+        Err(HubError::Conflict(format!(
             "the plan of `{node_id}` changed meanwhile"
-        )));
+        )))
     }
-    sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,'discarded',?,?,?,NULL)")
-        .bind(node_id)
-        .bind(at)
-        .bind(discard.revision + 1)
-        .bind(version)
-        .bind(discard.desired_json)
-        .execute(&mut **tx)
-        .await
-        .map_err(db_error)?;
-    Ok(())
-}
-
-/// The hardware plan a configuration carries, recorded with its version in
-/// the same transaction (MOD-11): `revision` must still be the plan's.
-pub struct PlanSent<'a> {
-    /// The plan revision the block was built from.
-    pub revision: i64,
-    /// What the Node can confirm of the plan, as `sent_json`.
-    pub sent_json: &'a str,
-    /// The Hub-side in-service changes of the same plan, written in the same
-    /// transaction (fourth review P1): either the hardware change and these
-    /// marks are both stored, or neither, whatever the broker does after.
-    pub service: &'a [ServiceMark],
-}
-
-/// One Hub-side in-service change of a plan: a sensor taken out of service
-/// or put back.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ServiceMark {
-    /// The Component.
-    pub component_id: String,
-    /// In service after the change.
-    pub in_service: bool,
-}
-
-/// Writes in-service marks on `conn` (a transaction's connection).
-///
-/// # Errors
-/// Storage failures.
-pub async fn write_service(
-    conn: &mut sqlx::SqliteConnection,
-    node_id: &str,
-    marks: &[ServiceMark],
-    at: i64,
-) -> Result<(), sqlx::Error> {
-    for mark in marks {
-        if mark.in_service {
-            sqlx::query("DELETE FROM component_service WHERE node_id=? AND component_id=?")
-                .bind(node_id)
-                .bind(&mark.component_id)
-                .execute(&mut *conn)
-                .await?;
-        } else {
-            sqlx::query("INSERT OR IGNORE INTO component_service(node_id,component_id,since,source) VALUES(?,?,?,'plan')")
-                .bind(node_id)
-                .bind(&mark.component_id)
-                .bind(at)
-                .execute(&mut *conn)
-                .await?;
-        }
-    }
-    Ok(())
 }
 
 fn db_error(e: sqlx::Error) -> HubError {
@@ -422,10 +348,7 @@ pub async fn commit(
     if withdraw {
         // Every version that carried the withdrawn change and the Node has
         // not applied is never published again.
-        sqlx::query("UPDATE node_config_versions SET state='superseded' WHERE node_id=? AND peripherals=1 AND state IN ('pending','enqueued','rejected') AND version>coalesce((SELECT peripherals_confirmed_version FROM nodes WHERE node_id=?),0)")
-            .bind(node_id)
-            .bind(node_id)
-            .execute(&mut *tx)
+        super::versions::withdraw(&mut tx, node_id)
             .await
             .map_err(db_error)?;
     }
@@ -446,19 +369,18 @@ pub async fn commit(
     .await
     .map_err(db_error)?;
     // The first retry comes one delay after the commit, not at the next pass.
-    sqlx::query("INSERT INTO node_config_versions(node_id,version,payload_json,peripherals,kind,state,plan_revision,created_at,next_attempt_at) VALUES(?,?,?,?,?,'pending',?,?,?+?)")
-        .bind(node_id)
-        .bind(version)
-        .bind(&data)
-        .bind(i64::from(config.peripherals.is_some()))
-        .bind(kind.as_str())
-        .bind(plan.as_ref().map(|p| p.revision))
-        .bind(at)
-        .bind(at)
-        .bind(super::lifecycle::retry_delay(0))
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
+    super::versions::commit(
+        &mut tx,
+        node_id,
+        version,
+        &data,
+        config.peripherals.is_some(),
+        kind.as_str(),
+        plan.as_ref().map(|p| p.revision),
+        at,
+    )
+    .await
+    .map_err(db_error)?;
     // The last 50 versions of each Node are kept, and always the versions an
     // unresolved plan or the confirmation still refers to: evidence is never
     // pruned while something depends on it.
@@ -478,36 +400,17 @@ pub async fn commit(
             .map(|p| serde_json::to_string(&p))
             .transpose()
             .map_err(|e| HubError::Decode(e.to_string()))?;
-        let done = sqlx::query("UPDATE node_component_plans SET sent_version=?,sent_json=?,sent_at=?,problem=NULL,sent_block_json=? WHERE node_id=? AND revision=?")
-            .bind(version)
-            .bind(plan.sent_json)
-            .bind(at)
-            .bind(block)
-            .bind(node_id)
-            .bind(plan.revision)
-            .execute(&mut *tx)
+        if !crate::hardware::store::write_sent(&mut tx, node_id, plan, version, block, at)
             .await
-            .map_err(db_error)?;
-        if done.rows_affected() != 1 {
+            .map_err(db_error)?
+        {
             return Err(HubError::Conflict(format!(
                 "the plan of `{node_id}` changed meanwhile"
             )));
         }
-        sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,'sent',?,?,?,NULL)")
-            .bind(node_id)
-            .bind(at)
-            .bind(plan.revision)
-            .bind(version)
-            .bind(plan.sent_json)
-            .execute(&mut *tx)
-            .await
-            .map_err(db_error)?;
-        write_service(&mut tx, node_id, plan.service, at)
-            .await
-            .map_err(db_error)?;
     }
     if let Some(discard) = discard {
-        write_discard(&mut tx, node_id, discard, Some(version), at).await?;
+        withdrawn(&mut tx, node_id, discard, Some(version), at).await?;
     }
     tx.commit().await.map_err(db_error)?;
 
@@ -515,10 +418,7 @@ pub async fn commit(
         if config.pump.enabled {
             // Taken back: a pump permission is never delivered later.
             let mut tx = pool.begin().await.map_err(db_error)?;
-            sqlx::query("DELETE FROM node_config_versions WHERE node_id=? AND version=?")
-                .bind(node_id)
-                .bind(version)
-                .execute(&mut *tx)
+            super::versions::take_back(&mut tx, node_id, version)
                 .await
                 .map_err(db_error)?;
             sqlx::query("UPDATE nodes SET desired_config_version=?,telemetry_interval_seconds=?,desired_config_json=?,peripherals_sent_version=? WHERE node_id=? AND desired_config_version=?")
@@ -554,14 +454,11 @@ pub async fn commit(
 /// Best effort: a version left `pending` is only published once more, word
 /// for word. A version the Node refused meanwhile stays `rejected`.
 async fn mark_enqueued(commander: &Commander, node_id: &str, version: i64) {
-    let marked = sqlx::query(
-        "UPDATE node_config_versions SET state='enqueued' WHERE node_id=? AND version=? AND state='pending'",
-    )
-    .bind(node_id)
-    .bind(version)
-    .execute(commander.db().pool())
-    .await;
-    if let Err(e) = marked {
+    let marked = async {
+        let mut conn = commander.db().pool().acquire().await?;
+        super::versions::enqueue(&mut conn, node_id, version).await
+    };
+    if let Err(e) = marked.await {
         tracing::warn!(node_id = %node_id, error = %e, "configuration version not marked published");
     }
 }
@@ -891,7 +788,7 @@ pub async fn discard_plan(
         });
     if !pending {
         let mut tx = commander.db().pool().begin().await.map_err(db_error)?;
-        write_discard(&mut tx, node_id, discard, None, now.timestamp_millis()).await?;
+        withdrawn(&mut tx, node_id, discard, None, now.timestamp_millis()).await?;
         tx.commit().await.map_err(db_error)?;
         return Ok(None);
     }
@@ -1030,21 +927,17 @@ async fn resend_newest(
     // not overwritten: `mark_enqueued` moves only `pending`. A connection is
     // a try as well, so reconnecting does not get around the budget. Putting
     // back a version the Node applied is no try and changes nothing.
-    if lifecycle::is_attempt(newest, applied) {
-        let claimed = sqlx::query("UPDATE node_config_versions SET state='pending',attempts=attempts+1,next_attempt_at=? WHERE node_id=? AND version=? AND state=? AND attempts=?")
-            .bind(now + lifecycle::retry_delay(attempts + 1))
-            .bind(node_id)
-            .bind(version)
-            .bind(newest.state.as_str())
-            .bind(attempts)
-            .execute(commander.db().pool())
-            .await
-            .map_err(db_error)?;
-        if claimed.rows_affected() != 1 {
-            // Changed since it was read (the Node reported, another try):
-            // the next pass decides on what is there then.
-            return Ok(false);
+    if lifecycle::is_attempt(newest, applied)
+        && !{
+            let mut conn = commander.db().pool().acquire().await.map_err(db_error)?;
+            super::versions::claim(&mut conn, node_id, newest, attempts, now)
+                .await
+                .map_err(db_error)?
         }
+    {
+        // Changed since it was read (the Node reported, another try): the
+        // next pass decides on what is there then.
+        return Ok(false);
     }
     let (node, payload) = envelope(node_id, &config)?;
     match put(commander, node, payload).await {

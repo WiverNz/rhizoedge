@@ -79,7 +79,7 @@ def plan_with(component):
     components = [c for c in plan["desired"]["components"] if c["id"] != "gauge-0"] + [component]
     code, body = call(API + "nodes/node-01/components/plan", {"components": components}, "PUT")
     assert code == 200, body
-    code, body = call(API + "nodes/node-01/components/plan/apply", {})
+    code, body = call(API + "nodes/node-01/components/plan/apply", {"revision": body["revision"]})
     assert code in (200, 202), body
 
 

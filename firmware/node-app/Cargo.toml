@@ -33,6 +33,9 @@ std = ["serde/std", "serde_json/std"]
 # the provisioning word and the persisted ledger. Off in images without a
 # camera, which then carry none of it.
 camera = []
+# The stop on receipt wired into rust-mqtt (`stepped::receipt`), for the
+# RP2350 image, which speaks MQTT through rust-mqtt.
+mqtt = ["dep:rust-mqtt"]
 
 [dependencies]
 rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
@@ -42,11 +45,13 @@ serde = { version = "1.0.229", default-features = false, features = ["derive", "
 serde_json = { version = "1.0.151", default-features = false, features = ["alloc"] }
 embedded-graphics = { version = "=0.8.2", default-features = false }
 uuid = { version = "1.25.0", default-features = false, features = ["serde"] }
+rust-mqtt = { version = "0.6.0", default-features = false, features = ["v5", "alloc"], optional = true }
 
 [dev-dependencies]
 proptest = "1.11.0"
 node-simulator = { path = "../../crates/node-simulator" }
 clap = { version = "4.6.6", features = ["derive", "env"] }
+embedded-io-async = "0.7.0"
 
 [lints.rust]
 unsafe_code = "deny"

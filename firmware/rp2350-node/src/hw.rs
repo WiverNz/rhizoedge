@@ -247,6 +247,28 @@ impl ServoPump {
     }
 }
 
+impl rhizo_node_app::stepped::SteppedPump for ServoPump {
+    type Run = ServoRun;
+    fn begin(&mut self, dose: &rhizo_node_app::command::WaterDose) -> Result<ServoRun, PumpError> {
+        ServoPump::begin(self, dose)
+    }
+    fn step(&mut self, run: &mut ServoRun) -> Step {
+        ServoPump::step(self, run)
+    }
+    fn end(&mut self, outcome: Result<u32, PumpError>) -> Result<u32, PumpError> {
+        let outcome = ServoPump::end(self, outcome);
+        self.off();
+        outcome
+    }
+    /// A run dropped before its end: output stopped, the ordinary watchdog
+    /// again, and the pump faulted until the next boot.
+    fn abort(&mut self) {
+        self.off();
+        let _ = ServoPump::end(self, Err(PumpError::Faulted));
+        log::error!("dose dropped before its end: pump stopped");
+    }
+}
+
 impl Pump for ServoPump {
     fn run_for(&mut self, ms: u32) -> Result<u32, PumpError> {
         let mut run = self.open(ms)?;

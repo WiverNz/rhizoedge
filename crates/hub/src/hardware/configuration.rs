@@ -1,10 +1,14 @@
 //! A plan as the `peripherals` block of a retained `node.config`.
-#![allow(clippy::wildcard_imports)]
-use super::*;
+#![allow(missing_docs)]
+use crate::hardware::models::{battery_profile, key, module_facts};
+use crate::hardware::observed::{kit_address, soil_address};
+use crate::hardware::plan::{Plan, Wanted};
+use rhizo_mqtt_contract::payload::PeripheralConfig;
+use serde_json::Value;
 
 /// The `battery_gauge` block for a gauge Component, from its module and its
 /// battery. `None` when the model is no gauge.
-pub(super) fn gauge_block(
+pub(crate) fn gauge_block(
     w: &Wanted,
     key: &str,
 ) -> Option<rhizo_mqtt_contract::payload::GaugeConfig> {
@@ -29,7 +33,7 @@ pub(super) fn gauge_block(
 /// rest only for a Node with `config.hardware`, and each only when a pending
 /// change concerns it, so a part the Hub knows less about than the Node keeps
 /// what the Node has. `Err` names a soil probe without a known address.
-pub(super) fn peripherals(
+pub(crate) fn peripherals(
     plan: &Plan,
     keys: &[(String, String)],
     pending: &[Value],

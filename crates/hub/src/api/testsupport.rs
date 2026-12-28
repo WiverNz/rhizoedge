@@ -115,6 +115,19 @@ impl TestApi {
             .await
     }
 
+    /// `POST {plan}/{action}` (apply, rollback, discard) against the plan's
+    /// revision as it stands, as a page that has just loaded it would.
+    pub async fn plan_action(&self, plan: &str, action: &str) -> (StatusCode, serde_json::Value) {
+        let (_, view) = self.get(plan).await;
+        let revision = view["revision"].as_i64().unwrap_or(0);
+        self.json(
+            "POST",
+            &format!("{plan}/{action}"),
+            serde_json::json!({"revision": revision}),
+        )
+        .await
+    }
+
     pub async fn json(
         &self,
         method: &str,

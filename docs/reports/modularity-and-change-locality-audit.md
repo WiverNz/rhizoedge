@@ -439,7 +439,7 @@ There are existing safeguards. Hub `api/setup_tests.rs` compares remote support 
 
 [Owner-defined models](../../crates/hub/src/api/custom.rs) can reference an existing built-in driver through `driver_model`. [Component resolution](../../crates/hub/src/api/components/mod.rs) already implements it. Compatible owner-defined models may require **zero repository changes**. Recording a model alone cannot install a driver or establish actual compatibility.
 
-There is a concrete discrepancy. Resource and configuration paths use resolved keys, including the NAU7802 channel-B exception. [`excitation()`](../../crates/hub/src/api/components/checks.rs) filters enabled entries by `w.model == "nau7802"`. That comparison can exclude an owner-defined model linked to the same driver. The code mismatch is confirmed. Whether an accepted plan reaches the inconsistent path must be tested through the API. Review `pair`, `changes`, `touched` and UI `owner.rs` for the same distinction.
+There is a concrete discrepancy. Resource and configuration paths use resolved keys, including the NAU7802 channel-B exception. [`excitation()`](../../crates/hub/src/hardware/checks.rs) filters enabled entries by `w.model == "nau7802"`. That comparison can exclude an owner-defined model linked to the same driver. The code mismatch is confirmed. Whether an accepted plan reaches the inconsistent path must be tested through the API. Review `pair`, `changes`, `touched` and UI `owner.rs` for the same distinction.
 
 | Entity | Responsibility |
 | --- | --- |

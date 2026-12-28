@@ -155,21 +155,42 @@ the shared `node-app` code.
 ### Stopping a dose on the Pico (2026-12-28)
 
 A dose no longer blocks the executor. The run is the shared
-`pump_run::Drive` state machine, stepped with async waits at most
-`POLL_MS` (10 ms) apart, while the MQTT session is read alongside
-(`node-app/src/stepped.rs`, used by `run_water` in `rp2350-node/src/node.rs`).
-A configuration for this Node that disables the pump disarms on receipt, as
-the ESP image's receive callback does, and the next step stops the pump
-without the end-of-dose hold. Every other message waits in `DEFERRED` and is
-handled after the dose, so a water command received meanwhile never overlaps
-it; `start_water` also refuses a dose while one is in flight. While a run is
-open only the run feeds the watchdog (`RUN_OPEN`, 500 ms run guard); a read
-that stalls or fails never delays a step (the run goes on alone, and the
-session reconnects after the result is ledgered); a dose dropped before its
-end stops the output and stays in flight until recovery reports it
-interrupted. Host tests: `pump_run` (every state, the step-wise drive equal
-to the loop) and `stepped` (stop mid-run, stalled and failed reader, other
-Node's or enabling configuration, disarmed start, cancellation).
+`pump_run::Drive` state machine behind `stepped::run_dose`
+(`node-app/src/stepped.rs`, used by `run_water` in `rp2350-node/src/node.rs`),
+stepped with async waits at most `POLL_MS` (10 ms) apart while the MQTT session
+is read alongside. How a stop gets through, part by part:
+
+1. **Receipt.** rust-mqtt acknowledges a QoS 1 publication (PUBACK, then a TCP
+   flush) before it returns it. The client's `ack_manually_when` hook runs on
+   the decoded publication before that, so a configuration for this Node that
+   disables the pump disarms there (`stepped::receipt::gate`; it only ever
+   disarms, and acknowledgements stay automatic). A stalled PUBACK or flush
+   cannot hold a stop back. esp-mqtt on ESP32 delivers before it acknowledges
+   too.
+2. **To the output.** The wait in progress ends as soon as the pump is
+   disarmed, so the step that stops the output runs in the same executor turn
+   as the receipt, without the end-of-dose hold. The reader yields after every
+   packet, so continuous traffic cannot starve the run.
+3. **On the wire.** The PWM compare changes at once, and the servo driver
+   sees the stop pulse from the next 50 Hz frame: up to 20 ms more.
+
+Parts 1 and 2 are host-tested with a fake clock and with the real rust-mqtt
+client on a socket whose writes never complete; nothing here is a measured
+figure. Every other message waits, bounded (`Backlog`: 16 messages, 16 KiB),
+in `DEFERRED` and is handled after the dose, oldest first, so a water command
+received meanwhile never overlaps it; `start_water` also refuses a dose while
+one is in flight. A full backlog refuses the message and the session
+reconnects after the dose (the broker sends the retained configuration again;
+a refused command gets no result and expires at the Hub). While a run is open
+only the run feeds the watchdog (`RUN_OPEN`, 500 ms run guard), which is also
+what bounds a run whose steps stop coming; a read that stalls or fails never
+delays a step (the session reconnects after the result is ledgered); a dose
+dropped before its end stops the output through `run_dose`'s guard and stays in
+flight until recovery reports it interrupted. Host tests: `pump_run` (every
+state; the drive call for call against the loop it replaced) and `stepped`
+(stop in the same turn, a stop whose PUBACK cannot leave, continuous traffic,
+stalled and failed reader, other Node's or enabling configuration, disarmed
+start, cancellation through the real guard, the bounded backlog).
 
 **Hardware verification pending** (not flashed; nothing was measured):
 
@@ -181,8 +202,13 @@ Node's or enabling configuration, disarmed start, cancellation).
    first stop pulse (1500 us) on CH1.
 3. Pass: the pulses change to stop within 100 ms of the stop reaching the
    Node, and the result is `completed` with about a quarter of the volume.
+   Record the software part (receipt to output change, from a GPIO toggled
+   in the gate and one toggled at the output change) apart from the physical
+   part (to the first stop pulse on CH1).
 4. Repeat with the broker stopped mid-dose (the run must end at its time),
-   and with the Node's Wi-Fi blocked mid-dose (the same); the watchdog must
+   with the Node's Wi-Fi blocked mid-dose (the same), and with the broker
+   publishing to the Node continuously during the dose (the run ends at its
+   time and a stop inside the traffic still passes step 3); the watchdog must
    not reset during a normal dose, and must reset within 500 ms if the run's
    steps are stopped on purpose (a test build that skips the step loop).
 5. Record the figures in `docs/reports/` before calling the stop verified.

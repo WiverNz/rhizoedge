@@ -69,7 +69,7 @@ async fn the_board_table_refuses_what_the_node_would_refuse() {
         "{:?}",
         codes(&plan)
     );
-    let (status, _) = api.json("POST", &format!("{PLAN}/apply"), json!({})).await;
+    let (status, _) = api.plan_action(PLAN, "apply").await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(api.transport.published().is_empty(), "nothing is sent");
 
@@ -132,7 +132,7 @@ async fn a_refusal_of_the_node_shows_as_rejected_with_its_reason() {
     list.push(json!({"id": "air-0", "model": "sht45"}));
     let plan = put(&api, Value::Array(list)).await;
     assert_eq!(plan["status"], "pending");
-    let (status, plan) = api.json("POST", &format!("{PLAN}/apply"), json!({})).await;
+    let (status, plan) = api.plan_action(PLAN, "apply").await;
     assert_eq!(status, StatusCode::OK, "{plan}");
     assert_eq!(plan["status"], "applying");
     let version = plan["sent"]["config_version"].as_i64().unwrap();
@@ -166,7 +166,7 @@ async fn nothing_is_sent_while_a_dose_is_open_and_a_plan_comes_back_from_history
         .execute(api.db.pool())
         .await
         .unwrap();
-    let (status, body) = api.json("POST", &format!("{PLAN}/apply"), json!({})).await;
+    let (status, body) = api.plan_action(PLAN, "apply").await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(body["error"]["code"], "watering_in_progress", "{body}");
     assert!(api.transport.published().is_empty());
@@ -223,7 +223,7 @@ async fn an_expected_node_gets_a_plan_and_a_wiring_guide_before_it_connects() {
         )
         .await;
     assert_eq!(status, StatusCode::OK);
-    let (status, body) = api.json("POST", &format!("{plan}/apply"), json!({})).await;
+    let (status, body) = api.plan_action(plan, "apply").await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(body["error"]["code"], "node_not_connected");
     let (_, guide) = api.get(&format!("{plan}/wiring")).await;

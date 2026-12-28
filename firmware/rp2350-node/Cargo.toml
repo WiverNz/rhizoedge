@@ -26,7 +26,7 @@ publish = false
 board-pico2w = []
 
 [dependencies]
-rhizo-node-app = { path = "../node-app", default-features = false, features = ["camera"] }
+rhizo-node-app = { path = "../node-app", default-features = false, features = ["camera", "mqtt"] }
 rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
 rhizo-policy = { path = "../../crates/policy", default-features = false }
 rhizo-firmware = { path = "../../crates/firmware", default-features = false }

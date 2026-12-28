@@ -1372,6 +1372,97 @@ async fn a_full_client_queue_does_not_stop_resubscription() {
     assert!(arrived, "subscribed despite the full queue");
 }
 
+/// Whether a Node's status published now reaches the Hub's loop.
+async fn status_arrives(
+    node: &rumqttc::AsyncClient,
+    rx: &mut tokio::sync::mpsc::Receiver<ingress::Inbound>,
+) -> bool {
+    for _ in 0..100 {
+        support::publish(node, "rhizo/v1/nodes/node-01/status", "{}", false).await;
+        if let Ok(Some(m)) = tokio::time::timeout(Duration::from_millis(200), rx.recv()).await
+            && m.topic == "rhizo/v1/nodes/node-01/status"
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// MOD-04 (fifth review): the same after a connection that was up and then
+/// lost. A second client takes over the Hub's client id, which drops the
+/// Hub's connection (clean session: its subscriptions go with it); while it
+/// is down its queue is filled; after the reconnect a Node's status reaches
+/// the Hub again, so it subscribed again despite the full queue.
+#[tokio::test]
+async fn a_full_client_queue_after_a_lost_connection_does_not_stop_resubscription() {
+    let Some(broker) = support::broker("full_queue_after_lost_connection").await else {
+        return;
+    };
+    let id = format!("hub-lost-{}", uuid::Uuid::new_v4());
+    let mut options = MqttOptions::new(&id, &broker.host, broker.port);
+    options.set_clean_session(true);
+    options.set_credentials(&broker.hub_username, &broker.hub_password);
+    let (client, events) = ingress::connect(options, 2);
+    let filler = client.clone();
+    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+    let (_stop, shutdown) = tokio::sync::watch::channel(false);
+    let ingress = tokio::spawn(ingress::run(
+        client,
+        events,
+        tx,
+        shutdown,
+        Metrics::new().unwrap(),
+    ));
+    let node = support::Subscriber::connect(
+        &broker,
+        &format!("lost-node-{}", uuid::Uuid::new_v4()),
+        "node-01",
+        &broker.node_password("node-01"),
+        "rhizo/v1/nodes/node-01/config",
+    )
+    .await;
+    assert!(
+        status_arrives(&node.client(), &mut rx).await,
+        "subscribed at first"
+    );
+    // Take the client id over: the broker drops the Hub's connection.
+    let mut thief_options = MqttOptions::new(&id, &broker.host, broker.port);
+    thief_options.set_clean_session(true);
+    thief_options.set_credentials(&broker.hub_username, &broker.hub_password);
+    let (thief, mut thief_loop) = rumqttc::AsyncClient::new(thief_options, 10);
+    loop {
+        if let rumqttc::Event::Incoming(rumqttc::Incoming::ConnAck(_)) =
+            thief_loop.poll().await.unwrap()
+        {
+            break;
+        }
+    }
+    // While the Hub's loop waits to reconnect, nothing drains its queue.
+    let mut full = false;
+    for _ in 0..300 {
+        if filler
+            .try_publish(
+                "rhizo/v1/hub/fill",
+                rumqttc::QoS::AtMostOnce,
+                false,
+                vec![0u8],
+            )
+            .is_err()
+        {
+            full = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(full, "the queue filled while the connection was lost");
+    thief.disconnect().await.unwrap();
+    let _ = tokio::time::timeout(Duration::from_secs(1), thief_loop.poll()).await;
+    while rx.try_recv().is_ok() {}
+    let arrived = status_arrives(&node.client(), &mut rx).await;
+    ingress.abort();
+    assert!(arrived, "subscribed again after the lost connection");
+}
+
 /// Review P0, end to end with a simulated Node: a hardware change sent while
 /// a dose is open is refused by the Node (`watering`); the stop that follows
 /// carries no hardware change and is applied; once the dose is over, the next

@@ -1033,10 +1033,10 @@ mod gauge_tests;
 
 #[cfg(test)]
 mod profile_parity {
-    /// MOD-06: the schema admits exactly the profiles the domain defines, so
-    /// a profile added on one side only fails here, not at an owner's save.
+    /// MOD-06: the schema keeps no list of profiles (a new preset is one
+    /// domain row); the API is what admits only the domain's.
     #[tokio::test]
-    async fn the_schema_admits_exactly_the_domain_profiles() {
+    async fn the_schema_stores_any_profile_and_the_api_only_known_ones() {
         let api = crate::api::testsupport::TestApi::start().await;
         let insert = |id: &str| {
             sqlx::query(
@@ -1052,6 +1052,7 @@ mod profile_parity {
                 p.id()
             );
         }
-        assert!(insert("turbo").execute(api.db.pool()).await.is_err());
+        assert!(insert("turbo").execute(api.db.pool()).await.is_ok());
+        assert!(rhizo_domain::energy::Profile::parse("turbo").is_none());
     }
 }

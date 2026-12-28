@@ -45,12 +45,12 @@ static BY_KEY: LazyLock<HashMap<&str, HashMap<&str, &Value>>> = LazyLock::new(||
 });
 
 /// The entry of a `board` or a `model`.
-pub(super) fn entry(key: &str, id: Option<&str>) -> Option<&'static Value> {
+pub(crate) fn entry(key: &str, id: Option<&str>) -> Option<&'static Value> {
     BY_KEY.get(key)?.get(id?).copied()
 }
 
 /// An entry of the built-in catalog by its id, with its kind.
-pub(super) fn known(id: &str) -> Option<(&'static str, &'static Value)> {
+pub(crate) fn known(id: &str) -> Option<(&'static str, &'static Value)> {
     shown()
         .find(|(_, name, _)| *name == id)
         .map(|(kind, _, e)| (kind, e))

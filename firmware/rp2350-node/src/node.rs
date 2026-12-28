@@ -42,12 +42,13 @@ use rhizo_node_app::lights::LightBank;
 use rhizo_node_app::persist::{BootIdentity, PersistedState};
 use rhizo_node_app::ports::{I2cBus, NvsStore, Pump};
 use rhizo_node_app::sensors::{SharedBus, SoilAdapters};
+use rhizo_node_app::stepped::Backlog;
 use rhizo_node_app::telemetry::TelemetryRing;
 use rhizo_node_app::{config, identity, telemetry};
 use rust_mqtt::Bytes;
 use rust_mqtt::buffer::AllocBuffer;
 use rust_mqtt::client::Client;
-use rust_mqtt::client::event::Event;
+use rust_mqtt::client::event::{Event, Publish};
 use rust_mqtt::client::options::{
     ConnectOptions, PublicationOptions, SubscriptionOptions, TopicReference, WillOptions,
 };
@@ -393,12 +394,23 @@ static ACKED: embassy_sync::blocking_mutex::Mutex<
     core::cell::RefCell<Vec<u16>>,
 > = embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(Vec::new()));
 
-/// Messages that arrived while an update streamed, for the session loop to
-/// handle after it: only a cancel is acted on during the download.
+/// Messages that arrived while a dose ran or an update streamed, for the
+/// session loop to handle after it, oldest first: only a cancel is acted on
+/// during the download, and a stop disarmed on receipt already. Bounded
+/// (`Backlog`): past it a message is refused and the session reconnects.
 static DEFERRED: embassy_sync::blocking_mutex::Mutex<
     embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
-    core::cell::RefCell<Vec<Inbound>>,
-> = embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(Vec::new()));
+    core::cell::RefCell<Backlog<Inbound>>,
+> = embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(Backlog::new()));
+
+/// Keeps a message for the session loop; a refusal is reported by the next
+/// take.
+fn defer(message: Inbound) {
+    let size = message.topic.len() + message.payload.len();
+    if !DEFERRED.lock(|d| d.borrow_mut().push(message, size)) {
+        log::warn!("deferred messages full: one refused, the session reconnects");
+    }
+}
 
 fn take_acked() -> Vec<u16> {
     ACKED.lock(|a| core::mem::take(&mut *a.borrow_mut()))
@@ -491,8 +503,15 @@ pub async fn session(
     let will_topic = Topic::Status(node.node_id.clone()).as_string();
     let will_payload =
         rhizo_node_app::will::last_will_payload(&node.node_id, node.identity, &mut node.rng);
+    // A stop disarms as it is decoded, before its PUBACK is sent and
+    // flushed: a stalled acknowledgement cannot hold it back.
+    let own = node.node_id.clone();
+    let on_receipt = |publish: &Publish<'_, 0, 0>| {
+        rhizo_node_app::stepped::receipt::gate(&ARMING, &own, publish)
+    };
     let mut buffer = AllocBuffer;
     let mut client: Mqtt<'_, '_> = Client::new(&mut buffer);
+    client.ack_manually_when(&on_receipt);
     let mut options = ConnectOptions::new()
         .clean_start()
         .keep_alive(KeepAlive::Seconds(
@@ -599,10 +618,18 @@ pub async fn session(
             node.wake.acknowledged(u32::from(id), now_mono);
         }
 
-        inbox.extend(DEFERRED.lock(|d| core::mem::take(&mut *d.borrow_mut())));
-        for message in core::mem::take(&mut inbox) {
+        // What waited during a dose or a download first, then what came
+        // since: arrival order.
+        let (mut messages, refused) = DEFERRED.lock(|d| d.borrow_mut().take());
+        messages.append(&mut inbox);
+        for message in messages {
             node.wake.activity(now_mono);
             dispatch(node, &mut client, &message, now_mono).await?;
+        }
+        if refused {
+            // The broker sends the retained configuration again; a refused
+            // command gets no result and expires at the Hub.
+            return Err(SessionError::Mqtt);
         }
         camera_exchange(node, &mut client, now_mono).await?;
 
@@ -876,8 +903,7 @@ async fn run_water(
     let handled = match start_water(&mut node.state, &mut node.nvs, command, &inputs) {
         WaterStart::Finished(handled) => handled,
         WaterStart::Dose(water) => {
-            let own = node.node_id.clone();
-            let (outcome, lost) = dose(&mut node.pump, client, &own, &water).await;
+            let (outcome, lost) = dose(&mut node.pump, client, &water).await;
             broken = lost;
             finish_water(&mut node.state, &mut node.nvs, water, outcome)
         }
@@ -904,47 +930,24 @@ async fn run_water(
     publish_result(node, client, &handled.result, monotonic_ms()).await
 }
 
-/// Stops the pump if a dose is dropped before it ends (the session future
-/// cancelled): output stopped, ordinary watchdog. The dose record stays in
-/// flight, so no new dose starts until recovery reports it interrupted.
-struct OpenRun<'p> {
-    pump: &'p mut hw::ServoPump,
-    ended: bool,
-}
-
-impl Drop for OpenRun<'_> {
-    fn drop(&mut self) {
-        if !self.ended {
-            rhizo_node_app::ports::Pump::off(self.pump);
-            let _ = self.pump.end(Err(rhizo_node_app::ports::PumpError::Faulted));
-            log::error!("dose dropped before its end: pump stopped");
-        }
-    }
-}
-
-/// One bounded run, stepped with async waits while MQTT is read alongside.
+/// One bounded run, stepped with async waits while MQTT is read alongside
+/// (node-app `stepped::run_dose`, which also stops the output if this
+/// future is dropped before the run ends).
 ///
-/// Two independent futures: the run, which steps the shared drive at most
-/// `POLL_MS` apart and feeds the run guard each time, and the reader, which
-/// takes every message the broker sends. A configuration for this Node is
-/// acted on at once (`ARMING.received`: a disabling one disarms, and the
-/// run's next step stops the pump); every message also waits in `DEFERRED`
-/// for the session loop, which handles it after the dose, so a water command
-/// received now never overlaps this dose. A read that stalls or fails never
-/// delays a step: the run goes on alone. Returns the run's outcome (the pump
-/// stopped) and whether the session must reconnect (the reader failed, or
-/// was cut in the middle of a packet when the run ended).
+/// The reader takes every packet the broker sends and yields after each, so
+/// traffic never starves the run. A stop needs nothing from it: the client's
+/// receipt hook disarmed as the packet was decoded, and the run's wait ends
+/// at once. Every message waits in `DEFERRED` for the session loop, which
+/// handles it after the dose, so a water command received now never
+/// overlaps this dose. A read that stalls or fails never delays a step.
+/// Returns the run's outcome (the pump stopped) and whether the session must
+/// reconnect (the reader failed, or was cut in the middle of a packet when
+/// the run ended).
 async fn dose(
     pump: &mut hw::ServoPump,
     client: &mut Mqtt<'_, '_>,
-    own: &rhizo_mqtt_contract::NodeId,
     water: &rhizo_node_app::command::WaterDose,
 ) -> (Result<u32, rhizo_node_app::ports::PumpError>, bool) {
-    let mut run = match pump.begin(water) {
-        Ok(run) => run,
-        Err(e) => return (Err(e), false),
-    };
-    let mut open = OpenRun { pump, ended: false };
     let in_packet = core::cell::Cell::new(false);
     let reader = async {
         loop {
@@ -952,45 +955,34 @@ async fn dose(
                 return;
             };
             in_packet.set(true);
+            let was = ARMING.is_armed();
             let Ok(event) = client.poll_body(header).await else {
                 return;
             };
+            if was && !ARMING.is_armed() {
+                log::warn!("stop received during the dose");
+            }
             let mut got = Vec::new();
             if take_publish(event, &mut got).is_err() {
                 return;
             }
             in_packet.set(false);
             for message in got {
-                let was = ARMING.is_armed();
-                let armed = rhizo_node_app::stepped::stop_on_receipt(
-                    &ARMING,
-                    own,
-                    &message.topic,
-                    &message.payload,
-                );
-                if was && !armed {
-                    log::warn!("stop received during the dose");
-                }
-                DEFERRED.lock(|d| d.borrow_mut().push(message));
+                defer(message);
             }
+            rhizo_node_app::stepped::yield_now().await;
         }
     };
-    // The shared rules (node-app `stepped`): the reader is polled before
-    // every step and never holds one up; the run goes on alone if it ends.
-    let (outcome, reader_ended) = {
-        let steps = rhizo_node_app::stepped::step_to_end(
-            || open.pump.step(&mut run),
-            |ms| Timer::after_millis(u64::from(ms)),
-        );
-        rhizo_node_app::stepped::alongside(steps, reader).await
-    };
-    let lost = reader_ended || in_packet.get();
-    open.ended = true;
-    let outcome = open.pump.end(outcome);
-    rhizo_node_app::ports::Pump::off(open.pump);
-    (outcome, lost)
+    let (outcome, reader_ended) = rhizo_node_app::stepped::run_dose(
+        pump,
+        water,
+        |ms| Timer::after_millis(u64::from(ms)),
+        || !ARMING.is_armed(),
+        reader,
+    )
+    .await;
+    (outcome, reader_ended || in_packet.get())
 }
-
 
 async fn dispatch(
     node: &mut Node,
@@ -1395,7 +1387,7 @@ async fn cancel_requested(
             log::info!("manage CancelUpdate: {decision:?}");
             cancelled |= decision == Decision::Cancelled;
         } else {
-            DEFERRED.lock(|d| d.borrow_mut().push(message));
+            defer(message);
         }
     }
     Ok(cancelled)

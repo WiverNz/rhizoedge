@@ -1,9 +1,10 @@
 //! The `provision` console lines that make a change over USB.
-#![allow(clippy::wildcard_imports)]
-use super::*;
+use crate::hardware::configuration::gauge_block;
+use crate::hardware::models::is_gauge;
+use crate::hardware::plan::Wanted;
 
 /// The `provision` lines that make a change over USB.
-pub(super) fn provision(model: &str, w: Option<&Wanted>, add: bool) -> Vec<String> {
+pub(crate) fn provision(model: &str, w: Option<&Wanted>, add: bool) -> Vec<String> {
     let addr = |d: &str| {
         w.and_then(|w| w.address)
             .map_or_else(|| d.to_owned(), |a| format!("0x{a:02x}"))

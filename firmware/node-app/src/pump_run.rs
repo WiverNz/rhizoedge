@@ -240,7 +240,7 @@ impl Drive {
                     self.phase = Phase::Settling { since: now };
                     self.settling(output, supply, now, permitted)
                 } else {
-                    self.forward(output, supply, now)
+                    self.forward(output, supply, now, permitted)
                 }
             }
             Phase::Settling { .. } => self.settling(output, supply, now, permitted),
@@ -269,7 +269,7 @@ impl Drive {
         if waited < self.settle {
             return Step::Wait(POLL_MS.min(self.settle - waited));
         }
-        self.forward(output, supply, now)
+        self.forward(output, supply, now, permitted)
     }
 
     fn forward(
@@ -277,15 +277,17 @@ impl Drive {
         output: &mut impl PumpOutput,
         supply: &mut impl PumpSupply,
         now: u64,
+        permitted: &mut impl FnMut() -> bool,
     ) -> Step {
         if let Err(error) = output.forward() {
             let _ = cut(output, supply);
             return self.finish(Err(error));
         }
         self.phase = Phase::Running { started: now };
-        // The first running poll at once: the permission is asked again
-        // before the first wait, as the loop always did.
-        Step::Wait(0)
+        // The first running poll in the same step: the permission is asked
+        // again right after the forward command, before any wait, as the
+        // loop always did (no zero wait that would yield to a scheduler).
+        self.running(output, supply, now, now, permitted)
     }
 
     fn running(
@@ -387,7 +389,7 @@ impl PumpArming {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core::cell::Cell;
+    use core::cell::{Cell, RefCell};
     use rhizo_mqtt_contract::payload::{PumpConfig, TankConfig};
 
     #[derive(Default)]
@@ -738,13 +740,13 @@ mod tests {
         assert_eq!(d.step(&mut o, &mut s, 0, &mut || true), Step::Wait(POLL_MS));
         assert_eq!(d.phase(), Phase::Settling { since: 0 });
         assert!(s.on && !o.running, "stop pulses on a powered driver");
-        assert_eq!(d.step(&mut o, &mut s, 300, &mut || true), Step::Wait(0));
-        assert_eq!(d.phase(), Phase::Running { started: 300 });
-        assert!(o.running);
+        // Forward and the first running poll in one step: no zero wait.
         assert_eq!(
             d.step(&mut o, &mut s, 300, &mut || true),
             Step::Wait(POLL_MS)
         );
+        assert_eq!(d.phase(), Phase::Running { started: 300 });
+        assert!(o.running);
         assert_eq!(
             d.step(&mut o, &mut s, 1_300, &mut || true),
             Step::Wait(STOP_BEFORE_CUT_MS)
@@ -799,10 +801,13 @@ mod tests {
         assert!((1_000..1_000 + 500 + POLL_MS).contains(&ran), "{ran}");
         assert!(!o.running);
         // A caller that comes back only after the whole dose time stops it at
-        // the first step it gets.
+        // the first step it gets, and reports the true time driven. The drive
+        // cannot cut a run it is not asked about: the independent run guard
+        // does (RP2350: the watchdog, fed only by the run's steps, resets the
+        // chip after `RUN_GUARD_TIMEOUT`; ESP32: the one-shot timer).
         let (mut o, mut s) = (Output::default(), Supply::default());
         let mut d = Drive::new(1_000, 0);
-        assert_eq!(d.step(&mut o, &mut s, 0, &mut || true), Step::Wait(0));
+        assert_eq!(d.step(&mut o, &mut s, 0, &mut || true), Step::Wait(POLL_MS));
         assert_eq!(
             d.step(&mut o, &mut s, 60_000, &mut || true),
             Step::Done(Ok(60_000))
@@ -845,38 +850,258 @@ mod tests {
         assert!(!s.on);
     }
 
+    // ------------------------------------- against the loop it replaced
+
+    /// What a run did, in order.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    enum Ev {
+        Forward,
+        Stop,
+        On,
+        Off,
+        Asked(bool),
+        Sleep(u32),
+    }
+
+    /// Records every call; fails where told.
+    struct Rec<'a> {
+        log: &'a RefCell<Vec<Ev>>,
+        forward_fails: bool,
+        stop_fails_after: Option<usize>,
+    }
+    impl PumpOutput for Rec<'_> {
+        fn forward(&mut self) -> Result<(), PumpError> {
+            self.log.borrow_mut().push(Ev::Forward);
+            if self.forward_fails {
+                return Err(PumpError::DriveFailed);
+            }
+            Ok(())
+        }
+        fn stop(&mut self) -> Result<(), PumpError> {
+            let mut log = self.log.borrow_mut();
+            log.push(Ev::Stop);
+            let stops = log.iter().filter(|e| **e == Ev::Stop).count();
+            if self.stop_fails_after.is_some_and(|n| stops > n) {
+                return Err(PumpError::DriveFailed);
+            }
+            Ok(())
+        }
+    }
+    struct RecSupply<'a> {
+        log: &'a RefCell<Vec<Ev>>,
+        settle: u32,
+        on_fails: bool,
+    }
+    impl PumpSupply for RecSupply<'_> {
+        fn on(&mut self) -> Result<(), PumpError> {
+            self.log.borrow_mut().push(Ev::On);
+            if self.on_fails {
+                return Err(PumpError::DriveFailed);
+            }
+            Ok(())
+        }
+        fn off(&mut self) {
+            self.log.borrow_mut().push(Ev::Off);
+        }
+        fn is_on(&self) -> bool {
+            false
+        }
+        fn settle_ms(&self) -> u32 {
+            self.settle
+        }
+    }
+
+    /// `drive_supplied` as it was before the step-wise drive (8a90227),
+    /// kept verbatim as the reference the new one must reproduce.
+    fn legacy_drive_supplied(
+        output: &mut impl PumpOutput,
+        supply: &mut impl PumpSupply,
+        ms: u32,
+        mut now_ms: impl FnMut() -> u64,
+        mut sleep_ms: impl FnMut(u32),
+        mut permitted: impl FnMut() -> bool,
+    ) -> Result<u32, PumpError> {
+        let ms = ms.min(FIRMWARE_MAX_RUN_SECONDS * 1000);
+        if !permitted() {
+            cut(output, supply)?;
+            return Ok(0);
+        }
+        let settle = supply.settle_ms();
+        if settle > 0
+            && let Err(error) = output.stop()
+        {
+            supply.off();
+            return Err(error);
+        }
+        if let Err(error) = supply.on() {
+            supply.off();
+            let _ = output.stop();
+            return Err(error);
+        }
+        if settle > 0 {
+            let since = now_ms();
+            let mut waited = 0;
+            while waited < settle {
+                if !permitted() {
+                    cut(output, supply)?;
+                    return Ok(0);
+                }
+                sleep_ms(POLL_MS.min(settle - waited));
+                waited = u32::try_from(now_ms().saturating_sub(since)).unwrap_or(u32::MAX);
+            }
+            if !permitted() {
+                cut(output, supply)?;
+                return Ok(0);
+            }
+        }
+        let started = now_ms();
+        if let Err(error) = output.forward() {
+            let _ = cut(output, supply);
+            return Err(error);
+        }
+        let mut elapsed = 0;
+        while elapsed < ms {
+            if !permitted() {
+                cut(output, supply)?;
+                return Ok(elapsed);
+            }
+            sleep_ms(POLL_MS.min(ms - elapsed));
+            elapsed = u32::try_from(now_ms().saturating_sub(started)).unwrap_or(u32::MAX);
+        }
+        if let Err(error) = output.stop() {
+            supply.off();
+            return Err(error);
+        }
+        if settle > 0 {
+            sleep_ms(STOP_BEFORE_CUT_MS);
+        }
+        supply.off();
+        Ok(elapsed)
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    struct Case {
+        ms: u32,
+        settle: u32,
+        /// The permission is refused from this question on (0-based).
+        refuse_from: usize,
+        /// Every sleep overruns by this much (a late scheduler).
+        late: u64,
+        forward_fails: bool,
+        stop_fails_after: Option<usize>,
+        on_fails: bool,
+    }
+
+    /// One run of `case` through `run`, returning its outcome and its trace.
+    fn trace(
+        case: Case,
+        run: impl FnOnce(
+            &mut Rec<'_>,
+            &mut RecSupply<'_>,
+            &dyn Fn() -> u64,
+            &dyn Fn(u32),
+            &dyn Fn() -> bool,
+        ) -> Result<u32, PumpError>,
+    ) -> (Result<u32, PumpError>, Vec<Ev>) {
+        let log = RefCell::new(Vec::new());
+        let clock = Cell::new(0u64);
+        let asked = Cell::new(0usize);
+        let mut out = Rec {
+            log: &log,
+            forward_fails: case.forward_fails,
+            stop_fails_after: case.stop_fails_after,
+        };
+        let mut supply = RecSupply {
+            log: &log,
+            settle: case.settle,
+            on_fails: case.on_fails,
+        };
+        let now = || clock.get();
+        let sleep = |ms: u32| {
+            log.borrow_mut().push(Ev::Sleep(ms));
+            clock.set(clock.get() + u64::from(ms) + case.late);
+        };
+        let permitted = || {
+            let n = asked.get();
+            asked.set(n + 1);
+            let yes = n < case.refuse_from;
+            log.borrow_mut().push(Ev::Asked(yes));
+            yes
+        };
+        let outcome = run(&mut out, &mut supply, &now, &sleep, &permitted);
+        (outcome, log.into_inner())
+    }
+
+    fn cases() -> Vec<Case> {
+        let mut all = Vec::new();
+        for ms in [0, 1, 10, 25, 1_000] {
+            for settle in [0, SUPPLY_SETTLE_MS] {
+                for refuse_from in [0, 1, 2, 3, 5, 20, 40, 200, usize::MAX] {
+                    for late in [0, 3] {
+                        all.push(Case {
+                            ms,
+                            settle,
+                            refuse_from,
+                            late,
+                            forward_fails: false,
+                            stop_fails_after: None,
+                            on_fails: false,
+                        });
+                    }
+                }
+                let base = Case {
+                    ms,
+                    settle,
+                    refuse_from: usize::MAX,
+                    late: 0,
+                    forward_fails: false,
+                    stop_fails_after: None,
+                    on_fails: false,
+                };
+                all.push(Case {
+                    forward_fails: true,
+                    ..base
+                });
+                all.push(Case {
+                    on_fails: true,
+                    ..base
+                });
+                for n in [0, 1, 2] {
+                    all.push(Case {
+                        stop_fails_after: Some(n),
+                        ..base
+                    });
+                }
+            }
+        }
+        all
+    }
+
     #[test]
-    fn the_step_wise_drive_matches_the_loop() {
-        // Same outcomes and the same permission questions as the synchronous
-        // loop, for every stop time across the phases.
-        for stop_at in [0u64, 5, 150, 299, 300, 301, 700, 1_299, 1_300, 5_000] {
-            let mut asked_loop = 0;
-            let (mut o1, mut s1) = (Output::default(), Supply::default());
-            let clock = Cell::new(0u64);
-            let a = drive_supplied(
-                &mut o1,
-                &mut s1,
-                1_000,
-                || clock.get(),
-                |ms| clock.set(clock.get() + u64::from(ms)),
-                || {
-                    asked_loop += 1;
-                    clock.get() < stop_at
-                },
-            );
-            let mut asked_steps = 0;
-            let (mut o2, mut s2) = (Output::default(), Supply::default());
-            let mut d = Drive::new(1_000, SUPPLY_SETTLE_MS);
-            let (b, _, _) = stepped(&mut o2, &mut s2, &mut d, 0, |now| {
-                asked_steps += 1;
-                now < stop_at
+    fn the_new_drive_repeats_the_old_loop_call_for_call() {
+        // Outcome and the full call trace (every output and supply call,
+        // every permission question and every sleep, in order) against the
+        // loop as it was before the step-wise drive, for refusals at every
+        // point, late sleeps, and each driver failure.
+        for case in cases() {
+            let old = trace(case, |o, s, now, sleep, ok| {
+                legacy_drive_supplied(o, s, case.ms, now, sleep, ok)
             });
-            assert_eq!(a, b, "stop at {stop_at}");
-            assert_eq!(asked_loop, asked_steps, "stop at {stop_at}");
-            assert_eq!(
-                (o1.starts, o1.running, s1.on),
-                (o2.starts, o2.running, s2.on)
-            );
+            let new = trace(case, |o, s, now, sleep, ok| {
+                drive_supplied(o, s, case.ms, now, sleep, ok)
+            });
+            assert_eq!(old, new, "{case:?}");
+            let stepped = trace(case, |o, s, now, sleep, ok| {
+                let mut d = Drive::new(case.ms, s.settle_ms());
+                loop {
+                    match d.step(o, s, now(), &mut || ok()) {
+                        Step::Wait(ms) => sleep(ms),
+                        Step::Done(outcome) => return outcome,
+                    }
+                }
+            });
+            assert_eq!(old, stepped, "{case:?}");
+            assert!(!old.1.contains(&Ev::Sleep(0)), "no zero wait: {case:?}");
         }
     }
 }

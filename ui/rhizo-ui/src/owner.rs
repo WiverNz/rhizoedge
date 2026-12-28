@@ -1800,23 +1800,33 @@ pub fn NodeConfigPage(
         draft.set(None);
         live.data.set(Some(v));
     };
+    // The revision of the plan this page shows (0 before any is stored).
+    let revision = move || {
+        live.data
+            .with_untracked(|p| p.as_ref().map_or(json!(0), |p| p["revision"].clone()))
+    };
     let save = move || {
-        let body = json!({"components": rows(), "revision": live.data.with_untracked(|p| p.as_ref().map(|p| p["revision"].clone()))});
+        let body = json!({"components": rows(), "revision": revision()});
         busy.run(sj(Method::PUT, base(), Some(body)), after);
     };
     let apply = move |_| {
         if !sure(t("o_send_sure")) {
             return;
         }
-        let body = json!({"components": rows(), "revision": live.data.with_untracked(|p| p.as_ref().map(|p| p["revision"].clone()))});
+        let shown = revision();
+        let body = json!({"components": rows(), "revision": shown});
         let (put, post) = (base(), format!("{}/apply", base()));
         let changed = draft.with_untracked(Option::is_some);
         busy.run(
             async move {
-                if changed {
-                    send_json(Method::PUT, &put, Some(body)).await?;
-                }
-                send_json(Method::POST, &post, Some(json!({}))).await
+                // Applied over the revision this page saved, or showed: a
+                // plan saved elsewhere since is refused, not sent.
+                let revision = if changed {
+                    send_json(Method::PUT, &put, Some(body)).await?["revision"].clone()
+                } else {
+                    shown
+                };
+                send_json(Method::POST, &post, Some(json!({"revision": revision}))).await
             },
             after,
         );
@@ -1827,7 +1837,7 @@ pub fn NodeConfigPage(
                 sj(
                     Method::POST,
                     format!("{}/rollback", base()),
-                    Some(json!({})),
+                    Some(json!({"revision": revision()})),
                 ),
                 after,
             );
@@ -1835,7 +1845,11 @@ pub fn NodeConfigPage(
     };
     let discard = move |_| {
         busy.run(
-            sj(Method::POST, format!("{}/discard", base()), Some(json!({}))),
+            sj(
+                Method::POST,
+                format!("{}/discard", base()),
+                Some(json!({"revision": revision()})),
+            ),
             after,
         )
     };
@@ -1857,7 +1871,7 @@ pub fn NodeConfigPage(
         if !sure(t("o_restore_note")) {
             return;
         }
-        let body = json!({"history_id": hid, "revision": live.data.with_untracked(|p| p.as_ref().map(|p| p["revision"].clone()))});
+        let body = json!({"history_id": hid, "revision": revision()});
         busy.run(
             sj(Method::POST, format!("{}/restore", base()), Some(body)),
             move |v| {

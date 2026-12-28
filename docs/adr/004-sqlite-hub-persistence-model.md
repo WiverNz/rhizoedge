@@ -74,8 +74,12 @@ atomic is one transaction. What stays required, whoever writes:
   stays pending and goes out at the next broker connection or the bounded retry, except a
   pump permission, which is taken back and is never restored or retried before the Node
   reports that very version; a withdrawn hardware change is replaced by a newer version and
-  its versions are marked superseded in the same transaction (`control/config.rs`,
-  `control/lifecycle.rs`, `node_config_versions`, MOD-11);
+  its versions are marked superseded in the same transaction. Every state change of a
+  version has one owner and starts only from the states `lifecycle::Transition` lists: the
+  Hub's are made only by `control/versions.rs`, the Node's reports by the triggers on
+  `nodes`; a hardware plan's sent state, history and service marks are written with the
+  version by `hardware/store.rs` (`control/config.rs`, `control/lifecycle.rs`,
+  `control/versions.rs`, `node_config_versions`, MOD-11);
 - an outbox entry commits in the transaction of the change it reports;
 - a change made of several writes is one transaction (example: accepting a scale
   calibration, its tare and its observer fact, `scale::accept_calibration`);

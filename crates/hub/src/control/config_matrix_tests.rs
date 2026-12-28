@@ -827,9 +827,7 @@ async fn a_discarded_plan_is_withdrawn_whole() {
         .await;
     assert_eq!(status, axum::http::StatusCode::OK);
     api.transport.fail_next(1);
-    let (status, _) = api
-        .json("POST", &format!("{plan_url}/apply"), serde_json::json!({}))
-        .await;
+    let (status, _) = api.plan_action(plan_url, "apply").await;
     assert_eq!(status, axum::http::StatusCode::SERVICE_UNAVAILABLE);
     let sent: Option<i64> =
         sqlx::query_scalar("SELECT sent_version FROM node_component_plans WHERE node_id='node-01'")
@@ -837,13 +835,7 @@ async fn a_discarded_plan_is_withdrawn_whole() {
             .await
             .unwrap();
     let sent = sent.expect("the plan was committed as sent");
-    let (status, view) = api
-        .json(
-            "POST",
-            &format!("{plan_url}/discard"),
-            serde_json::json!({}),
-        )
-        .await;
+    let (status, view) = api.plan_action(plan_url, "discard").await;
     assert_eq!(status, axum::http::StatusCode::OK, "{view}");
     let row: (Option<i64>, Option<String>, Option<String>, Option<String>) = sqlx::query_as("SELECT sent_version,sent_json,sent_block_json,problem FROM node_component_plans WHERE node_id='node-01'")
         .fetch_one(api.db.pool())
@@ -885,6 +877,143 @@ async fn a_discarded_plan_is_withdrawn_whole() {
     assert!(view["sent"].is_null(), "{view}");
 }
 
+/// Fifth review P1-04: an offline Node was sent an SHT45 it never applied;
+/// rolling back to the confirmed setup (what the Node reports) withdraws the
+/// change like a discard: the plan wants the confirmed setup, the unapplied
+/// version is superseded, the broker gets a newer version without the block,
+/// and the reconnect restores that one, so the rolled-back change never
+/// arrives. The history says `rollback`.
+#[tokio::test]
+async fn a_rollback_withdraws_a_change_the_offline_node_never_applied() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let plan_url = "/api/v1/nodes/node-01/components/plan";
+    let (_, plan) = api.get(plan_url).await;
+    let confirmed = plan["desired"]["components"].as_array().unwrap().clone();
+    let mut components = confirmed.clone();
+    components.push(serde_json::json!({"id": "air-0", "model": "sht45"}));
+    api.json(
+        "PUT",
+        plan_url,
+        serde_json::json!({"components": components}),
+    )
+    .await;
+    let (status, view) = api.plan_action(plan_url, "apply").await;
+    assert_eq!(status, axum::http::StatusCode::OK, "{view}");
+    let sent = i64::from(last(&api).config_version);
+    assert_eq!(last(&api).peripherals.and_then(|p| p.sht45), Some(true));
+    // The Node is offline: nothing applied. Roll back.
+    api.transport.clear();
+    let (status, view) = api.plan_action(plan_url, "rollback").await;
+    assert_eq!(status, axum::http::StatusCode::OK, "{view}");
+    assert!(!view["desired"].to_string().contains("air-0"), "{view}");
+    assert!(view["sent"].is_null(), "{view}");
+    let withdrawn = last(&api);
+    assert_eq!(i64::from(withdrawn.config_version), sent + 1);
+    assert_eq!(withdrawn.peripherals, None, "the block is not sent again");
+    assert_eq!(
+        version_state(&api, u32::try_from(sent).unwrap()).await.0,
+        "superseded"
+    );
+    let event: String = sqlx::query_scalar(
+        "SELECT event FROM node_config_history WHERE node_id='node-01' AND config_version=?",
+    )
+    .bind(sent + 1)
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(event, "rollback");
+    // The Node comes back: it gets the newer version, not the SHT45.
+    api.transport.clear();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    assert_eq!(i64::from(last(&api).config_version), sent + 1);
+    assert_eq!(last(&api).peripherals, None);
+}
+
+/// Fifth review P2-03: apply, rollback and discard name the revision they
+/// were made against; one saved since answers 409 and nothing is sent or
+/// changed.
+#[tokio::test]
+async fn plan_actions_against_an_older_revision_change_nothing() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let plan_url = "/api/v1/nodes/node-01/components/plan";
+    let (_, plan) = api.get(plan_url).await;
+    let mut components = plan["desired"]["components"].as_array().unwrap().clone();
+    let (_, seen) = api
+        .json(
+            "PUT",
+            plan_url,
+            serde_json::json!({"components": components.clone()}),
+        )
+        .await;
+    let old = seen["revision"].as_i64().unwrap();
+    // Another operator saves a newer plan.
+    components.push(serde_json::json!({"id": "air-0", "model": "sht45"}));
+    api.json(
+        "PUT",
+        plan_url,
+        serde_json::json!({"components": components}),
+    )
+    .await;
+    api.transport.clear();
+    for action in ["apply", "rollback", "discard"] {
+        let (status, body) = api
+            .json(
+                "POST",
+                &format!("{plan_url}/{action}"),
+                serde_json::json!({"revision": old}),
+            )
+            .await;
+        assert_eq!(status, axum::http::StatusCode::CONFLICT, "{action}: {body}");
+        assert_eq!(body["error"]["code"], "plan_changed", "{action}");
+        assert_eq!(
+            body["error"]["details"]["revision"],
+            old + 1,
+            "{action}: {body}"
+        );
+    }
+    assert!(api.transport.published().is_empty());
+    let (_, view) = api.get(plan_url).await;
+    assert_eq!(view["revision"], old + 1);
+    assert!(view["desired"].to_string().contains("air-0"));
+    // A request without the revision is refused before anything is read.
+    let (status, _) = api
+        .json("POST", &format!("{plan_url}/apply"), serde_json::json!({}))
+        .await;
+    assert!(status.is_client_error(), "{status}");
+    assert!(api.transport.published().is_empty());
+}
+
+/// Fifth review P2-04: a saved plan and its history entry are one write.
+#[tokio::test]
+async fn a_plan_save_and_its_history_entry_are_one_write() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let plan_url = "/api/v1/nodes/node-01/components/plan";
+    // History refuses new rows: the save must not stand without its entry.
+    sqlx::query("CREATE TRIGGER no_history BEFORE INSERT ON node_config_history BEGIN SELECT RAISE(ABORT,'refused'); END")
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    let (status, _) = api
+        .json(
+            "PUT",
+            plan_url,
+            serde_json::json!({"components": [{"id": "air-0", "model": "sht45"}]}),
+        )
+        .await;
+    assert!(status.is_server_error(), "{status}");
+    let plans: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM node_component_plans WHERE node_id='node-01'")
+            .fetch_one(api.db.pool())
+            .await
+            .unwrap();
+    assert_eq!(plans, 0, "no plan without its history");
+}
+
 /// Fourth review P1: a discard that read an older revision does not withdraw
 /// a plan saved after that read; it answers 409 and the newer plan stays.
 #[tokio::test]
@@ -916,14 +1045,13 @@ async fn an_older_discard_does_not_withdraw_a_newer_plan() {
         serde_json::json!({"components": components}),
     )
     .await;
-    let (status, _) = api
-        .json("POST", &format!("{plan_url}/apply"), serde_json::json!({}))
-        .await;
+    let (status, _) = api.plan_action(plan_url, "apply").await;
     assert_eq!(status, axum::http::StatusCode::OK);
     let published = api.transport.published().len();
     let discard = PlanDiscard {
         revision: read,
         desired_json: r#"{"components":[]}"#,
+        event: "discarded",
     };
     let outcome = discard_plan(&api.commander, "node-01", discard, api.clock.now()).await;
     assert!(matches!(outcome, Err(HubError::Conflict(_))), "{outcome:?}");
@@ -938,6 +1066,73 @@ async fn an_older_discard_does_not_withdraw_a_newer_plan() {
         view["sent"].is_object(),
         "the newer plan is still on its way"
     );
+}
+
+/// Fifth review P1-04: a rollback that sends a block writes its plan in the
+/// configuration's transaction, over the revision it read: a stale revision
+/// writes and sends nothing; the right one leaves the plan, `rollback` and
+/// `sent` in the history under one revision, and the version, together.
+#[tokio::test]
+async fn a_rollback_that_sends_is_one_transaction_over_its_revision() {
+    use crate::hardware::plan::Plan;
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    sqlx::query("INSERT INTO node_component_plans(node_id,revision,desired_json,desired_at) VALUES('node-01',4,'{\"components\":[]}',1)")
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    let target: Plan =
+        serde_json::from_str(r#"{"components":[{"id":"air-0","model":"sht45"}]}"#).unwrap();
+    let versions = |api: &TestApi| {
+        let pool = api.db.pool().clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM node_config_versions WHERE node_id='node-01'",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let before = versions(&api).await;
+    api.transport.clear();
+    let stale = PlanSent {
+        revision: 3,
+        sent_json: "{\"components\":[]}",
+        service: &[],
+        desired: Some(&target),
+    };
+    let outcome = set_peripherals(&api.commander, "node-01", sht45(), Some(stale), now).await;
+    assert!(matches!(outcome, Err(HubError::Conflict(_))), "{outcome:?}");
+    assert_eq!(versions(&api).await, before, "no version without its plan");
+    assert!(api.transport.published().is_empty());
+    let right = PlanSent {
+        revision: 4,
+        sent_json: "{\"components\":[]}",
+        service: &[],
+        desired: Some(&target),
+    };
+    let v = set_peripherals(&api.commander, "node-01", sht45(), Some(right), now)
+        .await
+        .unwrap()
+        .unwrap();
+    let (revision, desired, sent): (i64, String, Option<i64>) = sqlx::query_as(
+        "SELECT revision,desired_json,sent_version FROM node_component_plans WHERE node_id='node-01'",
+    )
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!((revision, sent), (5, Some(i64::from(v))));
+    assert!(desired.contains("air-0"));
+    let events: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT event,revision FROM node_config_history WHERE node_id='node-01' ORDER BY id",
+    )
+    .fetch_all(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(events, vec![("rollback".into(), 5), ("sent".into(), 5)]);
 }
 
 /// Review P1: the versions an unresolved plan refers to survive pruning, and
@@ -956,6 +1151,7 @@ async fn versions_an_open_plan_needs_survive_pruning() {
         revision: 0,
         sent_json: "{\"components\":[]}",
         service: &[],
+        desired: None,
     };
     let v = set_peripherals(&api.commander, "node-01", sht45(), Some(plan), now)
         .await
@@ -1160,6 +1356,88 @@ async fn reconnects_spend_the_retry_budget() {
     );
 }
 
+/// Fifth review P1-03: a temporary refusal that turns permanent between the
+/// read and the claim is not tried again: the trigger keeps the state
+/// `rejected` and changes only the reason, so the claim matches the reason.
+#[tokio::test]
+async fn a_refusal_that_turns_permanent_before_the_claim_stands() {
+    use crate::control::lifecycle::{Newest, State};
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    let v = set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    refuse(&api, v, "watering").await;
+    // What the retry pass read.
+    let seen = Newest {
+        version: i64::from(v),
+        state: State::Rejected,
+        rejection: Some("watering"),
+        pump_enabled: false,
+        block_fits: true,
+    };
+    // Meanwhile the Node reports a permanent refusal of the same version.
+    sqlx::query("UPDATE nodes SET status_json=json_remove(status_json,'$.config_rejected') WHERE node_id='node-01'")
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    refuse(&api, v, "resources").await;
+    let (state, reason): (String, Option<String>) = sqlx::query_as(
+        "SELECT state,rejection FROM node_config_versions WHERE node_id='node-01' AND version=?",
+    )
+    .bind(i64::from(v))
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        (state.as_str(), reason.as_deref()),
+        ("rejected", Some("resources"))
+    );
+    let ms = now.timestamp_millis();
+    assert!(
+        !crate::control::versions::claim(
+            &mut api.db.pool().acquire().await.unwrap(),
+            "node-01",
+            seen,
+            0,
+            ms
+        )
+        .await
+        .unwrap(),
+        "claimed on a stale reading"
+    );
+    assert_eq!(version_state(&api, v).await, ("rejected".into(), 0));
+    // The fresh reading claims (were it retryable) and counts the try.
+    let fresh = Newest {
+        rejection: Some("resources"),
+        ..seen
+    };
+    assert!(
+        crate::control::versions::claim(
+            &mut api.db.pool().acquire().await.unwrap(),
+            "node-01",
+            fresh,
+            0,
+            ms
+        )
+        .await
+        .unwrap()
+    );
+    assert_eq!(version_state(&api, v).await, ("pending".into(), 1));
+    // And the retry pass itself leaves the permanent refusal alone.
+    refuse(&api, v, "resources").await;
+    set_state(&api, v, "rejected").await;
+    api.transport.clear();
+    assert_eq!(
+        retry_pending(&api.commander, now + chrono::Duration::days(1))
+            .await
+            .unwrap(),
+        0
+    );
+}
+
 async fn version_state(api: &TestApi, v: u32) -> (String, i64) {
     sqlx::query_as(
         "SELECT state,attempts FROM node_config_versions WHERE node_id='node-01' AND version=?",
@@ -1280,9 +1558,7 @@ async fn service_marks_are_committed_with_the_hardware_change() {
         .await;
     assert_eq!(status, axum::http::StatusCode::OK);
     api.transport.fail_next(1);
-    let (status, _) = api
-        .json("POST", &format!("{plan_url}/apply"), serde_json::json!({}))
-        .await;
+    let (status, _) = api.plan_action(plan_url, "apply").await;
     assert_eq!(status, axum::http::StatusCode::SERVICE_UNAVAILABLE);
     let marked: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM component_service WHERE node_id='node-01' AND component_id=?",

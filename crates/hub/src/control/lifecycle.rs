@@ -21,6 +21,14 @@
 //! - `superseded`: withdrawn by the Hub before the Node applied it; it is
 //!   never published again, and a newer safe version replaces it on the broker.
 //!
+//! Who moves a version: [`Transition`] lists every move with the states it
+//! may start from. The Hub's moves are made only by [`super::versions`]
+//! (commit, enqueue, claim, withdraw, take back); the Node's two are the SQL
+//! triggers; `versions`' tests hold all of them to the table, from every
+//! state. The hardware plan a version carries is written with it by
+//! [`crate::hardware::store`] (`write_sent`, `write_discard`), in the same
+//! transaction.
+//!
 //! Decisions on a version that is not yet applied:
 //!
 //! - restoration at a broker connection puts back only the newest version,
@@ -75,6 +83,84 @@ impl State {
             "rejected" => Self::Rejected,
             _ => Self::Superseded,
         }
+    }
+}
+
+/// Every move between states, with its one owner and the states it may
+/// start from (MOD-11). The Hub's moves are made only by
+/// [`super::versions`], each over exactly [`Transition::from`]; the Node's
+/// two (`Refuse`, `Apply`) are the SQL triggers on `nodes`, which a test
+/// holds to the same table. A move from any other state changes nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transition {
+    /// A new version, written with the intent it carries (`versions::commit`).
+    Commit,
+    /// The MQTT client queue took it (`versions::enqueue`).
+    Enqueue,
+    /// Claimed for one more try, counted (`versions::claim`).
+    Claim,
+    /// A hardware change withdrawn before the Node applied it
+    /// (`versions::withdraw`).
+    Withdraw,
+    /// A pump permission the client queue refused, taken back so it is
+    /// never delivered later (`versions::take_back`): the row is deleted.
+    TakeBack,
+    /// The Node refused it (trigger `nodes_config_rejected`; from `rejected`
+    /// only with a different reason).
+    Refuse,
+    /// The Node applied it (trigger `nodes_config_applied`), also one the Hub
+    /// had withdrawn or the Node had refused for now: the Node's report wins.
+    Apply,
+}
+
+impl Transition {
+    /// All of them.
+    pub const ALL: [Self; 7] = [
+        Self::Commit,
+        Self::Enqueue,
+        Self::Claim,
+        Self::Withdraw,
+        Self::TakeBack,
+        Self::Refuse,
+        Self::Apply,
+    ];
+
+    /// The states it may start from (none for `Commit`: the row is new).
+    /// `applied` is in none of them: nothing moves a version the Node
+    /// applied, and `superseded` only the Node's own report of applying it.
+    #[must_use]
+    pub const fn from(self) -> &'static [State] {
+        use State::{Enqueued, Pending, Rejected, Superseded};
+        match self {
+            Self::Commit => &[],
+            Self::Enqueue | Self::TakeBack => &[Pending],
+            Self::Claim | Self::Withdraw | Self::Refuse => &[Pending, Enqueued, Rejected],
+            Self::Apply => &[Pending, Enqueued, Rejected, Superseded],
+        }
+    }
+
+    /// The state it ends in; `None` for `TakeBack`, which deletes the row.
+    #[must_use]
+    pub const fn to(self) -> Option<State> {
+        match self {
+            Self::Commit | Self::Claim => Some(State::Pending),
+            Self::Enqueue => Some(State::Enqueued),
+            Self::Withdraw => Some(State::Superseded),
+            Self::TakeBack => None,
+            Self::Refuse => Some(State::Rejected),
+            Self::Apply => Some(State::Applied),
+        }
+    }
+
+    /// `state IN (...)` over [`Self::from`], for the owner's SQL.
+    #[must_use]
+    pub fn from_sql(self) -> String {
+        let names: Vec<String> = self
+            .from()
+            .iter()
+            .map(|s| format!("'{}'", s.as_str()))
+            .collect();
+        format!("state IN ({})", names.join(","))
     }
 }
 

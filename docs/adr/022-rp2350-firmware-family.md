@@ -90,33 +90,16 @@ checks, a power cut during a flash write, and updates (M13-028).
   and the keep-alive tolerates the pause. A dose does not block it (2026-12-28):
   the run is the shared `pump_run::Drive` state machine, stepped with async
   waits at most 10 ms apart while the MQTT session is read alongside
-  (`node-app` `stepped`). A configuration that disables the pump disarms on
-  receipt, as on ESP32, and the next step stops the pump. While a run is open
-  only the run feeds the watchdog, with the 500 ms run guard; a stalled or
-  failed read never delays a step; a dose dropped before its end stops the
-  output and stays in flight until recovery. Not yet measured on hardware: the
-  time from a stop's arrival to the last forward pulse.
-
-If accepted, it adds a second firmware family next to ADR-007's ESP-IDF image.
-It changes no wire format, no Hub behavior and no shared crate.
-
-## Context
-
-The Raspberry Pi Pico 2 W (RP2350 with a CYW43439 radio) is planned as a
-breadboard trial board. See
-[the Node extensibility assessment](../NODE_EXTENSIBILITY.md#boards-and-microcontroller-families)
-and the [hardware guide](../hardware/home-node-hardware-guide.md#board-expansion-and-prototype-assembly).
-It does not block the first watering prototype on the ESP32-C3.
-
-The RP2350 has no ESP-IDF and no `std` environment. All application and safety
-logic is in `firmware/node-app`, which now builds as `no_std` with `alloc`. CI
-checks that build for `thumbv8m.main-none-eabihf`. The shared contract and
-policy crates already build without `std`.
-
-## Decision (proposed)
-
-### Stack
-
+  (`node-app` `stepped::run_dose`). A configuration that disables the pump
+  disarms as rust-mqtt decodes it, before its PUBACK is sent (the client's
+  `ack_manually_when` hook), as on ESP32; the wait in progress then ends and
+  the stopping step runs in the same executor turn. The reader yields after
+  every packet, and what it defers is bounded. While a run is open only the
+  run feeds the watchdog, with the 500 ms run guard; a stalled or failed read
+  never delays a step; a dose dropped before its end stops the output and
+  stays in flight until recovery. Not yet measured on hardware: the time from
+  a stop's arrival to the output change, and to the first stop pulse (up to
+  one 20 ms PWM frame later).
 - **Embassy** on the RP2350's Arm Cortex-M33 cores: `embassy-rp`,
   `embassy-executor`, `embassy-time`, `cyw43` with `cyw43-pio` for the radio,
   and `embassy-net` for DHCP, DNS and TCP. The RISC-V Hazard3 cores are not

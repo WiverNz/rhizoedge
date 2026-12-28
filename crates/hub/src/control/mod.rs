@@ -15,6 +15,7 @@ pub mod reconcile;
 pub mod threshold;
 pub mod tick;
 pub mod transport;
+pub mod versions;
 
 use chrono::{DateTime, Utc};
 

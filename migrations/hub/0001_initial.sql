@@ -1171,11 +1171,13 @@ CREATE INDEX idx_dose_checks_node ON dose_checks(node_id, checked_at);
 -- A Node without a row keeps the configuration it has: nothing is published
 -- for it until the owner chooses a profile. `settings` and `source` are the
 -- JSON of rhizo_domain::energy::{Settings, Source}, validated by the API.
+-- `profile` is an id of rhizo_domain::energy::PRESETS, admitted by the API;
+-- no list here, so a new preset is one domain row (MOD-06).
 -- Maintenance is requested, starts when the Node is next seen connected and
 -- ends at started + minutes, or when the request expires unanswered.
 CREATE TABLE node_power (
     node_id TEXT PRIMARY KEY,
-    profile TEXT NOT NULL CHECK (profile IN ('performance', 'balanced', 'eco', 'ultra_low_power', 'adaptive', 'custom')),
+    profile TEXT NOT NULL CHECK (profile <> ''),
     settings TEXT NOT NULL,
     source TEXT,
     energy_state TEXT NOT NULL DEFAULT 'unknown' CHECK (energy_state IN ('unknown', 'normal', 'energy_saving', 'low', 'critical', 'recovery')),

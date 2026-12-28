@@ -127,7 +127,7 @@ def check(start, env, work):
     components = plan["desired"]["components"] + [{"id": "scale-0", "model": "nau7802"}]
     code, body = call(API + "nodes/node-01/components/plan", {"components": components}, "PUT")
     assert code == 200, body
-    code, body = call(API + "nodes/node-01/components/plan/apply", {})
+    code, body = call(API + "nodes/node-01/components/plan/apply", {"revision": body["revision"]})
     assert code in (200, 202), body
     # The plan sends the Node a whole configuration with the Hub's desired
     # reporting interval (300 s by default); keep this test at 10 s.
@@ -279,7 +279,7 @@ def check(start, env, work):
     ]
     code, body = call(API + "nodes/node-01/components/plan", {"components": components}, "PUT")
     assert code == 200, body
-    code, body = call(API + "nodes/node-01/components/plan/apply", {})
+    code, body = call(API + "nodes/node-01/components/plan/apply", {"revision": body["revision"]})
     assert code in (200, 202), body
     enable_pump()
     ids = lambda: {c["id"]: c.get("model") for c in get(API + "hardware/nodes/node-01")["components"]}

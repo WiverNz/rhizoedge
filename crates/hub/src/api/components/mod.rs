@@ -18,19 +18,16 @@ use super::{
     ApiState, catalog, hardware,
     support::{error, error_with, storage_error, timestamp},
 };
-use crate::control::config;
 use axum::{
     Json,
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rhizo_board_resources::{Unit, boards, models};
-use rhizo_mqtt_contract::payload::{PERIPHERALS_FEATURE, PeripheralConfig};
+use rhizo_board_resources::models;
 use rhizo_storage::HubDb;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 
 // The parts of planning, one module each (MOD-13); this module keeps the
 // types, storage, reconciliation and the REST handlers.
@@ -40,121 +37,16 @@ use crate::hardware::store::covers;
 pub(crate) use crate::hardware::store::record;
 use crate::hardware::store::{self as plan_store, Observation, Stored, stored};
 
-/// The stored form of a plan.
-fn text(plan: &Plan) -> String {
-    plan.text()
-}
-
-mod checks;
-mod configuration;
-mod diff;
-mod observed;
-mod usb;
-use checks::*;
-use configuration::*;
-use diff::*;
-use observed::*;
-use usb::*;
-
-const MAX_COMPONENTS: usize = 32;
-/// How long a Node may take to confirm before the plan says so.
-/// What `node.config` may change of a driver-level model, from the shared
-/// model table (MOD-07): `Local` for a model the table does not list.
-fn remote_class(key: &str) -> models::Remote {
-    models::spec(key).map_or(models::Remote::Local, |s| s.remote)
-}
-
-/// Whether a driver-level model is a battery fuel gauge, sent to a Node that
-/// also lists `config.gauge` (ADR-036). The list is the shared gauge table, so
-/// a new family needs no edit here and a new module on a known chip none at all.
-fn is_gauge(key: &str) -> bool {
-    rhizo_board_resources::gauges::gauge(key).is_some()
-}
-
-/// The module facts of a catalog model (its `gauge` block).
-fn module_facts(model: &str) -> Option<rhizo_domain::battery::ModuleFacts> {
-    let (_, e) = catalog::known(model)?;
-    serde_json::from_value(e.get("gauge")?.clone()).ok()
-}
-
-/// A battery profile of the catalog.
-pub(crate) fn battery_profile(id: &str) -> Option<rhizo_domain::battery::BatteryProfile> {
-    let (_, e) = catalog::known(id)?;
-    let mut p: rhizo_domain::battery::BatteryProfile =
-        serde_json::from_value(e.get("battery")?.clone()).ok()?;
-    p.id = id.to_owned();
-    p.name = e["name"].as_str().unwrap_or(id).to_owned();
-    Some(p)
-}
-
-/// What is known of a model, from the built-in catalog or the owner's models.
-#[derive(Clone, Debug, Default)]
-struct Model {
-    known: bool,
-    class: String,
-    bus: Option<String>,
-    driver: bool,
-    bench_type: Option<String>,
-    /// The built-in model it stands for.
-    key: String,
-}
-
-async fn model(db: &HubDb, id: &str) -> Result<Model, sqlx::Error> {
-    // A commercial module on a known chip (DFR0563 on the MAX17043) stands
-    // for that chip's driver: `driver_model` in its catalog entry.
-    let from = |key: &str, e: &Value| Model {
-        key: e["driver_model"].as_str().unwrap_or(key).to_owned(),
-        known: true,
-        class: e["class"].as_str().unwrap_or("part").to_owned(),
-        bus: e["bus"].as_str().map(str::to_owned),
-        driver: e["driver"].is_string()
-            && e["support"]
-                .as_array()
-                .is_some_and(|s| s.iter().any(|v| v == "implemented")),
-        bench_type: e["bench_type"].as_str().map(str::to_owned),
-    };
-    if let Some((_, e)) = catalog::known(id) {
-        return Ok(from(id, e));
-    }
-    let row: Option<(Option<String>, String)> = sqlx::query_as(
-        "SELECT driver_model, interfaces_json FROM hardware_models WHERE model_id=? AND deleted_at IS NULL",
-    )
-    .bind(id)
-    .fetch_optional(db.pool())
-    .await?;
-    Ok(match row {
-        None => Model::default(),
-        Some((Some(driver), _)) if catalog::known(&driver).is_some() => {
-            let (_, e) = catalog::known(&driver).unwrap_or(("", &Value::Null));
-            from(&driver, e)
-        }
-        Some((_, interfaces)) => Model {
-            known: true,
-            class: "part".into(),
-            bus: serde_json::from_str::<Vec<String>>(&interfaces)
-                .ok()
-                .and_then(|i| i.into_iter().next()),
-            key: id.to_owned(),
-            ..Model::default()
-        },
-    })
-}
-
-/// The built-in model a model stands for: itself, or the driver an own model
-/// links to.
-pub(super) async fn model_key(db: &HubDb, id: &str) -> Result<String, sqlx::Error> {
-    Ok(model(db, id).await?.key)
-}
-
-/// The resolved driver-level key of every Component of a plan, by id, for
-/// [`key`]: resolved once, used by every driver-specific decision.
-async fn keys_of(db: &HubDb, plan: &Plan) -> Result<Vec<(String, String)>, sqlx::Error> {
-    let mut keys = Vec::with_capacity(plan.components.len());
-    for w in &plan.components {
-        keys.push((w.id.clone(), model(db, &w.model).await?.key));
-    }
-    Ok(keys)
-}
+// Planning itself lives in `crate::hardware` (MOD-13): model resolution,
+// what is there, validation, the diff and the block for the Node. This
+// module keeps the REST handlers and the views.
+use crate::hardware::board::*;
+use crate::hardware::checks::*;
+use crate::hardware::diff::*;
+pub(crate) use crate::hardware::models::battery_profile;
+use crate::hardware::models::*;
+use crate::hardware::observed::*;
+use crate::hardware::service;
 
 /// The wanted plan of a Node: stored, or what is there now.
 pub(super) async fn desired(
@@ -165,109 +57,6 @@ pub(super) async fn desired(
     Ok(stored(&state.db, node_id)
         .await?
         .map_or_else(|| observed_plan(node), |s| s.desired))
-}
-
-/// The board table a Node runs, by the board it reports.
-pub(super) fn board_table(node: &Value) -> Option<&'static boards::Board> {
-    node["board"]["id"].as_str().and_then(boards::by_id)
-}
-
-/// The driver-level model a wanted Component stands for, from the keys
-/// [`model`] resolved per Component id: an owner's model linked to a built-in
-/// driver gets every check that driver needs (MOD-02). Without a resolved key
-/// the model id itself.
-fn key<'a>(keys: &'a [(String, String)], w: &'a Wanted) -> &'a str {
-    keys.iter()
-        .find(|(id, _)| *id == w.id)
-        .map_or(w.model.as_str(), |(_, k)| k.as_str())
-}
-
-/// The shared check of a plan against a board, as the Node checks it at boot.
-pub(super) fn resource_check(
-    board: &boards::Board,
-    plan: &Plan,
-    keys: &[(String, String)],
-    fill: bool,
-) -> models::Checked {
-    let uses: Vec<models::Use<'_>> = plan
-        .components
-        .iter()
-        .filter(|w| models::spec(key(keys, w)).is_some())
-        // A NAU7802's channel B is the same chip at the same address.
-        .filter(|w| !(key(keys, w) == "nau7802" && w.channel == Some(2)))
-        .map(|w| models::Use {
-            id: &w.id,
-            model: key(keys, w),
-            address: w.address.and_then(|a| u8::try_from(a).ok()),
-            channel: w.channel,
-            role: w.role.as_deref(),
-        })
-        .collect();
-    models::check(board.resources, &uses, fill)
-}
-
-/// Where each wanted Component goes on the board: its group, pins and the
-/// address it ends up with. Empty without a board table.
-pub(super) async fn placements(
-    db: &HubDb,
-    plan: &Plan,
-    node: &Value,
-) -> Result<Vec<Value>, sqlx::Error> {
-    let Some(table) = board_table(node) else {
-        return Ok(Vec::new());
-    };
-    let keys = keys_of(db, plan).await?;
-    let checked = resource_check(table, plan, &keys, false);
-    Ok(checked
-        .placements
-        .iter()
-        .map(|p| {
-            json!({
-                "component_id": p.id, "group": p.group, "address": p.address, "channel": p.channel,
-                "pins": p.group.map(|g| group_pins(table, g)).unwrap_or_default(),
-            })
-        })
-        .collect())
-}
-
-/// The pins a placed Component gets, with what each does and what to know.
-pub(super) fn group_pins(board: &boards::Board, group: &str) -> Vec<Value> {
-    let Some(g) = board
-        .resources
-        .always
-        .iter()
-        .chain(board.resources.optional)
-        .find(|g| g.name == group)
-    else {
-        return Vec::new();
-    };
-    let roles = boards::roles(group);
-    g.units
-        .iter()
-        .filter_map(|u| match u {
-            Unit::Pin(p) => Some(*p),
-            _ => None,
-        })
-        .enumerate()
-        .map(|(i, pin)| {
-            let notes: Vec<&str> = rhizo_board_resources::pins::notes(board.chip, pin)
-                .into_iter()
-                .map(rhizo_board_resources::pins::PinNote::code)
-                .collect();
-            json!({"pin": pin, "role": roles.get(i), "notes": notes})
-        })
-        .collect()
-}
-
-/// What a Node can take without USB.
-#[derive(Clone, Copy, Debug, Default)]
-struct Remote {
-    /// `config.peripherals`: the monitoring parts.
-    peripherals: bool,
-    /// `config.hardware`: the models classed [`models::Remote::Hardware`].
-    hardware: bool,
-    /// `config.gauge` as well: battery fuel gauges.
-    gauge: bool,
 }
 
 /// A Node the Hub knows, or one registered by hand that has not connected
@@ -308,31 +97,6 @@ fn plan_status(s: Option<&Stored>, changes: &[Value]) -> &'static str {
         },
         _ if changes.iter().any(|c| c["how"] != "hub") => "pending",
         _ => "applied",
-    }
-}
-
-fn remote(node: &Value) -> Remote {
-    // Not connected yet: planned for the firmware it will have; nothing is
-    // sent before it reports its own list.
-    if node["expected"] == true {
-        return Remote {
-            peripherals: true,
-            hardware: true,
-            gauge: true,
-        };
-    }
-    let lists = |f: &str| {
-        node["commands"]
-            .as_array()
-            .is_some_and(|c| c.iter().any(|v| v == f))
-    };
-    Remote {
-        peripherals: lists(PERIPHERALS_FEATURE),
-        hardware: lists(PERIPHERALS_FEATURE)
-            && lists(rhizo_mqtt_contract::payload::HARDWARE_FEATURE),
-        gauge: lists(PERIPHERALS_FEATURE)
-            && lists(rhizo_mqtt_contract::payload::HARDWARE_FEATURE)
-            && lists(rhizo_mqtt_contract::payload::GAUGE_FEATURE),
     }
 }
 
@@ -438,12 +202,8 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
         "config": node["config"],
         "changes": changes,
         "issues": issues,
-        "ready": !issues_block(&issues),
+        "ready": !blocks(&issues),
     })))
-}
-
-fn issues_block(issues: &[Value]) -> bool {
-    issues.iter().any(|i| i["severity"] == "error")
 }
 
 /// `GET /nodes/{id}/components/plan`.
@@ -550,238 +310,143 @@ pub async fn put(
     }
 }
 
-/// The out-of-service changes the plan wants, for sensors only.
-async fn service_marks(
-    state: &ApiState,
-    node: &Value,
-    plan: &Plan,
-    there: &Plan,
-) -> Result<Vec<config::ServiceMark>, sqlx::Error> {
-    let keys = keys_of(&state.db, plan).await?;
-    Ok(pair(plan, there, &keys)
-        .into_iter()
-        .filter_map(|(w, o)| {
-            let (w, o) = (w?, o?);
-            (w.enabled != o.enabled && is_sensor(node, &o.id)).then(|| config::ServiceMark {
-                component_id: o.id.clone(),
-                in_service: w.enabled,
-            })
-        })
-        .collect())
+/// The plan revision a mutating request was made against (fifth review
+/// P2-03): a plan saved since makes it a conflict, so a page that shows an
+/// older plan never applies, rolls back or discards a newer one. 0 when no
+/// plan is stored.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Expect {
+    revision: i64,
 }
 
-fn is_sensor(node: &Value, id: &str) -> bool {
-    node["components"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|c| c["id"] == id && c["class"] == "sensor")
+fn plan_changed(revision: i64) -> Response {
+    error_with(
+        StatusCode::CONFLICT,
+        "plan_changed",
+        "the plan was changed elsewhere; load it again",
+        json!({"revision": revision}),
+    )
 }
 
-/// Sends what can be sent: out-of-service marks at once, monitoring-only
-/// peripherals as a retained `node.config`. The rest stays pending.
-async fn send(state: &ApiState, node_id: &str) -> Response {
-    let (node, s) = match (
-        hardware::one(state, node_id).await,
-        stored(&state.db, node_id).await,
-    ) {
-        (Ok(Some(n)), Ok(s)) => (n, s),
-        (Ok(None), _) => {
-            return match node_or_expected(state, node_id).await {
-                Ok(Some(_)) => error(
-                    StatusCode::CONFLICT,
-                    "node_not_connected",
-                    "the Node has not connected yet; the plan is kept for it",
-                ),
-                Ok(None) => error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
-                Err(_) => storage_error(),
-            };
-        }
-        _ => return storage_error(),
-    };
-    let there = observed_plan(&node);
-    let desired = s
-        .as_ref()
-        .map_or_else(|| there.clone(), |s| s.desired.clone());
-    let issues = match check(&state.db, &desired, &node).await {
-        Ok(i) => i,
-        Err(_) => return storage_error(),
-    };
-    if issues_block(&issues) {
-        return error_with(
+/// The plan operations' refusals as the documented error envelope.
+fn refused(r: service::Refusal) -> Response {
+    use service::Refusal as R;
+    match r {
+        R::Changed(revision) => plan_changed(revision),
+        R::Invalid(issues) => error_with(
             StatusCode::UNPROCESSABLE_ENTITY,
             "plan_invalid",
             "the plan has errors; nothing was sent",
             json!({"issues": issues}),
-        );
-    }
-    // Nothing is changed while a dose of this Node is open: a configuration
-    // switches the pump off and may restart the Node (M13-057).
-    match crate::firmware::watering_open(&state.db, node_id).await {
-        Ok(false) => {}
-        Ok(true) => {
-            return error(
-                StatusCode::CONFLICT,
-                "watering_in_progress",
-                "a watering command of this Node is open; nothing was sent",
-            );
-        }
-        Err(_) => return storage_error(),
-    }
-    if s.is_none()
-        && save(state, node_id, &desired, None, "saved", None)
-            .await
-            .is_err()
-    {
-        return storage_error();
-    }
-    let applied = s
-        .as_ref()
-        .and_then(|s| s.applied.clone())
-        .unwrap_or_else(|| there.clone());
-    let pending = match changes(&state.db, &desired, &there, &applied, remote(&node)).await {
-        Ok(c) => c,
-        Err(_) => return storage_error(),
-    };
-    let reached = reachable(&desired, &there, &pending);
-    let Ok(marks) = service_marks(state, &node, &desired, &there).await else {
-        return storage_error();
-    };
-    if pending.iter().any(|c| c["how"] == "node_config") {
-        let Ok(keys) = keys_of(&state.db, &desired).await else {
-            return storage_error();
-        };
-        let block = match peripherals(&desired, &keys, &pending, remote(&node).hardware) {
-            Ok(b) => b,
-            Err(component) => {
-                return error_with(
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    "soil_address_needed",
-                    "a soil probe needs its Modbus address; nothing was sent",
-                    json!({"component_id": component}),
-                );
-            }
-        };
-        // The plan's sent revision and history are written with the version,
-        // before it is published (MOD-11): refused when the plan changed.
-        let sent = text(&reached);
-        let plan = config::PlanSent {
-            revision: s.as_ref().map_or(0, |s| s.revision),
-            sent_json: &sent,
-            service: &marks,
-        };
-        match config::set_peripherals(
-            &state.commander,
-            node_id,
-            block,
-            Some(plan),
-            state.clock.now(),
-        )
-        .await
-        {
-            Ok(Ok(_)) => {}
-            Ok(Err(rejection)) => {
-                return error(
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    rejection.code(),
-                    &rejection.message(),
-                );
-            }
-            Err(crate::error::HubError::PumpNotReleased(n)) => {
-                return super::support::pump_not_released(&n);
-            }
-            Err(crate::error::HubError::Conflict(_)) => {
-                return error(
-                    StatusCode::CONFLICT,
-                    "plan_changed",
-                    "the plan was changed elsewhere; load it again",
-                );
-            }
-            Err(crate::error::HubError::Mqtt(_)) => {
-                // Committed with its service marks; only the broker is away.
-                return error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "broker_unavailable",
-                    "the broker is unavailable; the change is kept and sent when it is back",
-                );
-            }
-            Err(_) => return storage_error(),
-        }
-    } else if !marks.is_empty() {
-        // Hub-side marks alone: one transaction of their own.
-        let at = state.clock.now().timestamp_millis();
-        let written = async {
-            let mut tx = state.db.pool().begin().await?;
-            config::write_service(&mut tx, node_id, &marks, at).await?;
-            tx.commit().await
-        };
-        if written.await.is_err() {
-            return storage_error();
-        }
-    }
-    get(State(state.clone()), Path(node_id.to_owned())).await
-}
-
-/// `POST /nodes/{id}/components/plan/apply`.
-pub async fn apply(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
-    send(&state, &id).await
-}
-
-/// `POST /nodes/{id}/components/plan/rollback`: wants the last confirmed setup
-/// again and sends it. Without one, what is there now.
-pub async fn rollback(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
-    let (node, s) = match (
-        hardware::one(&state, &id).await,
-        stored(&state.db, &id).await,
-    ) {
-        (Ok(Some(n)), Ok(s)) => (n, s),
-        (Ok(None), _) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
-        _ => return storage_error(),
-    };
-    let target = s
-        .as_ref()
-        .and_then(|s| s.applied.clone().or_else(|| s.previous.clone()))
-        .unwrap_or_else(|| observed_plan(&node));
-    match save(&state, &id, &target, None, "rollback", None).await {
-        Ok(Ok(())) => {}
-        // A save that lost to another one is reported, not sent over it.
-        Ok(Err(r)) => return r,
-        Err(_) => return storage_error(),
-    }
-    send(&state, &id).await
-}
-
-/// `POST /nodes/{id}/components/plan/discard`: forgets pending wishes. One
-/// operation (fourth review P1, [`config::discard_plan`]): the observed setup
-/// becomes the plan over the revision read here, the sent plan is cleared,
-/// and a hardware change that has not reached the Node is withdrawn.
-pub async fn discard(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
-    let node = match hardware::one(&state, &id).await {
-        Ok(Some(n)) => n,
-        Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
-        Err(_) => return storage_error(),
-    };
-    let revision = match stored(&state.db, &id).await {
-        Ok(Some(s)) => s.revision,
-        // No plan stored: nothing to discard.
-        Ok(None) => return get(State(state), Path(id)).await,
-        Err(_) => return storage_error(),
-    };
-    let desired = text(&observed_plan(&node));
-    let discard = config::PlanDiscard {
-        revision,
-        desired_json: &desired,
-    };
-    match config::discard_plan(&state.commander, &id, discard, state.clock.now()).await {
-        Ok(_) => get(State(state), Path(id)).await,
-        Err(crate::error::HubError::Conflict(_)) => error_with(
-            StatusCode::CONFLICT,
-            "plan_changed",
-            "the plan was changed elsewhere; load it again",
-            json!({"revision": revision}),
         ),
-        Err(_) => storage_error(),
+        R::Watering => error(
+            StatusCode::CONFLICT,
+            "watering_in_progress",
+            "a watering command of this Node is open; nothing was sent",
+        ),
+        R::SoilAddress(component) => error_with(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "soil_address_needed",
+            "a soil probe needs its Modbus address; nothing was sent",
+            json!({"component_id": component}),
+        ),
+        R::Contract(rejection) => error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            rejection.code(),
+            &rejection.message(),
+        ),
+        R::PumpNotReleased(n) => super::support::pump_not_released(&n),
+        R::Broker => error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "broker_unavailable",
+            "the broker is unavailable; the change is kept and sent when it is back",
+        ),
+        R::Storage => storage_error(),
     }
+}
+
+/// The connected Node a plan operation acts on, or its refusal.
+async fn connected(state: &ApiState, id: &str) -> Result<Value, Response> {
+    match hardware::one(state, id).await {
+        Ok(Some(n)) => Ok(n),
+        Ok(None) => Err(match node_or_expected(state, id).await {
+            Ok(Some(_)) => error(
+                StatusCode::CONFLICT,
+                "node_not_connected",
+                "the Node has not connected yet; the plan is kept for it",
+            ),
+            Ok(None) => error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
+            Err(_) => storage_error(),
+        }),
+        Err(_) => Err(storage_error()),
+    }
+}
+
+fn ctx(state: &ApiState) -> service::Ctx<'_> {
+    service::Ctx {
+        db: &state.db,
+        commander: &state.commander,
+        now: state.clock.now(),
+    }
+}
+
+/// Runs one plan operation on a connected Node and answers with the plan.
+async fn operate<'a, F, Fut>(state: &'a ApiState, id: &'a str, op: F) -> Response
+where
+    F: FnOnce(service::Ctx<'a>, Value) -> Fut,
+    Fut: std::future::Future<Output = Result<(), service::Refusal>>,
+{
+    let node = match connected(state, id).await {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
+    match op(ctx(state), node).await {
+        Ok(()) => get(State(state.clone()), Path(id.to_owned())).await,
+        Err(r) => refused(r),
+    }
+}
+
+/// `POST /nodes/{id}/components/plan/apply` with `{"revision"}`
+/// ([`service::apply`]).
+pub async fn apply(
+    State(state): State<ApiState>,
+    Path(id): Path<String>,
+    Json(expect): Json<Expect>,
+) -> Response {
+    let node_id = id.clone();
+    operate(&state, &id, |c, node| async move {
+        service::apply(&c, &node_id, &node, expect.revision).await
+    })
+    .await
+}
+
+/// `POST /nodes/{id}/components/plan/rollback` with `{"revision"}`
+/// ([`service::rollback`]).
+pub async fn rollback(
+    State(state): State<ApiState>,
+    Path(id): Path<String>,
+    Json(expect): Json<Expect>,
+) -> Response {
+    let node_id = id.clone();
+    operate(&state, &id, |c, node| async move {
+        service::rollback(&c, &node_id, &node, expect.revision).await
+    })
+    .await
+}
+
+/// `POST /nodes/{id}/components/plan/discard` with `{"revision"}`
+/// ([`service::discard`]).
+pub async fn discard(
+    State(state): State<ApiState>,
+    Path(id): Path<String>,
+    Json(expect): Json<Expect>,
+) -> Response {
+    let node_id = id.clone();
+    operate(&state, &id, |c, node| async move {
+        service::discard(&c, &node_id, &node, expect.revision).await
+    })
+    .await
 }
 
 /// Marks Components out of service in node descriptions, and drops their faults.
@@ -831,7 +496,7 @@ pub async fn take_out(
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     };
-    if !is_sensor(&node, &component) {
+    if !service::is_sensor(&node, &component) {
         return error(
             StatusCode::UNPROCESSABLE_ENTITY,
             "not_a_sensor",
@@ -875,6 +540,10 @@ pub async fn put_back(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use crate::hardware::configuration::{gauge_block, peripherals};
+    use crate::hardware::usb::provision;
+    use rhizo_board_resources::boards;
+    use rhizo_mqtt_contract::payload::PeripheralConfig;
 
     fn w(id: &str, model: &str) -> Wanted {
         Wanted {

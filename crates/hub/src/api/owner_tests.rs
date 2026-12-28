@@ -331,11 +331,7 @@ async fn a_plan_is_checked_and_only_peripherals_go_over_mqtt() {
     assert_eq!(status, StatusCode::OK);
     assert!(plan["issues"].to_string().contains("i2c_conflict"));
     let (status, _) = api
-        .json(
-            "POST",
-            "/api/v1/nodes/node-01/components/plan/apply",
-            json!({}),
-        )
+        .plan_action("/api/v1/nodes/node-01/components/plan", "apply")
         .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(api.transport.published().is_empty());
@@ -359,11 +355,7 @@ async fn a_plan_is_checked_and_only_peripherals_go_over_mqtt() {
         .await
         .unwrap();
     let (status, plan) = api
-        .json(
-            "POST",
-            "/api/v1/nodes/node-01/components/plan/apply",
-            json!({}),
-        )
+        .plan_action("/api/v1/nodes/node-01/components/plan", "apply")
         .await;
     assert_eq!(status, StatusCode::OK, "{plan}");
     let sent = api.transport.published();
