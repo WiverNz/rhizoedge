@@ -721,3 +721,43 @@ async fn a_replacement_keeps_old_readings_and_writes_out() {
     .unwrap();
     assert!(!written, "the unit changed since the operation started");
 }
+
+/// Ninth review P1-01: a change of load cell is one transaction. When its
+/// history entry cannot be written, neither the new unit nor the settings
+/// stand; two saves of the same change at once make one new unit.
+#[tokio::test]
+async fn a_load_cell_change_is_one_write() {
+    let a = TestApi::start().await;
+    node_with_scale(&a).await;
+    const NAU: &str = "/api/v1/nodes/node-01/scales/scale-0";
+    let cell = |c: &str| json!({"role":"generic","density":1.0,"stability_g":2.0,"load_cell":c});
+    assert_eq!(a.json("PUT", NAU, cell("adafruit-4540")).await.0, 200);
+    let unit = a.get(NAU).await.1["unit"].as_i64().unwrap();
+    sqlx::query("CREATE TRIGGER no_history BEFORE INSERT ON node_config_history BEGIN SELECT RAISE(ABORT,'refused'); END")
+        .execute(a.db.pool())
+        .await
+        .unwrap();
+    let (status, _) = a.json("PUT", NAU, cell("sparkfun-tal220b")).await;
+    assert!(status.is_server_error(), "{status}");
+    let (_, v) = a.get(NAU).await;
+    assert_eq!(
+        v["unit"].as_i64(),
+        Some(unit),
+        "no new unit without its entry"
+    );
+    assert_eq!(v["settings"]["load_cell"], "adafruit-4540", "{v}");
+    sqlx::query("DROP TRIGGER no_history")
+        .execute(a.db.pool())
+        .await
+        .unwrap();
+    let (x, y) = tokio::join!(
+        a.json("PUT", NAU, cell("sparkfun-tal220b")),
+        a.json("PUT", NAU, cell("sparkfun-tal220b"))
+    );
+    assert_eq!((x.0.as_u16(), y.0.as_u16()), (200, 200));
+    assert_eq!(
+        a.get(NAU).await.1["unit"].as_i64(),
+        Some(unit + 1),
+        "one new unit"
+    );
+}

@@ -2269,6 +2269,7 @@
   "notice_webhook_secret": "Новый секрет webhook (от 16 символов)",
   "notice_home_assistant_prefix": "Префикс discovery",
   "notice_test_email": "Отправить тестовое письмо",
+  "notice_test_telegram": "Отправить тест",
   "notice_test_webhook": "Отправить тестовый webhook",
   "notice_channel": "Канал",
   "notice_channel_telegram": "Telegram",

@@ -234,11 +234,11 @@ fn invalid() -> Response {
 }
 async fn settings(State(a): State<ApiState>) -> Response {
     reply(Settings::load(a.db.pool()).await.map(|s| {
-        json!({"settings":s,"channels":delivery::CHANNELS.iter().map(|c| c.name).collect::<Vec<_>>(),"configured":delivery::exists(delivery::TOKEN),"smtp_password":delivery::exists(delivery::SMTP),"webhook_secret":delivery::exists(delivery::WEBHOOK)})
+        json!({"settings":s,"channels":delivery::CHANNELS.iter().map(|c| c.name).collect::<Vec<_>>(),"configured":delivery::exists_for(&s, delivery::TOKEN),"smtp_password":delivery::exists_for(&s, delivery::SMTP),"webhook_secret":delivery::exists_for(&s, delivery::WEBHOOK)})
     }))
 }
 async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
-    let Ok(s) = serde_json::from_value::<Settings>(body["settings"].clone()) else {
+    let Ok(mut s) = serde_json::from_value::<Settings>(body["settings"].clone()) else {
         return invalid();
     };
     let token = body["token"].as_str().unwrap_or_default();
@@ -258,11 +258,11 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
         || s.email.enabled
             && !s.email.username.is_empty()
             && smtp_password.is_empty()
-            && !delivery::exists(delivery::SMTP)
+            && !delivery::exists_for(&old, delivery::SMTP)
         || s.webhook.enabled
             && s.webhook.auth != "none"
             && webhook_secret.is_empty()
-            && !delivery::exists(delivery::WEBHOOK)
+            && !delivery::exists_for(&old, delivery::WEBHOOK)
         || s.categories.iter().chain(&s.objects).any(|v| {
             v.is_empty()
                 || v.len() > 96
@@ -278,7 +278,8 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
         })
         || (old.recipients != s.recipients && token.is_empty())
         || s.telegram
-            && (s.recipients.is_empty() || token.is_empty() && !delivery::exists(delivery::TOKEN))
+            && (s.recipients.is_empty()
+                || token.is_empty() && !delivery::exists_for(&old, delivery::TOKEN))
         || s.delay_s.unwrap_or_default() > 86400
         || s.cooldown_s.unwrap_or_default() > 604800
         || s.repeat_s > 604800
@@ -309,31 +310,42 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
     {
         return invalid();
     }
-    for (path, value) in [
-        (delivery::TOKEN, token),
-        (delivery::SMTP, smtp_password),
-        (delivery::WEBHOOK, webhook_secret),
-    ] {
-        if !value.is_empty() && delivery::save(path, value).is_err() {
-            return storage_error();
-        }
+    // A new secret makes a new secrets revision, written before the settings
+    // that name it; the settings and their secrets change together (ninth
+    // review P1-02). A client never sets the revision.
+    // Each channel's secret, by its registration (MOD-17).
+    let given: Vec<(&str, &str)> = delivery::CHANNELS
+        .iter()
+        .filter(|c| !c.secret.is_empty())
+        .map(|c| (c.secret, body[c.secret_field].as_str().unwrap_or_default()))
+        .collect();
+    let names: Vec<&str> = given.iter().map(|(n, _)| *n).collect();
+    let renewed = given.iter().any(|(_, v)| !v.is_empty());
+    s.secrets_revision = old.secrets_revision + u64::from(renewed);
+    if renewed && delivery::save_revision(&given, old.secrets_revision, s.secrets_revision).is_err()
+    {
+        return storage_error();
     }
-    reply(async {
+    let revision = s.secrets_revision;
+    let answer = reply(async {
  let mut tx=a.db.pool().begin_write().await?;
  sqlx::query("UPDATE notification_settings SET settings=?").bind(json!(s).to_string()).execute(&mut *tx).await?;
  // A disabled, re-addressed or re-keyed channel drops what waits for it.
- for (channel, changed) in [
-     ("telegram", !s.telegram || old.recipients != s.recipients || !token.is_empty()),
-     ("email", !s.email.enabled || old.email != s.email || !smtp_password.is_empty()),
-     ("webhook", !s.webhook.enabled || old.webhook != s.webhook || !webhook_secret.is_empty()),
- ] {
-     if changed {
-         sqlx::query("UPDATE notifications SET status='cancelled' WHERE channel=? AND status='pending'").bind(channel).execute(&mut *tx).await?;
+ // A disabled, re-addressed or re-keyed channel drops what waits for it,
+ // each as its registration says (MOD-17).
+ for c in delivery::CHANNELS {
+     let rekeyed = !c.secret_field.is_empty() && body[c.secret_field].as_str().is_some_and(|v| !v.is_empty());
+     if !(c.enabled)(&s) || (c.addressed)(&old, &s) || rekeyed {
+         sqlx::query("UPDATE notifications SET status='cancelled' WHERE channel=? AND status='pending'").bind(c.name).execute(&mut *tx).await?;
      }
  }
  tx.commit().await?;
  Ok(json!({}))
- }.await)
+ }.await);
+    if renewed {
+        delivery::prune(&names, revision);
+    }
+    answer
 }
 /// Queue a test for the saved, enabled destinations of one channel.
 async fn test(State(a): State<ApiState>, body: Option<Json<Value>>) -> Response {

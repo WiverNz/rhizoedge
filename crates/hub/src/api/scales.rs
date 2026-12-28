@@ -237,45 +237,11 @@ pub async fn put(
         );
     }
     let now = state.clock.now().timestamp_millis();
-    let pool = state.db.pool();
-    let before = match scale::settings(pool, &node, &component).await {
-        Ok((b, ..)) => b,
-        Err(_) => return storage_error(),
-    };
-    // Another load cell is another scale: its calibration starts again.
-    let swapped = before.load_cell.is_some() && before.load_cell != s.load_cell;
-    if swapped
-        && scale::new_unit(
-            pool,
-            &node,
-            &component,
-            Some(&module),
-            now,
-            Some("load cell changed"),
-        )
+    if scale::save_settings(&state.db, &node, &component, &s, &module, now)
         .await
         .is_err()
     {
         return storage_error();
-    }
-    let done = sqlx::query("INSERT INTO scale_settings(node_id,component_id,role,plant_id,container_g,capacity_g,density,low_water_g,stability_g,load_cell,rated_g,platform_g,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_id,component_id) DO UPDATE SET role=excluded.role,plant_id=excluded.plant_id,container_g=excluded.container_g,capacity_g=excluded.capacity_g,density=excluded.density,low_water_g=excluded.low_water_g,stability_g=excluded.stability_g,load_cell=excluded.load_cell,rated_g=excluded.rated_g,platform_g=excluded.platform_g,updated_at=excluded.updated_at")
-        .bind(&node).bind(&component).bind(&s.role).bind(&s.plant_id).bind(s.container_g).bind(s.capacity_g).bind(s.density).bind(s.low_water_g).bind(s.stability_g).bind(&s.load_cell).bind(s.rated_g).bind(s.platform_g).bind(now)
-        .execute(pool).await;
-    if done.is_err() {
-        return storage_error();
-    }
-    if swapped {
-        let _ = super::components::record(
-            &state.db,
-            &node,
-            now,
-            "replaced",
-            None,
-            None,
-            None,
-            Some(&component),
-        )
-        .await;
     }
     get(State(state), Path((node, component))).await
 }

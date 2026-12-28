@@ -245,8 +245,8 @@ impl Settings {
 /// Records a new physical unit for a component: the old unit's calibration
 /// and tare no longer apply. Used for a replaced module and a load cell
 /// changed through the scale settings.
-pub async fn new_unit(
-    pool: &SqlitePool,
+pub async fn new_unit<'e, E: sqlx::SqliteExecutor<'e>>(
+    pool: E,
     node: &str,
     component: &str,
     model: Option<&str>,
@@ -265,6 +265,66 @@ pub async fn new_unit(
     .execute(pool)
     .await
     .map(|_| ())
+}
+
+/// Saves a scale's settings as one transaction (ninth review P1-01): the
+/// stored load cell is read inside it, and when the cell changes the new
+/// physical unit, the settings and the `replaced` history entry are written
+/// together, or none of them. Two saves at once are serialised by the write
+/// lock, so a change of cell makes one new unit. Returns whether the cell
+/// changed.
+///
+/// # Errors
+/// Storage failures; nothing is written then.
+pub async fn save_settings(
+    db: &rhizo_storage::HubDb,
+    node: &str,
+    component: &str,
+    s: &Settings,
+    module: &str,
+    now: i64,
+) -> sqlx::Result<bool> {
+    let mut tx = db.pool().begin_write().await?;
+    let before: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT load_cell FROM scale_settings WHERE node_id=? AND component_id=?",
+    )
+    .bind(node)
+    .bind(component)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let before = before.flatten();
+    // Another load cell is another scale: its calibration starts again.
+    let swapped = before.is_some() && before != s.load_cell;
+    if swapped {
+        new_unit(
+            &mut *tx,
+            node,
+            component,
+            Some(module),
+            now,
+            Some("load cell changed"),
+        )
+        .await?;
+    }
+    sqlx::query("INSERT INTO scale_settings(node_id,component_id,role,plant_id,container_g,capacity_g,density,low_water_g,stability_g,load_cell,rated_g,platform_g,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_id,component_id) DO UPDATE SET role=excluded.role,plant_id=excluded.plant_id,container_g=excluded.container_g,capacity_g=excluded.capacity_g,density=excluded.density,low_water_g=excluded.low_water_g,stability_g=excluded.stability_g,load_cell=excluded.load_cell,rated_g=excluded.rated_g,platform_g=excluded.platform_g,updated_at=excluded.updated_at")
+        .bind(node).bind(component).bind(&s.role).bind(&s.plant_id).bind(s.container_g).bind(s.capacity_g).bind(s.density).bind(s.low_water_g).bind(s.stability_g).bind(&s.load_cell).bind(s.rated_g).bind(s.platform_g).bind(now)
+        .execute(&mut *tx)
+        .await?;
+    if swapped {
+        crate::hardware::store::record_on(
+            &mut tx,
+            node,
+            now,
+            "replaced",
+            None,
+            None,
+            None,
+            Some(component),
+        )
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(swapped)
 }
 
 /// The physical unit now in place (1 until a replacement).

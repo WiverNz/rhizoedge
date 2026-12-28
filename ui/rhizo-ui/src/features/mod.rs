@@ -71,23 +71,39 @@ pub fn render(key: &str, ids: &[String], ctx: Ctx) -> AnyView {
 
 #[cfg(test)]
 mod tests {
-    /// MOD-09: every rule of a feature's stylesheet is scoped under its
-    /// `feature-<scope>` element, so two features' styles never meet.
+    /// MOD-09: every feature directory's `style.css` is linked from
+    /// `index.html`, and every rule of it is scoped under its
+    /// `feature-<directory>` element, so two features' styles never meet.
+    /// Found on disk: a new feature's stylesheet needs no entry here.
     #[test]
     fn feature_styles_are_scoped() {
-        for (scope, css) in [("energy", include_str!("energy/style.css"))] {
-            let mut body = css;
-            while let Some(start) = body.find("/*") {
-                let end = body[start..]
-                    .find("*/")
-                    .map_or(body.len(), |e| start + e + 2);
-                assert!(body[..start].trim().is_empty() || !body[..start].contains('{'));
-                body = &body[end..];
-                if !body.trim_start().starts_with("/*") {
-                    break;
-                }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let index = std::fs::read_to_string(root.join("index.html")).unwrap();
+        let mut found = 0;
+        for dir in std::fs::read_dir(root.join("src/features")).unwrap() {
+            let dir = dir.unwrap().path();
+            let file = dir.join("style.css");
+            if !file.is_file() {
+                continue;
             }
-            for rule in body.split('}').map(str::trim).filter(|r| !r.is_empty()) {
+            found += 1;
+            let scope = dir.file_name().unwrap().to_string_lossy().to_string();
+            assert!(
+                index.contains(&format!("href=\"src/features/{scope}/style.css\"")),
+                "{scope}: style.css is not linked from index.html"
+            );
+            let css = std::fs::read_to_string(&file).unwrap();
+            // Comments out, then every rule's selectors.
+            let mut code = String::new();
+            let mut rest = css.as_str();
+            while let Some(start) = rest.find("/*") {
+                code.push_str(&rest[..start]);
+                rest = rest[start..]
+                    .find("*/")
+                    .map_or("", |e| &rest[start + e + 2..]);
+            }
+            code.push_str(rest);
+            for rule in code.split('}').map(str::trim).filter(|r| !r.is_empty()) {
                 let selectors = rule.split('{').next().unwrap_or("");
                 for sel in selectors.split(',') {
                     assert!(
@@ -97,7 +113,13 @@ mod tests {
                     );
                 }
             }
+            // A page of this directory renders in that scope.
+            assert!(
+                super::PAGES.iter().any(|p| p.scope == scope),
+                "{scope}: no page renders in .feature-{scope}"
+            );
         }
+        assert!(found > 0, "no feature stylesheet was found");
         // Every declared page names a scope.
         for p in super::PAGES {
             assert!(!p.scope.is_empty(), "{}", p.key);

@@ -19,99 +19,80 @@ use rhizo_mqtt_contract::payload::{ActuatorKind, SensorId};
 /// The default control-API port (PRD 020 §Interfaces).
 pub const DEFAULT_CONTROL_PORT: u16 = 9090;
 
-/// A simulated sensor group.
-///
-/// A group, not a measurement kind: real hardware is a probe that produces
-/// several kinds at once, and `--sensors` selects hardware. The kinds each
-/// group produces are declared once in `capabilities`, which is also what
-/// drives sampling - a Node must not declare what it does not publish.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum SensorGroup {
+/// Declares the groups once (MOD-12): the variant, its `--sensors` name and
+/// its place in [`SensorGroup::ALL`]; the enum, `ALL` and `as_str` come from
+/// it. The groups after `;` are no `--sensors` name.
+macro_rules! groups {
+    ($($(#[$doc:meta])* $variant:ident => $name:literal,)* ; $($(#[$xdoc:meta])* $xvariant:ident => $xname:literal,)*) => {
+        /// A simulated sensor group.
+        ///
+        /// A group, not a measurement kind: real hardware is a probe that produces
+        /// several kinds at once, and `--sensors` selects hardware. The kinds each
+        /// group produces are declared once in `capabilities`, which is also what
+        /// drives sampling - a Node must not declare what it does not publish.
+        #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+        pub enum SensorGroup {
+            $($(#[$doc])* $variant,)*
+            $($(#[$xdoc])* $xvariant,)*
+        }
+
+        impl SensorGroup {
+            /// Every `--sensors` group, in declaration order.
+            pub const ALL: &'static [Self] = &[$(Self::$variant,)*];
+
+            /// The lowercase name accepted by `--sensors`.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name,)*
+                    $(Self::$xvariant => $xname,)*
+                }
+            }
+        }
+    };
+}
+
+groups! {
     /// Soil probe: moisture, temperature, EC.
-    Soil,
+    Soil => "soil",
     /// Pot scale: weight.
-    Weight,
+    Weight => "weight",
     /// Reservoir level.
-    Tank,
+    Tank => "tank",
     /// Tray leak detector.
-    Leak,
+    Leak => "leak",
     /// The Node's own supply gauge. Declared automatically by
     /// `--power-mode battery`; selectable here for a mains Node that still
     /// reports a backup pack.
-    Battery,
+    Battery => "battery",
     /// Air temperature and humidity (SHT45).
-    Air,
+    Air => "air",
     /// Ambient light in lux (VEML7700).
-    Lux,
+    Lux => "lux",
     /// PPFD from a PAR sensor (SEN0641).
-    Par,
+    Par => "par",
     /// Reservoir high-level switch (SEN0368).
-    TankHigh,
+    TankHigh => "tank-high",
     /// One power monitor (INA260) per declared grow light.
-    Power,
+    Power => "power",
     /// A sensor from a later firmware: its model and its kind are unknown to
     /// this Hub. For testing that unknown hardware is shown and not guessed at.
-    Future,
+    Future => "future",
     /// A second soil probe of the same model, uncalibrated like a new one.
-    Soil2,
+    Soil2 => "soil2",
     /// SEN0575 tipping-bucket rain gauge.
-    Rain,
+    Rain => "rain",
     /// NAU7802 load-cell scale, channel A (`scale-0`).
-    Scale,
+    Scale => "scale",
     /// A second load cell on the NAU7802's channel B (`scale-1`).
-    ScaleB,
+    ScaleB => "scale-b",
     /// DFRobot KIT0176 weight kits (`scale-64` .. `scale-67`; 0x64 from
     /// `--sensors`, the addresses from `node.config`).
-    Kit0176,
+    Kit0176 => "kit0176",
+    ;
     /// A battery fuel gauge (`gauge-0`), from `--battery-gauge` or
     /// `node.config`; not a `--sensors` name (ADR-036).
-    Gauge,
-}
-
-impl SensorGroup {
-    /// Every group, in declaration order.
-    pub const ALL: [Self; 16] = [
-        Self::Soil,
-        Self::Weight,
-        Self::Tank,
-        Self::Leak,
-        Self::Battery,
-        Self::Air,
-        Self::Lux,
-        Self::Par,
-        Self::TankHigh,
-        Self::Power,
-        Self::Future,
-        Self::Soil2,
-        Self::Rain,
-        Self::Scale,
-        Self::ScaleB,
-        Self::Kit0176,
-    ];
-
-    /// The lowercase name accepted by `--sensors`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Soil => "soil",
-            Self::Weight => "weight",
-            Self::Tank => "tank",
-            Self::Leak => "leak",
-            Self::Battery => "battery",
-            Self::Air => "air",
-            Self::Lux => "lux",
-            Self::Par => "par",
-            Self::TankHigh => "tank-high",
-            Self::Power => "power",
-            Self::Future => "future",
-            Self::Soil2 => "soil2",
-            Self::Rain => "rain",
-            Self::Scale => "scale",
-            Self::ScaleB => "scale-b",
-            Self::Kit0176 => "kit0176",
-            Self::Gauge => "gauge",
-        }
-    }
+    Gauge => "gauge",
 }
 
 impl fmt::Display for SensorGroup {
@@ -125,7 +106,8 @@ impl FromStr for SensorGroup {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|g| g.as_str() == s)
             .ok_or_else(|| CliError::UnknownSensor(s.to_owned()))
     }

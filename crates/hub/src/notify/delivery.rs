@@ -51,6 +51,55 @@ pub(super) fn secret(name: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
+/// The file of a secret at a settings revision: revision 0 is the plain name
+/// (secrets saved before revisions, or by hand), later ones `<name>.r<n>`.
+fn at(name: &str, revision: u64) -> String {
+    if revision == 0 {
+        name.to_owned()
+    } else {
+        format!("{name}.r{revision}")
+    }
+}
+
+/// The secret that goes with these settings (ninth review P1-02).
+pub(super) fn secret_for(s: &Settings, name: &str) -> Option<String> {
+    secret(&at(name, s.secrets_revision))
+}
+
+/// Whether the secret that goes with these settings is saved.
+pub(super) fn exists_for(s: &Settings, name: &str) -> bool {
+    exists(&at(name, s.secrets_revision))
+}
+
+/// Writes every channel secret at `revision`: a new value where one is
+/// given, else the one of `from` carried forward. Done before the settings
+/// that name `revision` are committed; if that commit fails, the settings
+/// still name `from` and these files are never read.
+pub(super) fn save_revision(
+    values: &[(&str, &str)],
+    from: u64,
+    revision: u64,
+) -> std::io::Result<()> {
+    for &(name, value) in values {
+        if !value.is_empty() {
+            save(&at(name, revision), value)?;
+        } else if let Some(old) = secret(&at(name, from)) {
+            save(&at(name, revision), &old)?;
+        }
+    }
+    Ok(())
+}
+
+/// After `revision` is committed: drops the files older than the one before
+/// it (that one stays for a send that loaded the earlier settings).
+pub(super) fn prune(names: &[&str], revision: u64) {
+    for name in names {
+        for old in 0..revision.saturating_sub(1) {
+            let _ = std::fs::remove_file(dir().join(at(name, old)));
+        }
+    }
+}
+
 pub(super) enum Outcome {
     Sent,
     Retry(i64),
@@ -60,8 +109,16 @@ pub(super) enum Outcome {
 /// One delivery channel. A provider never touches the queue itself.
 pub(super) trait Provider {
     const CHANNEL: &'static str;
+    /// Its secret's file name, and the settings request field that sets it.
+    const SECRET: &'static str = "";
+    const SECRET_FIELD: &'static str = "";
     fn enabled(s: &Settings) -> bool;
     fn recipients(s: &Settings) -> Vec<String>;
+    /// Whether a settings change re-addresses it: what waits for it then is
+    /// cancelled, as on disabling it or on a new secret.
+    fn addressed(_old: &Settings, _new: &Settings) -> bool {
+        false
+    }
     fn send(
         &self,
         s: &Settings,
@@ -80,6 +137,11 @@ pub(super) struct Channel {
     pub(super) enabled: fn(&Settings) -> bool,
     /// Every destination configured for it, on or not.
     pub(super) recipients: fn(&Settings) -> Vec<String>,
+    /// Its secret's file name and the request field that sets it.
+    pub(super) secret: &'static str,
+    pub(super) secret_field: &'static str,
+    /// Whether a settings change re-addresses it.
+    pub(super) addressed: fn(&Settings, &Settings) -> bool,
     /// Its supervised delivery worker, built from what all providers share.
     pub(super) start:
         fn(Workers) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>,
@@ -112,6 +174,9 @@ const fn channel<P: Build>() -> Channel {
         name: P::CHANNEL,
         enabled: P::enabled,
         recipients: P::recipients,
+        secret: P::SECRET,
+        secret_field: P::SECRET_FIELD,
+        addressed: P::addressed,
         start: start::<P>,
     }
 }
@@ -152,6 +217,11 @@ impl Telegram {
 }
 impl Provider for Telegram {
     const CHANNEL: &'static str = "telegram";
+    const SECRET: &'static str = TOKEN;
+    const SECRET_FIELD: &'static str = "token";
+    fn addressed(old: &Settings, new: &Settings) -> bool {
+        old.recipients != new.recipients
+    }
     fn enabled(s: &Settings) -> bool {
         s.telegram
     }
@@ -159,7 +229,7 @@ impl Provider for Telegram {
         s.recipients.clone()
     }
     async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
-        let Some(token) = self.token.clone().or_else(|| secret(TOKEN)) else {
+        let Some(token) = self.token.clone().or_else(|| secret_for(s, TOKEN)) else {
             return Outcome::Failed;
         };
         let text = message(s, r).1;
@@ -185,6 +255,11 @@ pub(super) struct Email {
 }
 impl Provider for Email {
     const CHANNEL: &'static str = "email";
+    const SECRET: &'static str = SMTP;
+    const SECRET_FIELD: &'static str = "smtp_password";
+    fn addressed(old: &Settings, new: &Settings) -> bool {
+        old.email != new.email
+    }
     fn enabled(s: &Settings) -> bool {
         s.email.enabled
     }
@@ -192,7 +267,7 @@ impl Provider for Email {
         s.email.to.clone()
     }
     async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
-        let password = secret(SMTP);
+        let password = secret_for(s, SMTP);
         if !s.email.username.is_empty() && password.is_none() {
             return Outcome::Failed;
         }
@@ -221,6 +296,11 @@ pub(super) struct Webhook {
 }
 impl Provider for Webhook {
     const CHANNEL: &'static str = "webhook";
+    const SECRET: &'static str = WEBHOOK;
+    const SECRET_FIELD: &'static str = "webhook_secret";
+    fn addressed(old: &Settings, new: &Settings) -> bool {
+        old.webhook != new.webhook
+    }
     fn enabled(s: &Settings) -> bool {
         s.webhook.enabled
     }
@@ -234,7 +314,7 @@ impl Provider for Webhook {
             let host = url.host_str().unwrap_or_default().to_owned();
             return super::webhook::deliver(
                 &s.webhook,
-                secret(WEBHOOK).as_deref(),
+                secret_for(s, WEBHOOK).as_deref(),
                 &url,
                 &host,
                 addrs,
@@ -247,7 +327,7 @@ impl Provider for Webhook {
         }
         super::webhook::send(
             &s.webhook,
-            secret(WEBHOOK).as_deref(),
+            secret_for(s, WEBHOOK).as_deref(),
             r.get("id"),
             body.as_bytes(),
             now,

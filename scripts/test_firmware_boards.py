@@ -74,11 +74,16 @@ class Boards(unittest.TestCase):
         list without a CI image, or a CI profile for no release board, fails."""
         ci = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
         matrix = dict(re.findall(r'- profile: (board-[a-z0-9-]+)\n\s+target: ([a-z0-9_.-]+)', ci))
-        # The RP2350 image has its own job.
+        # The RP2350 image has its own job, built in firmware/rp2350-node with
+        # the target its .cargo/config.toml sets.
         rp = set(re.findall(r'cargo build --locked --release --features (board-[a-z0-9-]+)', ci))
+        config = (ROOT / 'firmware/rp2350-node/.cargo/config.toml').read_text(encoding='utf-8')
+        rp_target = re.search(r'^\[build\]\s*\ntarget\s*=\s*"([^"]+)"', config, re.M)
+        self.assertIsNotNone(rp_target, 'firmware/rp2350-node/.cargo/config.toml sets no target')
+        self.assertIn('working-directory: firmware/rp2350-node', ci)
         built = dict(matrix)
         for f in rp:
-            built.setdefault(f, 'thumbv8m.main-none-eabihf')
+            built.setdefault(f, rp_target.group(1))
         for name, b in release.BOARDS.items():
             feature = next((f for f in b['features'] if f.startswith('board-')), f'board-{name}')
             self.assertIn(feature, built, f'{name}: no CI image')

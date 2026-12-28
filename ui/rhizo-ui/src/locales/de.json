@@ -2269,6 +2269,7 @@
   "notice_webhook_secret": "Neues Webhook-Geheimnis (mindestens 16 Zeichen)",
   "notice_home_assistant_prefix": "Discovery-Präfix",
   "notice_test_email": "Test-E-Mail senden",
+  "notice_test_telegram": "Test senden",
   "notice_test_webhook": "Test-Webhook senden",
   "notice_channel": "Kanal",
   "notice_channel_telegram": "Telegram",

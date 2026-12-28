@@ -279,15 +279,6 @@ pub fn group_specs(group: SensorGroup, style: SoilStyle) -> Vec<SensorSpec> {
             kinds: vec![MeasurementKind::TankLevel],
             calibrated: None,
         }),
-        SensorGroup::Air
-        | SensorGroup::Lux
-        | SensorGroup::Par
-        | SensorGroup::Rain
-        | SensorGroup::Scale
-        | SensorGroup::ScaleB
-        | SensorGroup::Kit0176 => {
-            sensors.extend(monitoring_spec(group));
-        }
         SensorGroup::TankHigh => sensors.push(SensorSpec {
             sensor_id: local_id("tank-high-0"),
             point: point("reservoir"),
@@ -334,6 +325,9 @@ pub fn group_specs(group: SensorGroup, style: SoilStyle) -> Vec<SensorSpec> {
             calibrated: None,
         }),
         SensorGroup::Battery => sensors.push(battery_sensor()),
+        // A monitoring group: its row's own sensor (MOD-12), or the one
+        // `monitoring_spec` names; a new switched group adds no arm here.
+        other => sensors.extend(monitoring_spec(other)),
     }
     sensors
 }

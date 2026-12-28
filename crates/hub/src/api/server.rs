@@ -750,10 +750,16 @@ mod tests {
     async fn app(origins: Vec<String>) -> Router {
         let db = rhizo_storage::HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
-        let e = rhizo_mqtt_contract::Envelope::from_json(include_bytes!(
+        // The fixture Node, with a NAU7802 scale for the scale routes.
+        let mut status: serde_json::Value = serde_json::from_slice(include_bytes!(
             "../../../../test/fixtures/protocol/valid/status-with-capabilities.json"
         ))
         .unwrap();
+        status["data"]["capabilities"]["sensors"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"sensor_id":"scale-0","point":"scale","kinds":["scale_raw","scale_spread"],"present":true,"healthy":true,"errors":0,"model":"nau7802","bus":"i2c","evidence":"responding"}));
+        let e = rhizo_mqtt_contract::Envelope::from_json(status.to_string().as_bytes()).unwrap();
         rhizo_storage::repo::ingest::persist_status(&db, &e, 1_000)
             .await
             .unwrap();
@@ -897,9 +903,33 @@ mod tests {
                 ))
                 .unwrap()
         };
-        let first = send(put()).await.status();
-        let second = send(put()).await.status();
-        assert_eq!(first, second);
+        let read = || async {
+            let r = send(
+                Request::get("/api/v1/nodes/node-01/scales/scale-0")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            assert_eq!(r.status(), StatusCode::OK);
+            let bytes = axum::body::to_bytes(r.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            (v["settings"].clone(), v["unit"].clone())
+        };
+        assert_eq!(
+            send(put()).await.status(),
+            StatusCode::OK,
+            "the first write is saved"
+        );
+        let after_first = read().await;
+        assert_eq!(after_first.0["role"], "generic");
+        assert_eq!(send(put()).await.status(), StatusCode::OK);
+        assert_eq!(
+            read().await,
+            after_first,
+            "the second write changes nothing"
+        );
     }
     #[tokio::test]
     async fn cors_is_exact_and_body_is_bounded() {

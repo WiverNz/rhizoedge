@@ -302,6 +302,12 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
     wiring = ROOT / 'scripts/test_wiring_catalog.py'
     if (touched('docs/wiring/') or touched('docs/hardware/catalog.json')) and wiring not in chosen:
         chosen = [*chosen, wiring]
+    # The browser tests' catalog helper follows the dashboard's catalogs (MOD-09).
+    ui_catalog = ROOT / 'scripts/test_ui_catalog.py'
+    if (touched('ui/rhizo-ui/src/locales') or touched('ui/rhizo-ui/src/features/')
+            or touched('ui/rhizo-ui/build.rs') or touched('ui/rhizo-ui/tests/catalog.py')) \
+            and ui_catalog not in chosen:
+        chosen = [*chosen, ui_catalog]
     for test in chosen:
         plan.add(f'py:{test.stem}', test.name, [PY, str(test)])
     # CI fails a push whose scripts lack the executable bit; check the index before that.

@@ -821,10 +821,15 @@ mod tests {
             }
             let key = e["driver_model"].as_str().unwrap_or(id);
             let spec = models::spec(key).unwrap_or_else(|| panic!("{id}: no row for {key}"));
-            assert!(
-                !matches!(spec.remote, Remote::Local),
-                "{id} is sent remotely but its row is local"
-            );
+            // The exact class, also for a commercial module that names its
+            // driver: the feature it takes is the driver's.
+            let class = match e["setup"]["feature"].as_str() {
+                Some("config.peripherals") => Remote::Peripherals,
+                Some("config.hardware") => Remote::Hardware,
+                Some("config.gauge") => Remote::Gauge,
+                other => panic!("{id}: sent remotely with feature {other:?}"),
+            };
+            assert_eq!(spec.remote, class, "{id} (driver {key})");
         }
         // Boards: every board with a firmware table is in the catalog with
         // its chip and marked implemented, and every implemented board has
@@ -839,6 +844,17 @@ mod tests {
                 .find(|e| e["board"] == b.id)
                 .unwrap_or_else(|| panic!("{} is not in the catalog", b.id));
             assert_eq!(entry["chip"], b.chip.as_str(), "{}", b.id);
+            // A board with a firmware table says how far it is: implemented,
+            // or planned (the ESP32-S3 boards, M13-046), never nothing.
+            let support: Vec<&str> = entry["support"]
+                .as_array()
+                .map(|l| l.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
+            assert!(
+                support.contains(&"implemented") || support.contains(&"planned"),
+                "{}: no support status ({support:?})",
+                b.id
+            );
         }
         for e in listed {
             let implemented = e["support"]

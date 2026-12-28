@@ -12,7 +12,7 @@ this file.
 
 ## Status
 
-Revised after the eighth review of 2026-12-28 and the completion batch that followed it.
+Revised after the ninth review of 2026-12-28 (of `a73e855`) and its fixes.
 "Done" means the audit item's acceptance criteria are met; MOD-08, MOD-09 and MOD-10 are
 pilots by the audit's own wording ("extract one route family", "pilot one feature", "pilot
 one reusable peripheral family"), and their pilots now meet every criterion. Count: 18 done.
@@ -41,6 +41,25 @@ integration phase.
 | MOD-17 | P2 | Done | `CHANNELS` drives routing, validation, test dispatch, UI options and worker startup (`Build`); settings stay per channel for their credentials |
 | MOD-18 | P2 | Done | Scenario split, board and reference checks, CI images against release boards, walkthroughs against the catalog, change impact, broker tests serialised |
 
+## Ninth review of 2026-12-28
+
+A review of `a73e855`. It accepted MOD-06, MOD-11, MOD-16 and the MOD-10 and MOD-15
+pilots and found two correctness gaps from before the batch, a test regression and tests
+that proved less than they claimed. All were real and are fixed.
+
+| Finding | Fix | Tests |
+| --- | --- | --- |
+| P1-01 A load cell change was four writes | `scale::save_settings`: the stored cell is read in the transaction, and the new unit, the settings and the `replaced` history entry are one write; two saves are serialised by the write lock | `a_load_cell_change_is_one_write` (refused history: nothing stands; two saves at once: one new unit) |
+| P1-02 A webhook address and its secret could come from different saves | Secrets are written per settings revision (`<name>.r<n>`) before the settings that name it are committed, unchanged ones carried forward; `Settings.secrets_revision` is set by the Hub only; a worker reads the secrets of the revision of the settings it loaded (`delivery::secret_for`); one older revision stays for a send in flight. Revision 0 is the plain file name, so secrets saved before keep working | `settings_and_secrets_change_together` (old pair, new pair, failed commit keeps the stored pair, client revision ignored) |
+| P2-01 The browser tests' catalog lost 274 keys; the CSS check named one file | `tests/catalog.py` reads `src/features/*/messages.json` too (3,066 keys per language); `scripts/test_ui_catalog.py` holds it to the sources `build.rs` reads; `feature_styles_are_scoped` finds every feature's `style.css`, its `index.html` link and its page scope on disk | both pass |
+| P2-02 Provider lists outside the registry | `Provider` declares its secret file, request field and re-addressing; the settings save derives the secrets revision and the cancellation from `CHANNELS`; the UI's test buttons come from the Hub's `channels` (labels `notice_test_<channel>`). Settings fields, validation and forms stay per channel for their credentials; `every_channel_is_registered_once` keeps its own expected list on purpose (an independent expectation) | notify suite |
+| P2-03 A simulator group needed more places | `groups!` declares a group's variant, name and `ALL` place once; `group_specs` takes switched groups' sensors from their row; the resource order is the row's `after_kits` | simulator 481 incl. fixture drift |
+| P2-05 Model resolution | Accepted as is: one query per operation; `Models::get` resolves in memory each call (no storage), and a successful Apply loads once for the work and once for the answer | - |
+| MOD-08 The idempotency check compared two 404s | The test Hub's Node reports a NAU7802; both writes must answer 200 and the stored settings and unit must be equal after them | `merged_feature_routes_keep_the_shared_layers` |
+| MOD-07 The reverse check and board status | The exact remote class of every part sent remotely (also a commercial module through its driver); every board with a table has `implemented` or `planned` | `the_catalog_and_the_tables_agree_on_every_fact` |
+| MOD-18 The RP2350 target was assumed | Read from `firmware/rp2350-node/.cargo/config.toml` | `test_ci_builds_every_release_board_with_its_target` |
+| Report | The locality table above uses the stricter counts; the I2C sensor path is stated as 6-10+ files | - |
+
 ## Eighth review and completion batch of 2026-12-28
 
 The eighth review found no P0 and judged MOD-11 closed. Its findings and every remaining
@@ -64,17 +83,21 @@ architectural item were done in one batch at the owner's request.
 
 ### Change locality of representative extensions
 
-Handwritten implementation files, tests and documentation left out.
+Handwritten implementation files, tests and documentation left out. Revised after the
+ninth review, which counted the dependencies more strictly; the figures are a forecast
+from the code, to be compared with the next feature tasks.
 
 | Extension | Files | Evidence |
 | --- | --- | --- |
 | Power preset | 2: its `PRESETS` row, its label in `features/energy/messages.json` | `extension_tests` (served, validated; no other spelling) |
 | Load cell | 2: its `LOAD_CELLS` row, its catalog entry | `extension_tests` (offered for its module; no other spelling) |
-| Compatible fixed-address I2C sensor model | 2-3: a `FIXED_I2C` row, its model table row, its catalog entry | test-only SHT40 row (MOD-10) |
-| Alert rule | 2-3: its `rules!` line with its words, its evaluation in its subject's module, its `notice_` label | `no_provider_names_a_rule`, `every_rule_has_an_id_and_words_everywhere` |
-| Notification provider | 3-4: its module with `Provider` and `Build`, one `CHANNELS` row, its settings fields and form | `every_channel_is_registered_once`, fake-provider tests |
-| UI page | 2: its feature's `FeaturePage` and view, one `features::PAGES` entry | `a_feature_page_is_one_declaration` |
-| Simulator switched group | 2: its `SWITCHED` row, its CLI group variant | `the_preview_is_the_application` |
+| Commercial variant of a supported part (same `driver_model`) | 1-3: its catalog entry, and labels | the catalog parity test resolves it to its driver |
+| Independently configurable I2C sensor on an existing driver | 6-10 or more: a `FIXED_I2C` row, the model table, the catalog, the `peripherals` block field (`payload/status.rs`) and its composition (`hardware/configuration.rs`), the USB lines (`hardware/usb.rs`), the console provisioning (`provision.rs`) | the test-only SHT40 row proves the driver and kinds only, not that path |
+| Alert rule of an existing subject | 2-4: its `rules!` line with its words, its evaluation in the subject's module, its `notice_` label | `no_provider_names_a_rule`, `every_rule_has_an_id_and_words_everywhere` |
+| Notification provider | 5-8: its module with `Provider` and `Build` (secret, request field, re-addressing), one `CHANNELS` row, its settings fields and validation, its settings form, its labels | `every_channel_is_registered_once`, fake-provider tests |
+| UI page | 2-5: its `FeaturePage` and view, one `features::PAGES` entry; with messages and styles also `messages.json`, `style.css` and its `index.html` link | `a_feature_page_is_one_declaration`, `feature_styles_are_scoped` |
+| Simulator switched group | 2-3: its `SWITCHED` row, its `groups!` line, and a sensor spec only if it has more than one fixed sensor | `the_preview_is_the_application`, fixture drift |
+| Driver bug fix | 1-2: the driver file in `drivers/` | driver tests beside it |
 
 ### Known limits (outside the criteria, on purpose)
 
@@ -85,6 +108,10 @@ Handwritten implementation files, tests and documentation left out.
   move like the scale family.
 - Shared words and prefixes stay in the four language files; only feature words moved.
 - Each notification channel keeps its own settings fields and form for its credentials.
+- An independently configurable I2C sensor on an existing driver still touches 6-10 or more
+  files (block field, composition, USB lines, console provisioning); only a commercial
+  variant of a supported part is a catalog entry alone. Worth folding when the next such
+  sensor is added.
 - Nothing here was verified on hardware beyond the boot of both boards on the new image.
 
 ## Seventh review of 2026-12-28
@@ -726,6 +753,7 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
 | 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
 | 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
+| 2026-12-28 | Ninth review fixes | targeted tests per change; `check.py standard -j 2` (41 ok), every broker test under nextest (62 passed), Docker scenario suite alone (42 of 42), bench deploy and `check` (all `ok`); live: notification settings read as secrets revision 0, the three test buttons come from the Hub's channel list | all passed; no schema change, nothing flashed |
 | 2026-12-28 | Eighth review and completion batch | targeted tests per change; `check.py full -j 2` (46 ok; node-app conformance failed until its simulator opted into `--armed-at-start`, fixed; one Docker scenario, `rolling_cap_across_midnight`, refused with `clock_unsynced` under the parallel gate's load at 3600x time); then alone: the Docker scenario suite 42 of 42, node-app all, `no_std`; every broker test under nextest (62 passed); browser checks `two_editors`, `apply_after_refusal`; bench deploy (the dashboard image needed the removed `styles/` COPY dropped) and `check` all `ok`; live dashboard: energy overview, a Node's energy page and rain gauges render with their menu places | all passed; the first `full` run was stopped by Claude Code for low memory and rerun with two jobs |
 | 2026-12-28 | Seventh review fixes | targeted tests per change and mutation checks of the new ones; at the end: `check.py standard` (17 ok), every broker test under nextest in WSL (62 passed, the new `mqtt-broker` group), browser checks `two_editors` and `apply_after_refusal`, bench schema change (backup `hub.sqlite.20261228T144048Z.bak`, rehearsal, `addobjects.py`: `node_config_versions` +1 column, rows unchanged), deploy and `check` (all `ok`); ESP32-C3 `node-579814` updated over Wi-Fi (release 520799, confirmed), Pico 2 W `node-86d3d4` loaded over USB with picotool: both online on the new image, the Pico ignored the retained version after boot and stayed disarmed | all passed; the no-stored-configuration path is host- and broker-tested only (erasing a board's state also erases its Wi-Fi provisioning) |
 | 2026-12-28 | Sixth review fixes | targeted tests per change (node-app 340 with `mqtt`, Hub 625, storage WAL test), mutation checks of every new test; at the end: `check.py standard` (17 ok), broker suite `irrigation` in WSL with `--test-threads=1` (14 passed; a parallel nextest run against the one throwaway broker fails on cross-test traffic, as before), browser check `two_editors` through `hardware.sh` (passed; fails with the old revision rule; the harness Hub now has its own ingest port, the default collided with the bench Hub), bench deploy and `check` (all images `ok`; a plan save answers `saved_revision`, a stale apply 409) | all passed; no schema change, nothing flashed |

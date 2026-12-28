@@ -1912,7 +1912,7 @@ impl Node {
         // The Boolean groups before the kits, as the firmware lists them.
         let (contacts, i2c): (Vec<_>, Vec<_>) = crate::components::SWITCHED
             .iter()
-            .partition(|r| !matches!(r.group, SensorGroup::Air | SensorGroup::Lux));
+            .partition(|r| !r.after_kits);
         for row in contacts {
             if on((row.field)(&p), row.group) {
                 add(row.use_id, row.model, None, row.role, None);

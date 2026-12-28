@@ -287,7 +287,11 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     <RouteEditor form ctx saved/>
     <div class="notice-row">
     <button on:click=move |_|{action("/notifications/settings".into(),json!({"settings":form.get(),"token":token.get(),"smtp_password":smtp_password.get(),"webhook_secret":webhook_secret.get()}),saved,status);token.set(String::new());smtp_password.set(String::new());webhook_secret.set(String::new());}>{t("save")}</button>
-    {["telegram","email","webhook"].into_iter().map(|c|view!{<button on:click=move |_|action("/notifications/test".into(),json!({"channel":c}),deliveries,status)>{t(match c{"email"=>"notice_test_email","webhook"=>"notice_test_webhook",_=>"notice_test"})}</button>}).collect_view()}
+    // One test button per channel the Hub registers (MOD-17), labelled
+    // `notice_test_<channel>`; an older Hub's list is the three of before.
+    {move||{let mut channels:Vec<String>=saved.data.get().unwrap_or_default()["channels"].as_array().map(|l|l.iter().filter_map(|c|c.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+        if channels.is_empty(){channels=vec!["telegram".into(),"email".into(),"webhook".into()];}
+        channels.into_iter().map(|c|{let label=coded("notice_test",&c);view!{<button on:click=move |_|action("/notifications/test".into(),json!({"channel":c.clone()}),deliveries,status)>{label}</button>}}).collect_view()}}
     </div>
     </Show>
     {deliveries.notice()}

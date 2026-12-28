@@ -48,6 +48,11 @@ struct Settings {
     email: smtp::Config,
     webhook: webhook::Config,
     home_assistant: homeassistant::Config,
+    /// The revision of the channel secrets these settings go with (ninth
+    /// review P1-02): set by the Hub, never by a client. A worker reads the
+    /// secrets of exactly this revision, so an address and a secret always
+    /// come from the same save.
+    secrets_revision: u64,
 }
 
 impl Settings {
@@ -1179,6 +1184,56 @@ mod tests {
         assert!(!routes::valid(&s));
     }
 
+    /// Ninth review P1-02: an address and its secret always come from the
+    /// same save. Settings loaded before a change read the old secret (its
+    /// file stays one revision), settings loaded after read the new one, and
+    /// a save whose settings cannot be committed leaves the stored pair as
+    /// it was. A client cannot set the revision.
+    #[tokio::test]
+    async fn settings_and_secrets_change_together() {
+        let a = TestApi::start().await;
+        let pool = a.db.pool();
+        let hook = |url: &str, revision: u64| json!({"settings": {"webhook": {"enabled": true, "url": url, "scope": "local", "auth": "hmac"}, "secrets_revision": revision}, "webhook_secret": format!("webhook-secret-for-{}", url.len())});
+        let save = |body: Value| a.json("POST", "/api/v1/notifications/settings", body);
+        let r = save(hook("http://192.168.1.5:1880/a", 99)).await;
+        assert_eq!(r.0, 200, "{}", r.1);
+        let first = Settings::load(pool).await.unwrap();
+        assert_eq!(first.secrets_revision, 1, "the Hub sets the revision");
+        assert_eq!(save(hook("http://192.168.1.5:1880/bbbb", 0)).await.0, 200);
+        let second = Settings::load(pool).await.unwrap();
+        assert_eq!(second.secrets_revision, 2);
+        assert_eq!(
+            (
+                first.webhook.url.as_str(),
+                delivery::secret_for(&first, delivery::WEBHOOK).as_deref()
+            ),
+            ("http://192.168.1.5:1880/a", Some("webhook-secret-for-25")),
+            "a send that loaded the earlier settings uses the earlier pair"
+        );
+        assert_eq!(
+            delivery::secret_for(&second, delivery::WEBHOOK).as_deref(),
+            Some("webhook-secret-for-28")
+        );
+        // The settings cannot be committed: the stored pair stays.
+        sqlx::query("CREATE TRIGGER no_settings BEFORE UPDATE ON notification_settings BEGIN SELECT RAISE(ABORT,'refused'); END")
+            .execute(pool)
+            .await
+            .unwrap();
+        assert!(
+            save(hook("http://192.168.1.5:1880/cc", 0))
+                .await
+                .0
+                .is_server_error()
+        );
+        let now = Settings::load(pool).await.unwrap();
+        assert_eq!(now.secrets_revision, 2);
+        assert_eq!(now.webhook.url, "http://192.168.1.5:1880/bbbb");
+        assert_eq!(
+            delivery::secret_for(&now, delivery::WEBHOOK).as_deref(),
+            Some("webhook-secret-for-28")
+        );
+    }
+
     #[tokio::test]
     async fn no_secret_leaves_its_file() {
         let a = TestApi::start().await;
@@ -1197,8 +1252,11 @@ mod tests {
         });
         let (code, _) = a.json("POST", "/api/v1/notifications/settings", json!({"settings": settings, "token": token, "smtp_password": password, "webhook_secret": hook})).await;
         assert_eq!(code, 200);
-        assert_eq!(delivery::secret(delivery::SMTP).as_deref(), Some(password));
         let s = Settings::load(pool).await.unwrap();
+        assert_eq!(
+            delivery::secret_for(&s, delivery::SMTP).as_deref(),
+            Some(password)
+        );
         observe(
             pool,
             &s,

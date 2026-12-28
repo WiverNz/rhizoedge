@@ -24,6 +24,9 @@ pub struct Switched {
     /// The sensor it declares when switched on alone, if the group has one
     /// fixed sensor: id, point and kinds, as the firmware names them.
     pub sensor: Option<(&'static str, &'static str, &'static [MeasurementKind])>,
+    /// Listed after the scale kits in the resource check, as the firmware
+    /// lists its I2C monitoring parts; the others come before them.
+    pub after_kits: bool,
 }
 
 /// How a switched group's part is wired.
@@ -52,6 +55,7 @@ pub const SWITCHED: &[Switched] = &[
         role: None,
         hardware: Wiring::Unverifiable("contact"),
         sensor: None,
+        after_kits: false,
     },
     Switched {
         group: SensorGroup::Leak,
@@ -61,6 +65,7 @@ pub const SWITCHED: &[Switched] = &[
         role: None,
         hardware: Wiring::Unverifiable("contact"),
         sensor: None,
+        after_kits: false,
     },
     Switched {
         group: SensorGroup::TankHigh,
@@ -70,6 +75,7 @@ pub const SWITCHED: &[Switched] = &[
         role: Some("tank_high"),
         hardware: Wiring::Unverifiable("contact"),
         sensor: None,
+        after_kits: false,
     },
     Switched {
         group: SensorGroup::Rain,
@@ -90,6 +96,7 @@ pub const SWITCHED: &[Switched] = &[
                 MeasurementKind::RainGaugeUptime,
             ],
         )),
+        after_kits: false,
     },
     // Channel B is the same chip at the same address: one use.
     Switched {
@@ -107,6 +114,7 @@ pub const SWITCHED: &[Switched] = &[
             "scale",
             &[MeasurementKind::ScaleRaw, MeasurementKind::ScaleSpread],
         )),
+        after_kits: false,
     },
     Switched {
         group: SensorGroup::Air,
@@ -126,6 +134,7 @@ pub const SWITCHED: &[Switched] = &[
                 MeasurementKind::AmbientHumidity,
             ],
         )),
+        after_kits: true,
     },
     Switched {
         group: SensorGroup::Lux,
@@ -138,6 +147,7 @@ pub const SWITCHED: &[Switched] = &[
             detected: false,
         },
         sensor: Some(("lux-0", "canopy", &[MeasurementKind::Illuminance])),
+        after_kits: true,
     },
 ];
 
