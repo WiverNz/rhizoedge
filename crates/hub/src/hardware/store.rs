@@ -184,9 +184,12 @@ pub struct PlanDiscard<'a> {
     pub revision: i64,
     /// The plan wanted after the discard (what the Node reports).
     pub desired_json: &'a str,
-    /// The history event: `discarded`, or `rollback` for a rollback to the
-    /// setup the Node reports.
+    /// The history event: `discarded`, or `rollback` for a rollback that
+    /// needs nothing sent to the Node.
     pub event: &'a str,
+    /// Hub-side in-service changes written in the same transaction (a
+    /// rollback's; none for a discard).
+    pub service: &'a [ServiceMark],
 }
 
 /// Writes a discard into the plan and its history inside `tx`. Returns
@@ -221,6 +224,7 @@ pub async fn write_discard(
         .bind(discard.desired_json)
         .execute(&mut **tx)
         .await?;
+    write_service(tx, node_id, discard.service, at).await?;
     Ok(true)
 }
 
@@ -239,6 +243,16 @@ pub struct PlanSent<'a> {
     /// over `revision` in the same transaction, recorded as `rollback`, and
     /// the block is recorded as sent under the revision after it.
     pub desired: Option<&'a Plan>,
+}
+
+impl PlanSent<'_> {
+    /// The plan revision the sent block belongs to, on the version and in the
+    /// history alike (sixth review P2-01): a rollback's plan is written over
+    /// `revision` first, so its block belongs to the revision after it.
+    #[must_use]
+    pub fn sent_revision(&self) -> i64 {
+        self.revision + i64::from(self.desired.is_some())
+    }
 }
 
 /// One Hub-side in-service change of a plan: a sensor taken out of service
@@ -295,13 +309,12 @@ pub async fn write_sent(
     block: Option<String>,
     at: i64,
 ) -> Result<bool, sqlx::Error> {
-    let mut sent_revision = plan.revision;
-    if let Some(wanted) = plan.desired {
-        if !write_desired(tx, node_id, plan.revision, wanted, "rollback", at).await? {
-            return Ok(false);
-        }
-        sent_revision += 1;
+    if let Some(wanted) = plan.desired
+        && !write_desired(tx, node_id, plan.revision, wanted, "rollback", at).await?
+    {
+        return Ok(false);
     }
+    let sent_revision = plan.sent_revision();
     let done = sqlx::query("UPDATE node_component_plans SET sent_version=?,sent_json=?,sent_at=?,problem=NULL,sent_block_json=? WHERE node_id=? AND revision=?")
         .bind(version)
         .bind(plan.sent_json)
@@ -342,7 +355,7 @@ pub async fn save(
 ) -> Result<Result<i64, Changed>, sqlx::Error> {
     // One transaction (fifth review P2-04): the plan and its history entry
     // are stored together or not at all.
-    let mut tx = db.pool().begin().await?;
+    let mut tx = db.pool().begin_with("BEGIN IMMEDIATE").await?;
     let now_rev: i64 =
         sqlx::query_scalar("SELECT revision FROM node_component_plans WHERE node_id=?")
             .bind(node_id)
@@ -509,7 +522,7 @@ pub async fn reconcile(
             history.push(("failed", s.sent.clone(), Some(p.to_owned())));
         }
     }
-    let mut tx = db.pool().begin().await?;
+    let mut tx = db.pool().begin_with("BEGIN IMMEDIATE").await?;
     let done = sqlx::query("UPDATE node_component_plans SET sent_version=?1,sent_json=?2,sent_at=?3,applied_json=?4,applied_at=?5,previous_json=?6,problem=?7,sent_block_json=CASE WHEN ?1 IS NULL THEN NULL ELSE sent_block_json END WHERE node_id=?8 AND revision=?9 AND sent_version IS ?10")
         .bind(s.sent_version)
         .bind(s.sent.as_ref().map(Plan::text))

@@ -255,7 +255,7 @@ async fn observe(
         }
         return Ok(());
     }
-    let mut tx = pool.begin().await?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     if let Some(r) = row {
         let id: &str = r.get("id");
         if bad {
@@ -565,7 +565,7 @@ pub(crate) async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result
     for r in rows {
         let id: &str = r.get("id");
         let reminder = r.get::<Option<i64>, _>("opened").is_some();
-        let mut tx = pool.begin().await?;
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
         if sqlx::query("UPDATE alert_episodes SET opened=coalesce(opened,?),reminded=?,reminders=reminders+? WHERE id=? AND acknowledged IS NULL").bind(now).bind(now).bind(reminder).bind(id).execute(&mut *tx).await?.rows_affected()>0{
  notify(&mut tx,&s,id,if reminder{"reminder"}else{"active"},now).await?;
  }

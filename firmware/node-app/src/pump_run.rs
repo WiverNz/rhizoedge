@@ -386,6 +386,64 @@ impl PumpArming {
     }
 }
 
+/// Longest an inbound acknowledgement may stay unsent while a pump runs
+/// before the run stops. The client reads one packet at a time, so a stop
+/// queued behind a stuck PUBACK (or its TCP flush) cannot be decoded; past
+/// this the run ends as if disarmed. A Wi-Fi retransmission takes well under
+/// it; a link that holds an acknowledgement this long cannot be trusted to
+/// carry a stop either.
+pub const ACK_STALL_MS: u32 = 500;
+
+/// Whether a decoded inbound publication is still waiting for its
+/// acknowledgement to leave (rust-mqtt sends the PUBACK, and flushes,
+/// before it hands the publication over).
+#[derive(Debug, Default)]
+pub struct AckWatch {
+    pending: AtomicBool,
+    since: AtomicU32,
+}
+
+impl AckWatch {
+    /// Nothing waiting.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            pending: AtomicBool::new(false),
+            since: AtomicU32::new(0),
+        }
+    }
+
+    /// A publication was decoded at `now_ms`; its acknowledgement goes next.
+    pub fn decoded(&self, now_ms: u64) {
+        // Wrapping millisecond count; compared with `wrapping_sub` only.
+        #[allow(clippy::cast_possible_truncation)]
+        self.since.store(now_ms as u32, Ordering::SeqCst);
+        self.pending.store(true, Ordering::SeqCst);
+    }
+
+    /// The client handed the publication over (or gave up on it): nothing
+    /// is waiting.
+    pub fn delivered(&self) {
+        self.pending.store(false, Ordering::SeqCst);
+    }
+
+    /// Whether an acknowledgement has waited [`ACK_STALL_MS`] or longer.
+    #[must_use]
+    pub fn stalled(&self, now_ms: u64) -> bool {
+        #[allow(clippy::cast_possible_truncation)]
+        let now = now_ms as u32;
+        self.pending.load(Ordering::SeqCst)
+            && now.wrapping_sub(self.since.load(Ordering::SeqCst)) >= ACK_STALL_MS
+    }
+}
+
+/// Whether a run may go on at `now_ms`: armed, and no acknowledgement stuck
+/// past [`ACK_STALL_MS`] (a stop could be waiting behind it).
+#[must_use]
+pub fn may_continue(arming: &PumpArming, watch: &AckWatch, now_ms: u64) -> bool {
+    arming.is_armed() && !watch.stalled(now_ms)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1103,5 +1161,45 @@ mod tests {
             assert_eq!(old, stepped, "{case:?}");
             assert!(!old.1.contains(&Ev::Sleep(0)), "no zero wait: {case:?}");
         }
+    }
+    #[test]
+    fn an_acknowledgement_counts_as_stuck_only_from_its_limit_on() {
+        let watch = AckWatch::new();
+        assert!(!watch.stalled(10_000), "nothing decoded yet");
+        watch.decoded(10_000);
+        assert!(!watch.stalled(10_000 + u64::from(ACK_STALL_MS) - 1));
+        assert!(watch.stalled(10_000 + u64::from(ACK_STALL_MS)));
+        watch.delivered();
+        assert!(!watch.stalled(60_000), "handed over: nothing waits");
+        // Across the 32-bit wrap of the millisecond count.
+        let near = u64::from(u32::MAX) - 100;
+        watch.decoded(near);
+        assert!(!watch.stalled(near + 200));
+        assert!(watch.stalled(near + u64::from(ACK_STALL_MS)));
+    }
+
+    #[test]
+    fn a_stuck_acknowledgement_ends_an_armed_run() {
+        let arming = PumpArming::new();
+        let watch = AckWatch::new();
+        assert!(!may_continue(&arming, &watch, 0), "disarmed after reset");
+        arming.applied(&config(5, true));
+        assert!(may_continue(&arming, &watch, 0));
+        watch.decoded(1_000);
+        assert!(may_continue(
+            &arming,
+            &watch,
+            1_000 + u64::from(ACK_STALL_MS) - 1
+        ));
+        assert!(!may_continue(
+            &arming,
+            &watch,
+            1_000 + u64::from(ACK_STALL_MS)
+        ));
+        watch.delivered();
+        assert!(
+            may_continue(&arming, &watch, 9_000),
+            "armed still: only the run ended"
+        );
     }
 }

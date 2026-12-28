@@ -101,7 +101,7 @@ pub(super) async fn escalate(pool: &SqlitePool, s: &Settings, now: i64) -> Resul
     let ids=sqlx::query_scalar::<_,String>("SELECT id FROM alert_episodes WHERE acknowledged IS NULL AND resolved IS NULL AND opened<=? AND id NOT IN (SELECT episode FROM observer_escalations) LIMIT 32")
         .bind(now-i64::from(s.escalate_s)*1000).fetch_all(pool).await?;
     for id in ids {
-        let mut tx = pool.begin().await?;
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
         let inserted=sqlx::query("INSERT OR IGNORE INTO observer_escalations SELECT id,? FROM alert_episodes WHERE id=? AND acknowledged IS NULL AND resolved IS NULL")
             .bind(now).bind(&id).execute(&mut *tx).await?.rows_affected();
         if inserted > 0 {

@@ -1,10 +1,10 @@
 //! A plan as the `peripherals` block of a retained `node.config`.
 #![allow(missing_docs)]
+use crate::hardware::diff::{ChangeKind, PlanChange};
 use crate::hardware::models::{battery_profile, key, module_facts};
 use crate::hardware::observed::{kit_address, soil_address};
 use crate::hardware::plan::{Plan, Wanted};
 use rhizo_mqtt_contract::payload::PeripheralConfig;
-use serde_json::Value;
 
 /// The `battery_gauge` block for a gauge Component, from its module and its
 /// battery. `None` when the model is no gauge.
@@ -36,7 +36,7 @@ pub(crate) fn gauge_block(
 pub(crate) fn peripherals(
     plan: &Plan,
     keys: &[(String, String)],
-    pending: &[Value],
+    pending: &[PlanChange],
     hardware: bool,
 ) -> Result<PeripheralConfig, String> {
     let key = |w: &Wanted| key(keys, w).to_owned();
@@ -59,13 +59,13 @@ pub(crate) fn peripherals(
     }
     let touched = |models: &[&str]| {
         pending.iter().any(|c| {
-            c["how"] == "node_config"
+            c.by_config()
                 && plan
                     .components
                     .iter()
-                    .find(|w| c["component_id"] == w.id.as_str())
+                    .find(|w| c.component_id == w.id)
                     .map_or_else(
-                        || models.iter().any(|m| c["model"] == *m),
+                        || models.contains(&c.model.as_str()),
                         |w| models.contains(&key(w).as_str()),
                     )
         })
@@ -160,7 +160,7 @@ pub(crate) fn peripherals(
     }
     if pending
         .iter()
-        .any(|c| c["how"] == "node_config" && c["kind"] == "remove" && c["model"] == "dfr0523")
+        .any(|c| c.by_config() && c.kind == ChangeKind::Remove && c.model == "dfr0523")
     {
         out.pump_rate = Some([0, 0]);
     }

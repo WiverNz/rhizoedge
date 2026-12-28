@@ -76,7 +76,7 @@ const fn deep(interval: u32, budget: u32, adaptive: Option<AdaptiveBounds>) -> O
 }
 
 /// Every profile, in the order the interface lists them.
-pub const PRESETS: [Preset; 6] = [
+pub const PRESETS: &[Preset] = &[
     // Always connected, a reading every 10 s. Development and diagnosis.
     Preset {
         id: "performance",
@@ -116,49 +116,48 @@ pub const PRESETS: [Preset; 6] = [
     },
 ];
 
-/// A named power profile: one row of [`PRESETS`].
+/// A named power profile: the row of [`PRESETS`] with this id. Identified by
+/// the id, never by its place in the table (sixth review P2-02), so a preset
+/// inserted anywhere changes no other profile.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-pub struct Profile(u8);
+pub struct Profile(&'static str);
 
 #[allow(non_upper_case_globals, reason = "read like the profiles they name")]
 impl Profile {
     /// `performance`.
-    pub const Performance: Self = Self(0);
+    pub const Performance: Self = Self("performance");
     /// `balanced`.
-    pub const Balanced: Self = Self(1);
+    pub const Balanced: Self = Self("balanced");
     /// `eco`.
-    pub const Eco: Self = Self(2);
+    pub const Eco: Self = Self("eco");
     /// `ultra_low_power`.
-    pub const UltraLowPower: Self = Self(3);
+    pub const UltraLowPower: Self = Self("ultra_low_power");
     /// `adaptive`.
-    pub const Adaptive: Self = Self(4);
+    pub const Adaptive: Self = Self("adaptive");
     /// `custom`: the owner's own settings.
-    pub const Custom: Self = Self(5);
+    pub const Custom: Self = Self("custom");
 }
 
 /// Every profile, in the order the interface lists them.
 pub const PROFILES: [Profile; PRESETS.len()] = {
-    let mut all = [Profile(0); PRESETS.len()];
+    let mut all = [Profile(""); PRESETS.len()];
     let mut i = 0;
     while i < all.len() {
-        #[allow(clippy::cast_possible_truncation, reason = "a handful of rows")]
-        {
-            all[i] = Profile(i as u8);
-        }
+        all[i] = Profile(PRESETS[i].id);
         i += 1;
     }
     all
 };
 
 impl Profile {
-    const fn row(self) -> &'static Preset {
-        &PRESETS[self.0 as usize]
+    fn row(self) -> Option<&'static Preset> {
+        PRESETS.iter().find(|p| p.id == self.0)
     }
 
     /// The stored name.
     #[must_use]
     pub const fn id(self) -> &'static str {
-        self.row().id
+        self.0
     }
 
     /// The profile a stored name names, if any.
@@ -167,10 +166,11 @@ impl Profile {
         PROFILES.into_iter().find(|p| p.id() == raw)
     }
 
-    /// The built-in settings. `None` for [`Profile::Custom`].
+    /// The built-in settings. `None` for [`Profile::Custom`] (and for a
+    /// named profile without its row, which a test rules out).
     #[must_use]
-    pub const fn preset(self) -> Option<Settings> {
-        self.row().settings
+    pub fn preset(self) -> Option<Settings> {
+        self.row().and_then(|p| p.settings)
     }
 }
 
@@ -1338,6 +1338,18 @@ mod tests {
         assert!(serde_json::from_str::<Profile>("\"turbo\"").is_err());
         assert_eq!(Profile::Custom.preset(), None);
         assert_eq!(PROFILES.len(), PRESETS.len());
+        // Every named profile is the row with its id, wherever that row is.
+        for (named, id) in [
+            (Profile::Performance, "performance"),
+            (Profile::Balanced, "balanced"),
+            (Profile::Eco, "eco"),
+            (Profile::UltraLowPower, "ultra_low_power"),
+            (Profile::Adaptive, "adaptive"),
+            (Profile::Custom, "custom"),
+        ] {
+            assert_eq!(named.id(), id);
+            assert_eq!(Profile::parse(id), Some(named), "{id} has no row");
+        }
     }
 
     #[test]

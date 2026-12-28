@@ -164,9 +164,14 @@ is read alongside. How a stop gets through, part by part:
    flush) before it returns it. The client's `ack_manually_when` hook runs on
    the decoded publication before that, so a configuration for this Node that
    disables the pump disarms there (`stepped::receipt::gate`; it only ever
-   disarms, and acknowledgements stay automatic). A stalled PUBACK or flush
-   cannot hold a stop back. esp-mqtt on ESP32 delivers before it acknowledges
-   too.
+   disarms, and acknowledgements stay automatic), however long its own PUBACK
+   then takes. The client still reads one packet at a time: a stop queued
+   behind an *earlier* publication whose PUBACK or flush is stuck is not
+   decoded. For that case the hook also notes when each acknowledgement
+   started waiting (`pump_run::AckWatch`), and a run ends as if disarmed once
+   one has waited `ACK_STALL_MS` (500 ms), so such a stop takes effect within
+   that bound and never waits for the end of the run. esp-mqtt on ESP32
+   delivers before it acknowledges.
 2. **To the output.** The wait in progress ends as soon as the pump is
    disarmed, so the step that stops the output runs in the same executor turn
    as the receipt, without the end-of-dose hold. The reader yields after every
@@ -188,7 +193,8 @@ delays a step (the session reconnects after the result is ledgered); a dose
 dropped before its end stops the output through `run_dose`'s guard and stays in
 flight until recovery reports it interrupted. Host tests: `pump_run` (every
 state; the drive call for call against the loop it replaced) and `stepped`
-(stop in the same turn, a stop whose PUBACK cannot leave, continuous traffic,
+(stop in the same turn, a stop whose PUBACK cannot leave, a stop behind an
+earlier stuck PUBACK, continuous traffic,
 stalled and failed reader, other Node's or enabling configuration, disarmed
 start, cancellation through the real guard, the bounded backlog).
 

@@ -5,6 +5,7 @@
 //! (`control/config`).
 
 pub mod board;
+pub mod catalog;
 pub mod checks;
 pub mod configuration;
 pub mod diff;

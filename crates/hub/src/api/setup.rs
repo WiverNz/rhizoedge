@@ -502,7 +502,7 @@ pub async fn restore(
     };
     let detail = body.history_id.to_string();
     match components::save(&state, &id, &plan, body.revision, "restored", Some(&detail)).await {
-        Ok(Ok(())) => components::get(State(state), Path(id)).await,
+        Ok(Ok(saved)) => components::saved_view(&state, &id, saved).await,
         Ok(Err(r)) => r,
         Err(_) => storage_error(),
     }

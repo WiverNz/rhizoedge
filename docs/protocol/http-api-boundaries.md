@@ -544,9 +544,13 @@ Only sensors can be taken out of service.
 `apply`, `rollback` and `discard` take `{"revision": n}`, the plan revision the
 request was made against (0 when no plan is stored); a plan saved since answers
 409 `plan_changed` with the current revision, and nothing is sent or changed.
-A `rollback` to the setup the Node reports withdraws an unapplied hardware change
-as `discard` does: its versions are superseded and a newer version without it
-replaces the retained message.
+A `rollback` is a replacement: when the Node needs nothing to hold the
+confirmed setup it withdraws an unapplied hardware change as `discard` does (its
+versions are superseded and a newer version without it replaces the retained
+message); otherwise the block it sends replaces the pending one, never merged
+with it. `PUT .../components/plan` and `POST .../restore` answer with the plan
+view and `saved_revision`, the revision that request committed; a client applies
+that one, not the view's `revision`, which may already be another save's.
 
 ### 2.9 CORS
 

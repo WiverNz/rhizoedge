@@ -217,7 +217,7 @@ async fn read(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
 async fn ack(State(a): State<ApiState>, Path(id): Path<String>) -> Response {
     let now = a.clock.now().timestamp_millis();
     reply(async{
- let mut tx=a.db.pool().begin().await?;
+ let mut tx=a.db.pool().begin_with("BEGIN IMMEDIATE").await?;
  let changes=sqlx::query("UPDATE alert_episodes SET acknowledged=? WHERE id=? AND opened IS NOT NULL AND acknowledged IS NULL AND resolved IS NULL").bind(now).bind(&id).execute(&mut *tx).await?.rows_affected();
  if changes>0{transition(&mut tx,&id,"acknowledged",now).await?;}
  tx.commit().await?;
@@ -319,7 +319,7 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
         }
     }
     reply(async {
- let mut tx=a.db.pool().begin().await?;
+ let mut tx=a.db.pool().begin_with("BEGIN IMMEDIATE").await?;
  sqlx::query("UPDATE notification_settings SET settings=?").bind(json!(s).to_string()).execute(&mut *tx).await?;
  // A disabled, re-addressed or re-keyed channel drops what waits for it.
  for (channel, changed) in [
@@ -352,7 +352,7 @@ async fn test(State(a): State<ApiState>, body: Option<Json<Value>>) -> Response 
     }
     let now = a.clock.now().timestamp_millis();
     reply(async{
- let mut tx=a.db.pool().begin().await?;
+ let mut tx=a.db.pool().begin_with("BEGIN IMMEDIATE").await?;
  for recipient in destinations{
  sqlx::query("INSERT INTO notifications(kind,object,stage,severity,created,channel,recipient,status,due) SELECT 'hub.test','','test','info',?,?,?,'pending',? WHERE NOT EXISTS(SELECT 1 FROM notifications WHERE stage='test' AND channel=? AND recipient=? AND (status='pending' OR created>?))").bind(now).bind(channel).bind(&recipient).bind(now).bind(channel).bind(&recipient).bind(now-60000).execute(&mut *tx).await?;
  }
@@ -497,7 +497,7 @@ async fn handle(State(a): State<ApiState>, Path((id, action)): Path<(i64, String
                 return refuse("newer_evidence", "Newer evidence of this problem exists");
             }
             reply(async {
-                let mut tx = pool.begin().await?;
+                let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
                 sqlx::query("INSERT INTO observer_changes(kind,node_id,plant_id,component_id,at,value,simulated,reference) VALUES(?,?,?,?,?,?,?,?)")
                     .bind(kind).bind(record["node_id"].as_str()).bind(record["plant_id"].as_str()).bind(record["component_id"].as_str())
                     .bind(record["at"].as_i64().unwrap_or(now)).bind(record["value"].as_i64().unwrap_or_default()).bind(record["simulated"].as_bool().unwrap_or_default()).bind(record["reference"].as_str())

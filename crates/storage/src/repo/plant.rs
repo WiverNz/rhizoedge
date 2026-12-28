@@ -276,7 +276,11 @@ pub async fn put_moisture_reference(
     row: Option<&MoistureReferenceRow>,
     now: i64,
 ) -> Result<(), StorageError> {
-    let mut tx = db.pool().begin().await.map_err(StorageError::from_sqlx)?;
+    let mut tx = db
+        .pool()
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(StorageError::from_sqlx)?;
     sqlx::query("DELETE FROM plant_moisture_reference WHERE plant_id=?")
         .bind(plant_id)
         .execute(&mut *tx)

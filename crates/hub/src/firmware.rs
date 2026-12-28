@@ -138,7 +138,11 @@ pub async fn import(
         }
         None => {}
     }
-    let mut tx = db.pool().begin().await.map_err(storage)?;
+    let mut tx = db
+        .pool()
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(storage)?;
     sqlx::query(
         "INSERT INTO firmware_releases(release_id,board,chip,version,release,security_epoch,layout,size,sha256,experimental,build_id,git_commit,built_at,notes,manifest_json,signed,signatures_json,imported_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     )
@@ -250,7 +254,11 @@ async fn active_use(db: &rhizo_storage::HubDb, id: &str) -> Result<bool, Refusal
 }
 
 async fn delete_row(db: &rhizo_storage::HubDb, id: &str) -> Result<(), Refusal> {
-    let mut tx = db.pool().begin().await.map_err(storage)?;
+    let mut tx = db
+        .pool()
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(storage)?;
     sqlx::query("DELETE FROM firmware_images WHERE release_id=?")
         .bind(id)
         .execute(&mut *tx)

@@ -1774,36 +1774,55 @@ pub fn NodeConfigPage(
 ) -> impl IntoView {
     let path = format!("/nodes/{}/components/plan", encode(&id));
     let live = Live::<Value>::new(ctx, Signal::derive(move || path.clone()));
-    let draft = RwSignal::new(None::<Vec<Value>>);
+    // The edit in progress with the plan revision it started from (sixth
+    // review P1-04): a background refresh that brings a newer revision never
+    // moves the base of an open edit, so saving it over a plan saved
+    // elsewhere is refused instead of overwriting it.
+    let draft = RwSignal::new(None::<(Value, Vec<Value>)>);
     let advanced = RwSignal::new(setting("advanced").as_deref() == Some("1"));
     let catalog = fetched("/hardware/catalog");
     let models = fetched("/hardware/models");
     let busy = Busy::new();
     let id = StoredValue::new(id);
     let base = move || format!("/nodes/{}/components/plan", encode(&id.get_value()));
+    // The revision of the plan last loaded (0 before any is stored).
+    let shown = move || {
+        live.data
+            .with_untracked(|p| p.as_ref().map_or(json!(0), |p| p["revision"].clone()))
+    };
     let rows = move || {
-        draft.get().unwrap_or_else(|| {
-            live.data.with(|p| {
-                p.as_ref()
-                    .and_then(|p| p["desired"]["components"].as_array().cloned())
-                    .unwrap_or_default()
-            })
-        })
+        draft.get().map_or_else(
+            || {
+                live.data.with(|p| {
+                    p.as_ref()
+                        .and_then(|p| p["desired"]["components"].as_array().cloned())
+                        .unwrap_or_default()
+                })
+            },
+            |(_, list)| list,
+        )
+    };
+    // Starts an edit from what is shown, or goes on with the open one.
+    let set_rows = move |list: Vec<Value>| {
+        let base = draft.with_untracked(|d| d.as_ref().map(|(b, _)| b.clone()));
+        draft.set(Some((base.unwrap_or_else(shown), list)));
     };
     let edit = move |f: Box<dyn FnOnce(&mut Vec<Value>)>| {
         let mut list = rows();
         f(&mut list);
-        draft.set(Some(list));
+        set_rows(list);
     };
     let edit = StoredValue::new_local(edit);
     let after = move |v: Value| {
         draft.set(None);
         live.data.set(Some(v));
     };
-    // The revision of the plan this page shows (0 before any is stored).
+    // The revision every request names: the open edit's base, else the plan
+    // shown.
     let revision = move || {
-        live.data
-            .with_untracked(|p| p.as_ref().map_or(json!(0), |p| p["revision"].clone()))
+        draft
+            .with_untracked(|d| d.as_ref().map(|(b, _)| b.clone()))
+            .unwrap_or_else(shown)
     };
     let save = move || {
         let body = json!({"components": rows(), "revision": revision()});
@@ -1822,7 +1841,9 @@ pub fn NodeConfigPage(
                 // Applied over the revision this page saved, or showed: a
                 // plan saved elsewhere since is refused, not sent.
                 let revision = if changed {
-                    send_json(Method::PUT, &put, Some(body)).await?["revision"].clone()
+                    // The revision this save committed, not whatever the
+                    // view read after it shows.
+                    send_json(Method::PUT, &put, Some(body)).await?["saved_revision"].clone()
                 } else {
                     shown
                 };
@@ -1858,7 +1879,11 @@ pub fn NodeConfigPage(
         let body = json!({"components": rows()});
         busy.run(
             sj(Method::POST, format!("{}/suggest", base()), Some(body)),
-            move |v| draft.set(v["components"].as_array().cloned()),
+            move |v| {
+                if let Some(list) = v["components"].as_array().cloned() {
+                    set_rows(list);
+                }
+            },
         );
     };
     let history = Live::<Value>::new(

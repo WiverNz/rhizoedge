@@ -378,7 +378,7 @@ pub fn for_node_event(kind: &str, detail: Option<&Value>) -> Option<&'static Eve
 ///
 /// If the database refuses the write.
 pub async fn sync(pool: &sqlx::SqlitePool) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     sqlx::query("DELETE FROM event_types")
         .execute(&mut *tx)
         .await?;

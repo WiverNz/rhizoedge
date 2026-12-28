@@ -50,7 +50,7 @@ pub(super) async fn changes(pool: &SqlitePool, s: &Settings, now: i64) -> Result
             } else {
                 // Kept with its whole row, so a later build can replay it.
                 let row = json!({"seq":seq,"kind":kind,"node_id":r.get::<Option<&str>,_>("node_id"),"plant_id":r.get::<Option<&str>,_>("plant_id"),"component_id":r.get::<Option<&str>,_>("component_id"),"at":at,"value":value,"simulated":r.get::<bool,_>("simulated"),"reference":r.get::<Option<&str>,_>("reference")});
-                let mut tx = pool.begin().await?;
+                let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
                 park(
                     &mut tx,
                     "observer_changes",
@@ -246,7 +246,7 @@ pub(super) async fn export(pool: &SqlitePool) -> Result<()> {
         let stage = kind.rsplit('.').next();
         let at: i64 = r.get("occurred_at");
         let payload = json!({"schema_version":1,"id":r.get::<&str,_>("id"),"revision":seq,"kind":kind,"stage":stage,"episode":r.get::<Option<&str>,_>("episode"),"severity":r.get::<&str,_>("severity"),"source":r.get::<&str,_>("source"),"node_id":r.get::<Option<&str>,_>("node_id"),"plant_id":r.get::<Option<&str>,_>("plant_id"),"component_id":r.get::<Option<&str>,_>("component_id"),"correlation_id":r.get::<Option<&str>,_>("correlation_id"),"occurred_at":at,"data":serde_json::from_str::<Value>(r.get("data")).unwrap_or_default()});
-        let mut tx = pool.begin().await?;
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
         if sqlx::query("DELETE FROM observer_exports WHERE seq=?")
             .bind(seq)
             .execute(&mut *tx)

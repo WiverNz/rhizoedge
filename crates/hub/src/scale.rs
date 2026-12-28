@@ -420,7 +420,7 @@ pub async fn accept_calibration(
     previewed: (&str, &str),
     now: i64,
 ) -> Result<Calibration, AcceptError> {
-    let mut tx = db.pool().begin().await?;
+    let mut tx = db.pool().begin_with("BEGIN IMMEDIATE").await?;
     let unit: i64 =
         sqlx::query_scalar("SELECT unit FROM component_units WHERE node_id=? AND component_id=?")
             .bind(node)

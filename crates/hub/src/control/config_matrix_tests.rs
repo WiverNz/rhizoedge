@@ -1052,6 +1052,7 @@ async fn an_older_discard_does_not_withdraw_a_newer_plan() {
         revision: read,
         desired_json: r#"{"components":[]}"#,
         event: "discarded",
+        service: &[],
     };
     let outcome = discard_plan(&api.commander, "node-01", discard, api.clock.now()).await;
     assert!(matches!(outcome, Err(HubError::Conflict(_))), "{outcome:?}");
@@ -1133,6 +1134,129 @@ async fn a_rollback_that_sends_is_one_transaction_over_its_revision() {
     .await
     .unwrap();
     assert_eq!(events, vec![("rollback".into(), 5), ("sent".into(), 5)]);
+    // Sixth review P2-01: the version names the same revision.
+    let on_version: Option<i64> = sqlx::query_scalar(
+        "SELECT plan_revision FROM node_config_versions WHERE node_id='node-01' AND version=?",
+    )
+    .bind(i64::from(v))
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(on_version, Some(5));
+}
+
+/// Sixth review P1-03: a rollback's block replaces a pending one instead of
+/// merging with it. Nothing of another withdrawn group rides along, and the
+/// versions that carried the pending block are superseded.
+#[tokio::test]
+async fn a_rollback_block_replaces_the_pending_one() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    let pending = PeripheralConfig {
+        sht45: Some(true),
+        veml7700: Some(true),
+        ..PeripheralConfig::default()
+    };
+    let old = set_peripherals(&api.commander, "node-01", pending, None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let back = PeripheralConfig {
+        sht45: Some(false),
+        ..PeripheralConfig::default()
+    };
+    let v = replace_peripherals(&api.commander, "node-01", back, None, now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(last(&api).peripherals, Some(back), "no merged VEML7700");
+    assert_eq!(version_state(&api, old).await.0, "superseded");
+    assert_eq!(version_state(&api, v).await.0, "enqueued");
+    // An ordinary change after it repeats the rollback's block, not the old.
+    set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(last(&api).peripherals, Some(back));
+}
+
+/// Sixth review P1-03: the confirmed plan holds scale settings the Node's
+/// report cannot show, so it never equals the observed plan as text. A
+/// rollback while an SHT45 change is pending still withdraws that change:
+/// the Node needs nothing to hold the confirmed setup.
+#[tokio::test]
+async fn a_rollback_withdraws_a_pending_change_beside_confirmed_scale_settings() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    // The Node reports a NAU7802 scale as well.
+    let mut status: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../../test/fixtures/protocol/valid/status-with-capabilities.json"
+    ))
+    .unwrap();
+    status["message_id"] = serde_json::json!(uuid::Uuid::now_v7().to_string());
+    status["sequence"] = serde_json::json!(13);
+    status["data"]["capabilities"]["sensors"].as_array_mut().unwrap().push(serde_json::json!({"sensor_id":"scale-0","point":"scale","kinds":["scale_raw","scale_spread"],"present":true,"healthy":true,"errors":0,"model":"nau7802","bus":"i2c","evidence":"responding"}));
+    let envelope = Envelope::<rhizo_mqtt_contract::payload::NodeStatus>::from_json(
+        status.to_string().as_bytes(),
+    )
+    .unwrap();
+    rhizo_storage::repo::ingest::persist_status(
+        &api.db,
+        &envelope,
+        api.clock.now().timestamp_millis(),
+    )
+    .await
+    .unwrap();
+    lists_features(&api).await;
+    let plan_url = "/api/v1/nodes/node-01/components/plan";
+    let (_, plan) = api.get(plan_url).await;
+    let mut confirmed = plan["desired"]["components"].as_array().unwrap().clone();
+    let scale = confirmed
+        .iter_mut()
+        .find(|c| c["id"] == "scale-0")
+        .expect("the scale is observed");
+    scale["scale"] = serde_json::json!({"gain": 64, "rate": 10});
+    let confirmed = serde_json::json!({"components": confirmed}).to_string();
+    sqlx::query("INSERT INTO node_component_plans(node_id,revision,desired_json,desired_at,applied_json,applied_at) VALUES('node-01',3,?,1,?,1)")
+        .bind(&confirmed)
+        .bind(&confirmed)
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    // An SHT45 the offline Node never applied.
+    let mut wanted: serde_json::Value = serde_json::from_str(&confirmed).unwrap();
+    wanted["components"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"id": "air-0", "model": "sht45"}));
+    let (_, saved) = api.json("PUT", plan_url, wanted).await;
+    let (status, view) = api
+        .json(
+            "POST",
+            &format!("{plan_url}/apply"),
+            serde_json::json!({"revision": saved["revision"]}),
+        )
+        .await;
+    assert_eq!(status, axum::http::StatusCode::OK, "{view}");
+    let sent = last(&api).config_version;
+    assert_eq!(last(&api).peripherals.and_then(|p| p.sht45), Some(true));
+    api.transport.clear();
+    let (status, view) = api.plan_action(plan_url, "rollback").await;
+    assert_eq!(status, axum::http::StatusCode::OK, "{view}");
+    assert!(!view["desired"].to_string().contains("air-0"), "{view}");
+    assert!(
+        view["desired"].to_string().contains("\"gain\":64"),
+        "{view}"
+    );
+    let withdrawn = last(&api);
+    assert_eq!(withdrawn.config_version, sent + 1);
+    assert_eq!(withdrawn.peripherals, None, "the SHT45 is not sent again");
+    assert_eq!(version_state(&api, sent).await.0, "superseded");
+    api.transport.clear();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    assert_eq!(last(&api).peripherals, None);
 }
 
 /// Review P1: the versions an unresolved plan refers to survive pruning, and
@@ -1579,4 +1703,106 @@ async fn service_marks_are_committed_with_the_hardware_change() {
         pending, "pending",
         "the hardware change waits for the retry"
     );
+}
+
+/// Sixth review P1-02: a version the Node applied, and then lost (reflashed,
+/// reprovisioned) while the broker lost its retained message too, is put
+/// back at the next connection, word for word, without counting as a try
+/// and without changing its state. A pump permission is not: only where the
+/// Node reports exactly that version.
+#[tokio::test]
+async fn an_applied_version_the_node_lost_is_put_back_without_the_pump() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    let v = set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let v = i64::from(v);
+    let report = |version: Option<i64>| {
+        sqlx::query("UPDATE nodes SET applied_config_version=? WHERE node_id='node-01'")
+            .bind(version)
+    };
+    report(Some(v)).execute(api.db.pool()).await.unwrap();
+    let state = || {
+        sqlx::query_as::<_, (String, i64)>(
+            "SELECT state,attempts FROM node_config_versions WHERE node_id='node-01' AND version=?",
+        )
+        .bind(v)
+        .fetch_one(api.db.pool())
+    };
+    let (applied, attempts) = state().await.unwrap();
+    assert_eq!(applied, "applied");
+    for lost in [None, Some(0), Some(v - 1)] {
+        report(lost).execute(api.db.pool()).await.unwrap();
+        api.transport.clear();
+        assert_eq!(
+            restore_retained(&api.commander).await.unwrap(),
+            1,
+            "{lost:?}"
+        );
+        let back = last(&api);
+        assert_eq!(i64::from(back.config_version), v);
+        assert!(!back.pump.enabled);
+        assert_eq!(
+            state().await.unwrap(),
+            ("applied".into(), attempts),
+            "no try"
+        );
+    }
+
+    // The same with a pump permission the Node applied: not put back once
+    // the Node no longer reports it.
+    let row = stored(api.commander.db(), "node-01").await.unwrap();
+    let mut armed = base_config(&row, u32::try_from(v + 1).unwrap());
+    armed.pump.enabled = true;
+    sqlx::query("INSERT INTO node_config_versions(node_id,version,payload_json,peripherals,kind,state,created_at) VALUES('node-01',?,?,0,'full','pending',1)")
+        .bind(v + 1)
+        .bind(serde_json::to_string(&armed).unwrap())
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    report(Some(v + 1)).execute(api.db.pool()).await.unwrap();
+    report(None).execute(api.db.pool()).await.unwrap();
+    api.transport.clear();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
+    assert!(api.transport.published().is_empty());
+}
+
+/// Sixth review P1-04: a save answers with the revision it committed, apart
+/// from the view read after it, so a page applies what it saved and never a
+/// plan another operator saved in between.
+#[tokio::test]
+async fn a_save_names_the_revision_it_committed() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let plan_url = "/api/v1/nodes/node-01/components/plan";
+    let (_, plan) = api.get(plan_url).await;
+    let components = plan["desired"]["components"].clone();
+    let (status, first) = api
+        .json(
+            "PUT",
+            plan_url,
+            serde_json::json!({"components": components}),
+        )
+        .await;
+    assert_eq!(status, axum::http::StatusCode::OK, "{first}");
+    assert_eq!(first["saved_revision"], first["revision"]);
+    let mine = first["saved_revision"].as_i64().unwrap();
+    // Another operator saves over it; applying my revision is refused.
+    api.json(
+        "PUT",
+        plan_url,
+        serde_json::json!({"components": [], "revision": mine}),
+    )
+    .await;
+    let (status, body) = api
+        .json(
+            "POST",
+            &format!("{plan_url}/apply"),
+            serde_json::json!({"revision": mine}),
+        )
+        .await;
+    assert_eq!(status, axum::http::StatusCode::CONFLICT, "{body}");
 }

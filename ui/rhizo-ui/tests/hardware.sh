@@ -29,6 +29,9 @@ broker_url = "mqtt://127.0.0.1:19883"
 path = "$state/hub.sqlite"
 [api]
 bind = "127.0.0.1:18080"
+# Its own camera ingest port: the default is the bench Hub's.
+[ingest]
+bind = "127.0.0.1:18091"
 [control]
 pump_nodes = ["node-pump"]
 CONFIG

@@ -6,7 +6,67 @@ use crate::hardware::plan::{Plan, Wanted};
 use crate::hardware::usb::provision;
 use rhizo_board_resources::models;
 use rhizo_storage::HubDb;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+
+/// What a change does to a Component.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ChangeKind {
+    Add,
+    Remove,
+    ChangeModel,
+    ChangeSettings,
+    Enable,
+    Disable,
+}
+
+/// How a change reaches the Node (sixth review P2-03: a typed value the
+/// service decides on, serialised as the plan view's `how`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Delivery {
+    /// The Hub alone: a sensor taken out of service or put back.
+    Hub,
+    /// In the `peripherals` block of a retained configuration.
+    NodeConfig,
+    /// `provision` lines over USB.
+    Usb,
+    /// No driver for the part.
+    Firmware,
+    /// The part is supported, the Node's firmware is too old for it.
+    FirmwareUpdate,
+}
+
+impl Delivery {
+    /// Whether the change waits for a person (USB or new firmware), so the
+    /// Node cannot confirm it from a configuration.
+    #[must_use]
+    pub(crate) const fn waits(self) -> bool {
+        matches!(self, Self::Usb | Self::Firmware | Self::FirmwareUpdate)
+    }
+}
+
+/// One change from what is there to what is wanted.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct PlanChange {
+    pub kind: ChangeKind,
+    pub component_id: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub observed_id: Option<String>,
+    pub how: Delivery,
+    #[serde(default)]
+    pub provision: Vec<String>,
+}
+
+impl PlanChange {
+    /// Whether it travels in a configuration.
+    #[must_use]
+    pub(crate) fn by_config(&self) -> bool {
+        self.how == Delivery::NodeConfig
+    }
+}
 
 /// Pairs each wanted Component with one that is there: the same id, or else
 /// one of the same model that nothing else claimed. A Node chooses the ids of
@@ -58,7 +118,7 @@ pub(crate) async fn changes(
     there: &Plan,
     applied: &Plan,
     remote: Remote,
-) -> Result<Vec<Value>, sqlx::Error> {
+) -> Result<Vec<PlanChange>, sqlx::Error> {
     let mut out = Vec::new();
     // A simulator with `--legacy-soil-ids` declares one SEN0601 as two
     // sensors, `soil-0` and its EC channel `ec-0`; the firmware and today's
@@ -87,10 +147,10 @@ pub(crate) async fn changes(
             _ => true,
         };
         let (kind, subject) = match (w, o) {
-            (Some(w), None) => ("add", w),
-            (None, Some(o)) => ("remove", o),
+            (Some(w), None) => (ChangeKind::Add, w),
+            (None, Some(o)) => (ChangeKind::Remove, o),
             // A plan saved before the Node named the part is no change.
-            (Some(w), Some(_)) if !same && w.model != "unknown" => ("change_model", w),
+            (Some(w), Some(_)) if !same && w.model != "unknown" => (ChangeKind::ChangeModel, w),
             (Some(w), Some(seen)) => {
                 let before = applied.components.iter().find(|a| a.id == w.id);
                 if before.is_some_and(|b| {
@@ -102,9 +162,16 @@ pub(crate) async fn changes(
                         || b.scale != w.scale
                         || b.gauge != w.gauge
                 }) {
-                    ("change_settings", w)
+                    (ChangeKind::ChangeSettings, w)
                 } else if w.enabled != seen.enabled {
-                    (if w.enabled { "enable" } else { "disable" }, w)
+                    (
+                        if w.enabled {
+                            ChangeKind::Enable
+                        } else {
+                            ChangeKind::Disable
+                        },
+                        w,
+                    )
                 } else {
                     continue;
                 }
@@ -113,63 +180,66 @@ pub(crate) async fn changes(
         };
         let m = model(db, &subject.model).await?;
         let how = match (kind, remote_class(&m.key)) {
-            ("enable" | "disable", _) => "hub",
-            _ if !m.known || !m.driver => "firmware",
-            (_, models::Remote::Peripherals) if remote.peripherals => "node_config",
-            (_, models::Remote::Hardware) if remote.hardware => "node_config",
-            (_, models::Remote::Gauge) if remote.gauge => "node_config",
+            (ChangeKind::Enable | ChangeKind::Disable, _) => Delivery::Hub,
+            _ if !m.known || !m.driver => Delivery::Firmware,
+            (_, models::Remote::Peripherals) if remote.peripherals => Delivery::NodeConfig,
+            (_, models::Remote::Hardware) if remote.hardware => Delivery::NodeConfig,
+            (_, models::Remote::Gauge) if remote.gauge => Delivery::NodeConfig,
             // Removing a pump narrows what the Node may do; fitting one needs
             // its local range over USB.
-            ("remove", models::Remote::RemovalOnly) if remote.hardware => "node_config",
+            (ChangeKind::Remove, models::Remote::RemovalOnly) if remote.hardware => {
+                Delivery::NodeConfig
+            }
             // The part is supported, the Node's firmware is too old for it.
             (_, models::Remote::Hardware | models::Remote::Gauge)
-            | ("remove", models::Remote::RemovalOnly) => "firmware_update",
-            _ => "usb",
+            | (ChangeKind::Remove, models::Remote::RemovalOnly) => Delivery::FirmwareUpdate,
+            _ => Delivery::Usb,
         };
         let mut lines = Vec::new();
-        if how == "usb" || how == "firmware_update" {
-            if kind == "change_model" {
+        if matches!(how, Delivery::Usb | Delivery::FirmwareUpdate) {
+            if kind == ChangeKind::ChangeModel {
                 lines.extend(provision(
                     &o.map_or(String::new(), |o| o.model.clone()),
                     o,
                     false,
                 ));
             }
-            lines.extend(provision(&m.key, Some(subject), kind != "remove"));
+            lines.extend(provision(&m.key, Some(subject), kind != ChangeKind::Remove));
             if !lines.is_empty() {
                 lines.push("provision commit".into());
             }
         }
-        out.push(json!({
-            "kind": kind, "component_id": subject.id, "model": subject.model,
-            "observed_id": o.map(|o| &o.id), "how": how, "provision": lines,
-        }));
+        out.push(PlanChange {
+            kind,
+            component_id: subject.id.clone(),
+            model: subject.model.clone(),
+            observed_id: o.map(|o| o.id.clone()),
+            how,
+            provision: lines,
+        });
     }
     Ok(out)
 }
 
 /// What the Node can confirm of a plan: the wanted setup without the changes
 /// that still need USB or new firmware, which keep what is there.
-pub(crate) fn reachable(desired: &Plan, there: &Plan, pending: &[Value]) -> Plan {
-    let waits =
-        |c: &&Value| c["how"] == "usb" || c["how"] == "firmware" || c["how"] == "firmware_update";
+pub(crate) fn reachable(desired: &Plan, there: &Plan, pending: &[PlanChange]) -> Plan {
+    let waiting = || pending.iter().filter(|c| c.how.waits());
     let mut out: Vec<Wanted> = desired
         .components
         .iter()
-        .filter(|w| {
-            !pending
-                .iter()
-                .filter(waits)
-                .any(|c| c["component_id"] == w.id.as_str() && c["kind"] != "remove")
-        })
+        .filter(|w| !waiting().any(|c| c.component_id == w.id && c.kind != ChangeKind::Remove))
         .cloned()
         .collect();
-    for c in pending.iter().filter(waits) {
-        let seen = c["observed_id"].as_str().or(if c["kind"] == "remove" {
-            c["component_id"].as_str()
-        } else {
-            None
-        });
+    for c in waiting() {
+        let seen = c
+            .observed_id
+            .as_deref()
+            .or(if c.kind == ChangeKind::Remove {
+                Some(c.component_id.as_str())
+            } else {
+                None
+            });
         if let Some(o) = seen.and_then(|id| there.components.iter().find(|o| o.id == id))
             && !out.iter().any(|w| w.id == o.id)
         {

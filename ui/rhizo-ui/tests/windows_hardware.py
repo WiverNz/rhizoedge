@@ -378,6 +378,37 @@ def components(p):
     step("nothing absent looks healthy, nothing unsupported has a button")
 
 
+def two_editors(p):
+    """Sixth review P1-04: an edit keeps the revision it started from. Another
+    operator saves meanwhile and the page refreshes in the background; the
+    stale edit is refused, not saved or applied over the newer plan."""
+    page = p.page
+    path = "/nodes/node-soil/components/plan"
+    p.go("hardware/nodes/node-soil/config")
+    rows = page.locator("table.list.config tbody tr")
+    expect(rows.first).to_be_visible(timeout=SLOW)
+    count = rows.count()
+    rows.nth(count - 1).get_by_role("button", name="Remove").click()
+    expect(rows).to_have_count(count - 1)
+    plan = api("GET", path)
+    other = plan["desired"]["components"] + [{"id": "air-9", "model": "sht45"}]
+    saved = api("PUT", path, {"components": other, "revision": plan["revision"]})
+    # Two refreshes bring the newer revision; the open edit stays as it is.
+    page.wait_for_timeout(12_000)
+    expect(rows).to_have_count(count - 1)
+    for button in ("Save plan", "Apply"):
+        page.get_by_role("button", name=button, exact=True).click()
+        expect(page.get_by_role("alert")).to_be_visible()
+        now = api("GET", path)
+        assert now["revision"] == saved["saved_revision"], (button, now["revision"])
+        assert any(c["id"] == "air-9" for c in now["desired"]["components"]), button
+    # Loaded again, the page shows the other operator's plan.
+    page.reload()
+    expect(rows).to_have_count(len(other), timeout=SLOW)
+    api("PUT", path, {"components": plan["desired"]["components"], "revision": saved["saved_revision"]})
+    step("an edit open across another operator's save is refused, not saved or applied")
+
+
 def names_and_settings(p):
     page = p.page
     p.go("hardware/nodes/node-soil")
@@ -849,7 +880,7 @@ def main():
     parser.add_argument("--only")
     args = parser.parse_args()
     shots = args.shots
-    checks = (empty, registration, diagrams, components, names_and_settings, pump, plants, proxy, outages, stop_all, catalog, activity, many, looks)
+    checks = (empty, registration, diagrams, components, two_editors, names_and_settings, pump, plants, proxy, outages, stop_all, catalog, activity, many, looks)
     if args.only:
         only = args.only.split(",")
         checks = (registration, *(c for c in checks if c.__name__ in only))

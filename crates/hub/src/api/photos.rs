@@ -342,7 +342,7 @@ pub async fn upload(
     };
     let id = format!("photo-{}", uuid::Uuid::now_v7().simple());
     let stored = async {
-        let mut tx = state.db.pool().begin().await?;
+        let mut tx = state.db.pool().begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("INSERT INTO photos(photo_id,subject_kind,subject_id,taken_at,created_at,mime,width,height,size_bytes,sha256,caption) VALUES(?,?,?,?,?,'image/jpeg',?,?,?,?,?)")
             .bind(&id)
             .bind(&q.subject_kind)
@@ -395,7 +395,7 @@ pub async fn replace(
     };
     let now = state.clock.now().timestamp_millis();
     let stored = async {
-        let mut tx = state.db.pool().begin().await?;
+        let mut tx = state.db.pool().begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("UPDATE photos SET width=?,height=?,size_bytes=?,sha256=? WHERE photo_id=?")
             .bind(i64::from(picture.width))
             .bind(i64::from(picture.height))
@@ -562,7 +562,7 @@ pub async fn delete(State(state): State<ApiState>, Path(id): Path<String>) -> Re
     }
     let now = state.clock.now().timestamp_millis();
     let done = async {
-        let mut tx = state.db.pool().begin().await?;
+        let mut tx = state.db.pool().begin_with("BEGIN IMMEDIATE").await?;
         forget(&mut tx, &id, now).await?;
         tx.commit().await
     };

@@ -93,7 +93,10 @@ checks, a power cut during a flash write, and updates (M13-028).
   (`node-app` `stepped::run_dose`). A configuration that disables the pump
   disarms as rust-mqtt decodes it, before its PUBACK is sent (the client's
   `ack_manually_when` hook), as on ESP32; the wait in progress then ends and
-  the stopping step runs in the same executor turn. The reader yields after
+  the stopping step runs in the same executor turn. A stop queued behind an
+  earlier publication whose PUBACK cannot leave is not decoded; the run then
+  ends once that acknowledgement has waited 500 ms (`pump_run::AckWatch`,
+  fail-closed). The reader yields after
   every packet, and what it defers is bounded. While a run is open only the
   run feeds the watchdog, with the 500 ms run guard; a stalled or failed read
   never delays a step; a dose dropped before its end stops the output and

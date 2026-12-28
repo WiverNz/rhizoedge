@@ -238,17 +238,22 @@ pub fn restorable(
     if !newest.block_fits {
         return Err("unsupported_peripherals");
     }
-    if applied != newest.version && attempts >= MAX_ATTEMPTS {
+    if is_attempt(newest, applied) && attempts >= MAX_ATTEMPTS {
         return Err("retries_spent");
     }
     Ok(())
 }
 
 /// Whether sending `newest` again is a try of an unconfirmed version (counted
-/// against [`MAX_ATTEMPTS`]) rather than putting back one the Node applied.
+/// against [`MAX_ATTEMPTS`], claimed first) rather than putting back one the
+/// Node applied. A version the Node once applied stays `applied` when the
+/// Node later reports an older one or none (reflashed, reprovisioned, its
+/// stored configuration lost): putting it back is delivery again, no try,
+/// and changes no state (sixth review P1-02). Whether a pump permission is
+/// put back still goes by what the Node reports now ([`restorable`]).
 #[must_use]
-pub const fn is_attempt(newest: Newest<'_>, applied: i64) -> bool {
-    applied != newest.version
+pub fn is_attempt(newest: Newest<'_>, applied: i64) -> bool {
+    newest.state != State::Applied && applied != newest.version
 }
 
 /// Whether the retry may re-send the newest version now: it is pending or
@@ -369,6 +374,24 @@ mod tests {
         );
         assert!(is_attempt(newest(State::Enqueued), 7));
         assert!(!is_attempt(newest(State::Applied), 8));
+        // Applied once, lost since (the Node reports an older version or
+        // none): delivery again, no try, also past the budget.
+        for reported in [0, 7] {
+            assert!(!is_attempt(newest(State::Applied), reported));
+            assert_eq!(
+                restorable(newest(State::Applied), reported, true, MAX_ATTEMPTS),
+                Ok(())
+            );
+        }
+        // A pump permission is put back only where the Node reports it.
+        let applied_pump = Newest {
+            pump_enabled: true,
+            ..newest(State::Applied)
+        };
+        assert_eq!(
+            restorable(applied_pump, 0, true, 0),
+            Err("unconfirmed_pump_permission")
+        );
     }
 
     #[test]

@@ -260,19 +260,25 @@ impl<T> Backlog<T> {
 #[cfg(feature = "mqtt")]
 pub mod receipt {
     use super::{NodeId, PumpArming, stop_on_receipt};
+    use crate::pump_run::AckWatch;
     use rust_mqtt::client::event::Publish;
     use rust_mqtt::client::options::TopicReference;
 
     /// For `Client::ack_manually_when`: the client calls it on every decoded
     /// publication *before* it sends the PUBACK and flushes, so a disabling
-    /// configuration disarms however long the acknowledgement then takes.
-    /// Always `false`: acknowledgements stay automatic. A topic alias (never
-    /// sent: the client allows none) is passed over.
+    /// configuration disarms however long the acknowledgement then takes,
+    /// and `watch` notes from `now_ms` that an acknowledgement is waiting
+    /// (the reader marks it delivered once the client hands the publication
+    /// over). Always `false`: acknowledgements stay automatic. A topic alias
+    /// (never sent: the client allows none) is passed over.
     pub fn gate<const S: usize, const U: usize>(
         arming: &PumpArming,
+        watch: &AckWatch,
         own: &NodeId,
         publish: &Publish<'_, S, U>,
+        now_ms: u64,
     ) -> bool {
+        watch.decoded(now_ms);
         if let TopicReference::Name(name) | TopicReference::Mapping(name, _) = &publish.topic {
             let topic: &str = name.as_ref().as_ref();
             stop_on_receipt(arming, own, topic, &publish.message);
@@ -706,6 +712,7 @@ mod tests {
     #[cfg(feature = "mqtt")]
     mod acknowledgement {
         use super::*;
+        use crate::pump_run::{ACK_STALL_MS, AckWatch, may_continue};
         use rust_mqtt::buffer::AllocBuffer;
         use rust_mqtt::client::Client;
         use rust_mqtt::client::event::Publish;
@@ -754,12 +761,12 @@ mod tests {
             }
         }
 
-        /// An MQTT 5 QoS 1 PUBLISH of `payload` to `topic`, packet id 1.
-        fn publish_packet(topic: &str, payload: &[u8]) -> Vec<u8> {
+        /// An MQTT 5 QoS 1 PUBLISH of `payload` to `topic`, packet `id`.
+        fn publish_packet(topic: &str, payload: &[u8], id: u16) -> Vec<u8> {
             let mut body = Vec::new();
             body.extend_from_slice(&u16::try_from(topic.len()).unwrap().to_be_bytes());
             body.extend_from_slice(topic.as_bytes());
-            body.extend_from_slice(&1u16.to_be_bytes());
+            body.extend_from_slice(&id.to_be_bytes());
             body.push(0); // no properties
             body.extend_from_slice(payload);
             let mut packet = vec![0x32];
@@ -783,7 +790,8 @@ mod tests {
         fn a_stop_disarms_before_its_puback_is_sent() {
             let arming = armed();
             let own = NodeId::parse("node-01").unwrap();
-            let hook = |p: &Publish<'_, 0, 0>| receipt::gate(&arming, &own, p);
+            let watch = AckWatch::new();
+            let hook = |p: &Publish<'_, 0, 0>| receipt::gate(&arming, &watch, &own, p, 0);
             // CONNACK: no session present, success, no properties.
             let script = RefCell::new(vec![0x20, 0x03, 0x00, 0x00, 0x00]);
             let (blocked, writes_tried) = (Cell::new(false), Cell::new(0));
@@ -806,7 +814,7 @@ mod tests {
             blocked.set(true);
             script
                 .borrow_mut()
-                .extend(publish_packet(OWN_CONFIG, &config(6, false)));
+                .extend(publish_packet(OWN_CONFIG, &config(6, false), 1));
             let mut cx = Context::from_waker(Waker::noop());
             let header = match pin!(client.poll_header()).poll(&mut cx) {
                 Poll::Ready(h) => h.unwrap(),
@@ -820,6 +828,65 @@ mod tests {
             }
             assert!(writes_tried.get() > 0, "the PUBACK is stuck in its write");
             assert!(!arming.is_armed(), "disarmed although nothing was sent");
+        }
+
+        /// The case the receipt hook alone cannot cover: an ordinary QoS 1
+        /// publication whose PUBACK never leaves, a stop queued behind it.
+        /// The client reads one packet at a time, so the stop stays unread;
+        /// the waiting acknowledgement ends the run instead, once it has
+        /// waited `ACK_STALL_MS`.
+        #[test]
+        fn a_stop_behind_a_stuck_acknowledgement_still_ends_the_run() {
+            let arming = armed();
+            let own = NodeId::parse("node-01").unwrap();
+            let watch = AckWatch::new();
+            let clock = Cell::new(1_000u64);
+            let hook = |p: &Publish<'_, 0, 0>| receipt::gate(&arming, &watch, &own, p, clock.get());
+            let script = RefCell::new(vec![0x20, 0x03, 0x00, 0x00, 0x00]);
+            let (blocked, writes_tried) = (Cell::new(false), Cell::new(0));
+            let mut buffer = AllocBuffer;
+            let mut client: Client<'_, '_, Socket<'_>, AllocBuffer, 1, 4, 16, 0, 0, 0, 0> =
+                Client::new(&mut buffer);
+            client.ack_manually_when(&hook);
+            let socket = Socket {
+                script: &script,
+                blocked: &blocked,
+                writes_tried: &writes_tried,
+            };
+            block_on(client.connect(
+                socket,
+                &ConnectOptions::new().clean_start(),
+                Some(MqttString::try_from("node-01").unwrap()),
+            ))
+            .unwrap();
+            blocked.set(true);
+            {
+                let mut s = script.borrow_mut();
+                s.extend(publish_packet("rhizo/v1/nodes/node-01/cmd/water", b"{}", 1));
+                s.extend(publish_packet(OWN_CONFIG, &config(6, false), 2));
+            }
+            let mut cx = Context::from_waker(Waker::noop());
+            let header = match pin!(client.poll_header()).poll(&mut cx) {
+                Poll::Ready(h) => h.unwrap(),
+                Poll::Pending => panic!("the header is all there"),
+            };
+            {
+                let mut body = pin!(client.poll_body(header));
+                for step in 0..=u64::from(ACK_STALL_MS) / 10 {
+                    clock.set(1_000 + step * 10);
+                    assert!(body.as_mut().poll(&mut cx).is_pending());
+                }
+            }
+            assert!(writes_tried.get() > 0, "the first PUBACK is stuck");
+            assert!(arming.is_armed(), "the stop behind it is still unread");
+            assert!(
+                may_continue(&arming, &watch, 1_000 + u64::from(ACK_STALL_MS) - 1),
+                "a short wait is an ordinary round trip"
+            );
+            assert!(
+                !may_continue(&arming, &watch, 1_000 + u64::from(ACK_STALL_MS)),
+                "the run ends once the acknowledgement has waited its limit"
+            );
         }
     }
 }

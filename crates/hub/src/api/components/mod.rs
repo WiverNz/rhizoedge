@@ -88,14 +88,14 @@ pub(super) async fn node_or_expected(
 /// Where the setup stands, for people: `applied`, `pending` (changes not
 /// sent), `applying` (sent, not confirmed), `rejected` (the Node said no)
 /// or `failed` (no confirmation in time, or the Node kept the old one).
-fn plan_status(s: Option<&Stored>, changes: &[Value]) -> &'static str {
+fn plan_status(s: Option<&Stored>, changes: &[PlanChange]) -> &'static str {
     match s {
         Some(s) if s.sent_version.is_some() => match s.problem.as_deref() {
             Some("rejected") => "rejected",
             Some(_) => "failed",
             None => "applying",
         },
-        _ if changes.iter().any(|c| c["how"] != "hub") => "pending",
+        _ if changes.iter().any(|c| c.how != Delivery::Hub) => "pending",
         _ => "applied",
     }
 }
@@ -271,11 +271,11 @@ pub(super) async fn save(
     revision: Option<i64>,
     event: &str,
     detail: Option<&str>,
-) -> Result<Result<(), Response>, sqlx::Error> {
+) -> Result<Result<i64, Response>, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
     Ok(
         match plan_store::save(&state.db, node_id, plan, revision, (event, detail), now).await? {
-            Ok(_) => Ok(()),
+            Ok(saved) => Ok(saved),
             Err(changed) => Err(error_with(
                 StatusCode::CONFLICT,
                 "plan_changed",
@@ -304,8 +304,24 @@ pub async fn put(
         Err(_) => return storage_error(),
     }
     match save(&state, &id, &plan, body.revision, "saved", None).await {
-        Ok(Ok(())) => get(State(state), Path(id)).await,
+        Ok(Ok(saved)) => saved_view(&state, &id, saved).await,
         Ok(Err(r)) => r,
+        Err(_) => storage_error(),
+    }
+}
+
+/// The plan view after a save, with `saved_revision`: the revision this
+/// request committed (sixth review P1-04). The view itself is read after
+/// the save, so another save in between shows in `revision`; a page applies
+/// `saved_revision`, which is then refused as changed instead of sending
+/// the other operator's plan.
+pub(super) async fn saved_view(state: &ApiState, id: &str, saved: i64) -> Response {
+    match view(state, id).await {
+        Ok(Some(mut v)) => {
+            v["saved_revision"] = json!(saved);
+            Json(v).into_response()
+        }
+        Ok(None) => error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => storage_error(),
     }
 }
@@ -545,6 +561,13 @@ mod tests {
     use rhizo_board_resources::boards;
     use rhizo_mqtt_contract::payload::PeripheralConfig;
 
+    /// Changes written as the plan view shows them.
+    fn typed(list: Vec<Value>) -> Vec<PlanChange> {
+        list.into_iter()
+            .map(|c| serde_json::from_value(c).unwrap())
+            .collect()
+    }
+
     fn w(id: &str, model: &str) -> Wanted {
         Wanted {
             id: id.into(),
@@ -585,9 +608,9 @@ mod tests {
         let plan = Plan {
             components: vec![w("air-0", "sht45"), par, w("leak-1", "sen0454")],
         };
-        let pending = vec![
+        let pending: Vec<PlanChange> = typed(vec![
             json!({"kind": "add", "component_id": "leak-1", "model": "sen0454", "how": "node_config"}),
-        ];
+        ]);
         let p = peripherals(&plan, &[], &pending, false).unwrap();
         assert_eq!(
             p,
@@ -617,11 +640,11 @@ mod tests {
         let plan = Plan {
             components: vec![w("soil-1", "sen0601"), w("ec-1", "sen0601"), lamp, switch],
         };
-        let pending = vec![
+        let pending: Vec<PlanChange> = typed(vec![
             json!({"kind": "add", "component_id": "soil-1", "model": "sen0601", "how": "node_config"}),
             json!({"kind": "add", "component_id": "light-2", "model": "dfr0457", "how": "node_config"}),
             json!({"kind": "remove", "component_id": "pump-0", "model": "dfr0523", "how": "node_config"}),
-        ];
+        ]);
         let p = peripherals(&plan, &[], &pending, true).unwrap();
         assert_eq!(p.soil, Some([1, 0, 0]));
         assert_eq!((p.lights, p.pump_switch), (Some(0b10), Some(true)));
@@ -656,10 +679,10 @@ mod tests {
         let plan = Plan {
             components: vec![a, b, k1, k2],
         };
-        let pending = vec![
+        let pending: Vec<PlanChange> = typed(vec![
             json!({"kind": "add", "component_id": "scale-1", "model": "nau7802", "how": "node_config"}),
             json!({"kind": "add", "component_id": "kit-1", "model": "kit0176", "how": "node_config"}),
-        ];
+        ]);
         let p = peripherals(&plan, &[], &pending, true).unwrap();
         assert_eq!(
             (
@@ -1104,11 +1127,11 @@ mod tests {
         let there = Plan {
             components: vec![w("soil-0", "sen0601")],
         };
-        let pending = vec![
+        let pending: Vec<PlanChange> = typed(vec![
             json!({"kind": "add", "component_id": "air-0", "how": "node_config", "observed_id": null}),
             json!({"kind": "add", "component_id": "pwr-0", "how": "usb", "observed_id": null}),
             json!({"kind": "remove", "component_id": "soil-0", "how": "usb", "observed_id": "soil-0"}),
-        ];
+        ]);
         let ids: Vec<String> = reachable(&desired, &there, &pending)
             .components
             .into_iter()
@@ -1147,9 +1170,9 @@ mod tests {
             components: vec![babysitter()],
         };
         let keys = vec![("gauge-0".to_owned(), "bq27441-g1a".to_owned())];
-        let pending = vec![
+        let pending: Vec<PlanChange> = typed(vec![
             json!({"kind": "add", "component_id": "gauge-0", "model": "sparkfun-battery-babysitter", "how": "node_config"}),
-        ];
+        ]);
         let g = peripherals(&plan, &keys, &pending, true)
             .unwrap()
             .battery_gauge
@@ -1167,17 +1190,17 @@ mod tests {
         );
         assert!(g.is_valid());
         // Removing it sends `none`; nothing about a gauge when none is concerned.
-        let gone = vec![
+        let gone: Vec<PlanChange> = typed(vec![
             json!({"kind": "remove", "component_id": "gauge-0", "model": "bq27441-g1a", "how": "node_config"}),
-        ];
+        ]);
         let empty = Plan::default();
         assert_eq!(
             peripherals(&empty, &[], &gone, true).unwrap().battery_gauge,
             Some(rhizo_mqtt_contract::payload::GaugeConfig::default())
         );
-        let other = vec![
+        let other: Vec<PlanChange> = typed(vec![
             json!({"kind": "add", "component_id": "air-0", "model": "sht45", "how": "node_config"}),
-        ];
+        ]);
         assert!(
             peripherals(&plan, &keys, &other, true)
                 .unwrap()

@@ -1,7 +1,7 @@
 //! Plan checks before anything is sent: models, buses, limits, pins, addresses, the board table, the NAU7802 excitation and fuel gauges.
 #![allow(missing_docs)]
-use crate::api::catalog;
 use crate::hardware::board::{board_table, group_pins, resource_check};
+use crate::hardware::catalog;
 use crate::hardware::models::{battery_profile, key, model, module_facts};
 use crate::hardware::observed::{observed_ids, remote};
 use crate::hardware::plan::{Plan, Wanted};

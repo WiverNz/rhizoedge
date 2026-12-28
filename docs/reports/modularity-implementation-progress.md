@@ -12,10 +12,10 @@ this file.
 
 ## Status
 
-Revised after the fifth review of 2026-12-28 (of `a8b0dc1`). "Done" means the audit item's
+Revised after the sixth review of 2026-12-28 (of `44278e8`). "Done" means the audit item's
 acceptance criteria are met, "Pilot" that one representative slice meets them, "Partly" that
 criteria remain open (listed in the item's section and under "Next"). Count, from the table
-below: 9 done, 2 pilots, 7 partly. The RP2350 stop-latency measurement is a hardware
+below: 7 done, 2 pilots, 9 partly. The RP2350 stop-latency measurement is a hardware
 verification of its own (firmware README), not an audit criterion of any item.
 
 | ID | Priority | State | Summary |
@@ -25,19 +25,35 @@ verification of its own (firmware README), not an audit criterion of any item.
 | MOD-03 | P1 | Done | Previewed-draft acceptance; one draft per unit (unique index), every draft write over the draft read, races tested |
 | MOD-04 | P1 | Done | Matrix; saturated client queue on the first connection and after a lost one; Hub-plus-simulator dose; a killed Hub process |
 | MOD-05 | P1 | Done | Measurement metadata and generic UI |
-| MOD-06 | P1 | Done | Load cells and calculator profiles from the Hub; a power preset is one `PRESETS` row plus its label (the schema keeps no list) |
+| MOD-06 | P1 | Partly | Load cells and calculator profiles from the Hub; a power preset is one `PRESETS` row plus its label, identified by its id (the schema keeps no list); the test-only accessory example is open |
 | MOD-07 | P1 | Partly | Registry parity; blocks fitted to features, plan confirmation by content |
 | MOD-08 | P1 | Pilot | Scale routes feature-owned; exposure matrix for all routes |
 | MOD-09 | P1 | Pilot | Seven feature catalogs; shared prefixes remain in the language files |
 | MOD-10 | P1 | Partly | SHT45, VEML7700, HUSB238 as rows; INA260 and SEN0641 remain |
-| MOD-11 | P1 | Done | One owner per transition (`lifecycle::Transition`, `control/versions.rs`, triggers held to the same table), arrival-stamped stop, atomic discard and rollback, claimed tries |
+| MOD-11 | P1 | Done | One owner per transition (`lifecycle::Transition`, `control/versions.rs`, triggers held to the same table), arrival-stamped stop, atomic discard, rollback as a replacement, claimed tries, a lost applied version put back, `BEGIN IMMEDIATE` writers |
 | MOD-12 | P1 | Partly | Shared preview incl. gauges; gauge parameters not modelled |
-| MOD-13 | P1 | Done | `crate::hardware`: plan, models, observed, board, checks, diff, configuration, usb, store, service; handlers only translate |
+| MOD-13 | P1 | Partly | `crate::hardware`: plan, catalog, models, observed, board, checks, diff (typed `PlanChange`), configuration, usb, store, service; handlers only translate. Open: models resolved once per operation, typed observed Node and checks |
 | MOD-14 | P1 | Done | Decision recorded; migration strategy applies from the first external release |
 | MOD-15 | P1 | Partly | One row per page: address, link and menu place; titles and dispatch are matches; page code not feature-owned |
 | MOD-16 | P1 | Partly | Rule declaration, power rules in their module; other rules central |
 | MOD-17 | P2 | Partly | Channel registry for routing and tests; workers and settings per channel |
 | MOD-18 | P2 | Partly | Scenario split, board and reference checks, change impact; CI and walkthroughs open |
+
+## Sixth review of 2026-12-28
+
+A review of `44278e8`. Each finding was checked against the code; all were real.
+
+| Finding | Fix | Tests |
+| --- | --- | --- |
+| P1-01 A stop queued behind an earlier publication whose PUBACK is stuck stays unread | The receipt hook also notes when each acknowledgement starts waiting (`pump_run::AckWatch`); the dose reader marks it handed over after `poll_body`. A run ends as if disarmed once one has waited `ACK_STALL_MS` (500 ms): `pump_run::may_continue` in the RP2350 step's permission and in the dose's early-stop check. Fail-closed: a link that holds an acknowledgement that long cannot be trusted to carry a stop. README corrected (the old "a stalled PUBACK cannot hold a stop back" was too broad) | `a_stop_behind_a_stuck_acknowledgement_still_ends_the_run` (real rust-mqtt client: an ordinary QoS 1 publication, then a stop, writes blocked), `a_stuck_acknowledgement_ends_an_armed_run`, `an_acknowledgement_counts_as_stuck_only_from_its_limit_on`; both fail with the check removed |
+| P1-02 A version the Node applied and then lost is never put back | `lifecycle::is_attempt` is false for an `applied` version: putting it back is delivery, no try, no claim, no state change. A pump permission is still put back only where the Node reports exactly that version | `an_applied_version_the_node_lost_is_put_back_without_the_pump` (none, 0 and an older version reported; fails with the old rule), `restoration_rules` |
+| P1-03 Rollback compared plans as text and merged its block with the pending one | Rollback goes through `service::send` with its target: when the Node needs no configuration change to hold it (also when the confirmed plan holds scale settings the report cannot show), the unapplied change is withdrawn (`discard_plan`, with the service marks in its transaction); otherwise `config::replace_peripherals` (`Intent::Replace`): the block replaces the pending one, whose versions are superseded | `a_rollback_withdraws_a_pending_change_beside_confirmed_scale_settings` (fails with the old plan-only write), `a_rollback_block_replaces_the_pending_one` |
+| P1-04 A UI draft adopted the refreshed revision; save-and-apply re-read it | The editor keeps `(base revision, rows)` together from the first edit until a save, apply, rollback, discard or reload; every request names that base. `PUT` and restore answer with `saved_revision`, which apply uses | `a_save_names_the_revision_it_committed`; browser check `two_editors` in `windows_hardware.py` (an open edit across another operator's save and two background refreshes is refused on save and on apply) |
+| P1-05 Deferred read-then-write transactions fail with `SQLITE_BUSY_SNAPSHOT` | `HubDb::begin` and every Hub write transaction begun on the pool use `BEGIN IMMEDIATE` (33 sites), so a writer waits out the busy timeout instead of failing on a stale snapshot; network publication stays outside | `a_read_then_write_survives_a_commit_from_another_connection` (file-backed WAL, two connections; shows the deferred failure, then the immediate wait) |
+| P2-01 The rollback's version named the plan revision before the rollback | `PlanSent::sent_revision` is computed once and used for the version and the history | assertion added to `a_rollback_that_sends_is_one_transaction_over_its_revision` |
+| P2-02 Named profiles depended on their place in `PRESETS` | `Profile` holds its id; `PRESETS` is a slice (no length to keep) | `a_preset_is_one_row_with_its_label` checks every named profile's id and row |
+| P2-03 The hardware service decided on untyped JSON and read the catalog through `crate::api` | `diff::PlanChange` with `ChangeKind` and `Delivery` (serialised as before); `reachable`, `peripherals`, the plan status and the service use the typed fields. The static catalog lookups moved to `hardware/catalog.rs` (`api::catalog` re-exports them). Not done: one model resolution per operation, a typed observed Node | the 625 Hub tests, plan view shape unchanged |
+| P2-04 The report contradicted itself | Status table revised (MOD-06 and MOD-13 back to Partly); MOD-04's table marked as the baseline; MOD-06 and MOD-13 sections give the current state | docscheck |
 
 ## Fifth review of 2026-12-28
 
@@ -246,7 +262,9 @@ discarded, then recorded `scale.calibrated` with the result discarded.
 
 ## MOD-04 - Configuration matrix
 
-Tests only, no behaviour change. `crates/hub/src/control/config_matrix_tests.rs` (module
+Tests only, no behaviour change. The table below is the baseline of 2026-12-27, before
+MOD-11; the current behaviour is in the MOD-11 sections and the review sections above, and
+the matrix tests pin it. `crates/hub/src/control/config_matrix_tests.rs` (module
 `control::config::matrix`) and `firmware/node-app/src/config.rs`
 (`only_the_final_retained_message_counts_for_a_sleeping_node`). A test whose name ends in
 `_today` pins a confirmed defect; MOD-11 must change its assertion deliberately.
@@ -299,11 +317,11 @@ kinds showed as unknown in the generic Measurements panel.
   choices and part entries to the table.
 - Energy: the calculator in `energy_view.rs` reads `/energy/profiles` (already served from
   `rhizo_domain::energy::PROFILES`); `PRESETS` is gone.
-- Open: the `node_power.profile` SQL CHECK still repeats the profile ids, and a profile is a
-  Rust enum variant, so a new preset is not data-only. Test
-  `profile_parity::the_schema_admits_exactly_the_domain_profiles` makes drift fail. Dropping or
-  replacing the CHECK is a schema change for MOD-14. The "test-only accessory" demonstration is
-  not done: adding a load cell is now one `LOAD_CELLS` row plus its catalog entry and labels.
+- Since (fifth and sixth reviews): the `node_power.profile` CHECK no longer lists ids, and
+  `Profile` is the `PRESETS` row with its id, so a new preset is one row plus its label in
+  `locales/features/energy.json`, without a schema edit.
+- Open: the audit's test-only accessory and preset example. Adding a load cell is one
+  `LOAD_CELLS` row plus its catalog entry and labels; no test demonstrates either.
 
 ## MOD-07 - Registry parity
 
@@ -505,8 +523,12 @@ Family: the monitoring groups a peripherals block switches.
   are unchanged; the discard's plan write is `control::config::discard_plan` (fourth review).
   Tests: `hardware::store` (revision conflict and history; reconciliation outcomes from typed
   observations), and the 610 Hub tests unchanged.
+- Step 4 (fifth and sixth reviews): the plan code moved to `crate::hardware` (see the review
+  sections); changes are typed (`diff::PlanChange`), the catalog lookups are
+  `hardware/catalog.rs`.
 - Not done: resolving each model once per operation into a typed value (`keys_of` and
-  `model` lookups still run per stage); the plan checks still take `serde_json::Value` nodes.
+  `model` lookups still run per stage); the plan checks and the service still take the Node
+  as `serde_json::Value`.
 
 ## MOD-14 - Schema evolution and write ownership
 
@@ -643,6 +665,7 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
 | 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
 | 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
+| 2026-12-28 | Sixth review fixes | targeted tests per change (node-app 340 with `mqtt`, Hub 625, storage WAL test), mutation checks of every new test; at the end: `check.py standard` (17 ok), broker suite `irrigation` in WSL with `--test-threads=1` (14 passed; a parallel nextest run against the one throwaway broker fails on cross-test traffic, as before), browser check `two_editors` through `hardware.sh` (passed; fails with the old revision rule; the harness Hub now has its own ingest port, the default collided with the bench Hub), bench deploy and `check` (all images `ok`; a plan save answers `saved_revision`, a stale apply 409) | all passed; no schema change, nothing flashed |
 | 2026-12-28 | Fifth review fixes, MOD-04, MOD-06, MOD-11, MOD-13 | targeted tests per change (node-app 337, Hub 621, mutation checks of the new tests); at the end: `check.py standard` (17 ok, docscheck failed on two moved-file links, fixed, docscheck then OK), broker suite `irrigation` in WSL (14 passed, incl. the lost-connection full queue) | all passed after the link fix |
 | 2026-12-28 | Fifth review fixes | bench backup `hub.sqlite.20261228T071017Z.bak`, rehearsal and apply (`node_power` rebuilt without the profile list; rows unchanged), deploy | all images `ok`; Hub and dashboard 200; plan API 200; a stale discard answers 409 `plan_changed` and changes nothing |
 | 2026-12-28 | Fourth review fixes, RP2350 stop, MOD-13, MOD-15 | targeted nextest per change; at the end: broker suite `irrigation` in WSL (13 passed, incl. the killed Hub process), `check.py standard` (14 ok: host clippy, nextest, doc tests, docscheck, node-app fmt, clippy, tests, `no_std`, ESP32-C3 and RP2350 images, UI tests, Trunk, dashboard exposure) | all passed; the first `standard` run failed `exactly_one_function_drives_the_pump` (a second `run_for` site), fixed |
@@ -658,7 +681,10 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 ## Next
 
 1. RP2350: the hardware check of stop latency (`firmware/README.md`, "Stopping a dose on
-   the Pico"), when the owner wires a Pico to the scope.
-2. MOD-15, MOD-16, MOD-17, MOD-10, MOD-12, MOD-07, MOD-18 (fifth review, section 7).
+   the Pico"), when the owner wires a Pico to the scope; include a stop behind a stuck
+   acknowledgement (`ACK_STALL_MS`).
+2. MOD-13: one model resolution per operation, a typed observed Node and checks.
+3. MOD-06: the test-only accessory and preset example.
+4. MOD-15, MOD-16, MOD-17, MOD-10, MOD-12, MOD-07, MOD-18.
 
 Not run: hardware, flashing, physical verification.

@@ -21,7 +21,7 @@ use crate::control::config::{self, ConfigRejection, PlanDiscard, PlanSent, Servi
 use crate::error::HubError;
 use crate::hardware::checks::{blocks, check};
 use crate::hardware::configuration::peripherals;
-use crate::hardware::diff::{changes, pair, reachable};
+use crate::hardware::diff::{PlanChange, changes, pair, reachable};
 use crate::hardware::models::keys_of;
 use crate::hardware::observed::{observed_plan, remote};
 use crate::hardware::plan::Plan;
@@ -158,7 +158,7 @@ async fn send(
     let pending = changes(ctx.db, &desired, &there, &applied, remote(node)).await?;
     let reached = reachable(&desired, &there, &pending);
     let marks = service_marks(ctx.db, node, &desired, &there).await?;
-    if pending.iter().any(|c| c["how"] == "node_config") {
+    if pending.iter().any(PlanChange::by_config) {
         let keys = keys_of(ctx.db, &desired).await?;
         let block = peripherals(&desired, &keys, &pending, remote(node).hardware)
             .map_err(Refusal::SoilAddress)?;
@@ -171,9 +171,14 @@ async fn send(
             service: &marks,
             desired: rollback,
         };
-        return match config::set_peripherals(ctx.commander, node_id, block, Some(plan), ctx.now)
-            .await
-        {
+        // A rollback replaces a pending block instead of merging with it, so
+        // no withdrawn change rides along with the one it needs.
+        let committed = if rollback.is_some() {
+            config::replace_peripherals(ctx.commander, node_id, block, Some(plan), ctx.now).await
+        } else {
+            config::set_peripherals(ctx.commander, node_id, block, Some(plan), ctx.now).await
+        };
+        return match committed {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(rejection)) => Err(Refusal::Contract(rejection)),
             Err(HubError::PumpNotReleased(n)) => Err(Refusal::PumpNotReleased(n)),
@@ -185,25 +190,25 @@ async fn send(
             Err(_) => Err(Refusal::Storage),
         };
     }
-    if marks.is_empty() && rollback.is_none() {
+    if let Some(target) = rollback {
+        // Nothing for the Node to do to hold the target: the plan becomes
+        // the target and any hardware change it has not applied is withdrawn
+        // (a new version without it, the versions that carried it
+        // superseded), with the service marks, in one transaction.
+        return withdraw(ctx, node_id, revision, target, "rollback", &marks).await;
+    }
+    if marks.is_empty() {
         return Ok(());
     }
-    // Hub-side changes alone: one transaction, over the revision read, with
-    // a rollback's plan when there is one.
-    let mut tx = ctx.db.pool().begin().await?;
+    // Hub-side changes alone: one transaction, over the revision read.
+    let mut tx = ctx.db.pool().begin_with("BEGIN IMMEDIATE").await?;
     let current: i64 =
         sqlx::query_scalar("SELECT revision FROM node_component_plans WHERE node_id=?")
             .bind(node_id)
             .fetch_optional(&mut *tx)
             .await?
             .unwrap_or(0);
-    let stands = match rollback {
-        Some(plan) => {
-            store::write_desired(&mut tx, node_id, revision, plan, "rollback", at).await?
-        }
-        None => current == revision,
-    };
-    if !stands {
+    if current != revision {
         return Err(Refusal::Changed(current));
     }
     config::write_service(&mut tx, node_id, &marks, at).await?;
@@ -211,7 +216,13 @@ async fn send(
     Ok(())
 }
 
-/// Rollback: the last confirmed setup again (fifth review P1-04).
+/// Rollback: the last confirmed setup again, as a replacement (sixth review
+/// P1-03). What the Node must change to hold it is worked out against what
+/// it reports, as for any send; when that is nothing (also when the
+/// confirmed plan holds details the Node's report cannot show, such as scale
+/// settings), an unapplied hardware change is withdrawn; otherwise the block
+/// sent replaces the pending one. Plan, version and history are one
+/// transaction either way.
 ///
 /// # Errors
 /// See [`Refusal`].
@@ -238,9 +249,6 @@ pub(crate) async fn rollback(
         .clone()
         .or_else(|| s.previous.clone())
         .unwrap_or_else(|| there.clone());
-    if target.text() == there.text() {
-        return withdraw(ctx, node_id, s.revision, &target, "rollback").await;
-    }
     send(ctx, node_id, node, s.revision, Some(&target)).await
 }
 
@@ -263,7 +271,15 @@ pub(crate) async fn discard(
             Err(Refusal::Changed(0))
         };
     }
-    withdraw(ctx, node_id, expected, &observed_plan(node), "discarded").await
+    withdraw(
+        ctx,
+        node_id,
+        expected,
+        &observed_plan(node),
+        "discarded",
+        &[],
+    )
+    .await
 }
 
 /// The plan becomes `desired` over `revision`, and an unapplied hardware
@@ -274,12 +290,14 @@ async fn withdraw(
     revision: i64,
     desired: &Plan,
     event: &str,
+    service: &[ServiceMark],
 ) -> Result<(), Refusal> {
     let desired = desired.text();
     let discard = PlanDiscard {
         revision,
         desired_json: &desired,
         event,
+        service,
     };
     match config::discard_plan(ctx.commander, node_id, discard, ctx.now).await {
         Ok(_) => Ok(()),

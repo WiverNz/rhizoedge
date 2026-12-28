@@ -326,7 +326,7 @@ async fn store(state: &ApiState, id: &str, body: CameraBody, create: bool) -> Re
     }
     let now = state.clock.now().timestamp_millis();
     let done = async {
-        let mut tx = state.db.pool().begin().await?;
+        let mut tx = state.db.pool().begin_with("BEGIN IMMEDIATE").await?;
         let changed = if create {
             sqlx::query("INSERT INTO cameras(camera_id,equipment_id,name,provider,endpoint,secret_ref,node_id,enabled,capture_minute,utc_offset_minutes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
                 .bind(id).bind(&body.equipment_id).bind(&name).bind(&body.provider).bind(&endpoint).bind(&body.secret_ref)

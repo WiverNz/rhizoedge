@@ -310,7 +310,11 @@ pub async fn capture_and_store(
             }
         };
         let id = format!("photo-{}", uuid::Uuid::now_v7().simple());
-        let mut tx = db.pool().begin().await.map_err(storage)?;
+        let mut tx = db
+            .pool()
+            .begin_with("BEGIN IMMEDIATE")
+            .await
+            .map_err(storage)?;
         sqlx::query("INSERT INTO photos(photo_id,subject_kind,subject_id,taken_at,created_at,mime,width,height,size_bytes,sha256,caption,source,camera_id) VALUES(?,'plant',?,?,?,'image/jpeg',?,?,?,?,?,'camera',?)")
             .bind(&id)
             .bind(&plant)

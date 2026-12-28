@@ -504,10 +504,18 @@ pub async fn session(
     let will_payload =
         rhizo_node_app::will::last_will_payload(&node.node_id, node.identity, &mut node.rng);
     // A stop disarms as it is decoded, before its PUBACK is sent and
-    // flushed: a stalled acknowledgement cannot hold it back.
+    // flushed. A stop queued behind an earlier publication whose PUBACK is
+    // stuck stays unread; `ACK_WATCH` ends a run once that has lasted
+    // `ACK_STALL_MS`.
     let own = node.node_id.clone();
     let on_receipt = |publish: &Publish<'_, 0, 0>| {
-        rhizo_node_app::stepped::receipt::gate(&ARMING, &own, publish)
+        rhizo_node_app::stepped::receipt::gate(
+            &ARMING,
+            &hw::ACK_WATCH,
+            &own,
+            publish,
+            monotonic_ms(),
+        )
     };
     let mut buffer = AllocBuffer;
     let mut client: Mqtt<'_, '_> = Client::new(&mut buffer);
@@ -937,7 +945,9 @@ async fn run_water(
 /// The reader takes every packet the broker sends and yields after each, so
 /// traffic never starves the run. A stop needs nothing from it: the client's
 /// receipt hook disarmed as the packet was decoded, and the run's wait ends
-/// at once. Every message waits in `DEFERRED` for the session loop, which
+/// at once. A stop queued behind a publication whose PUBACK cannot leave is
+/// never decoded; the run ends once that acknowledgement has waited
+/// `ACK_STALL_MS` (`hw::ACK_WATCH`). Every message waits in `DEFERRED` for the session loop, which
 /// handles it after the dose, so a water command received now never
 /// overlaps this dose. A read that stalls or fails never delays a step.
 /// Returns the run's outcome (the pump stopped) and whether the session must
@@ -949,6 +959,8 @@ async fn dose(
     water: &rhizo_node_app::command::WaterDose,
 ) -> (Result<u32, rhizo_node_app::ports::PumpError>, bool) {
     let in_packet = core::cell::Cell::new(false);
+    // Whatever the session loop's last poll left noted was handed over.
+    hw::ACK_WATCH.delivered();
     let reader = async {
         loop {
             let Ok(header) = client.poll_header().await else {
@@ -956,7 +968,9 @@ async fn dose(
             };
             in_packet.set(true);
             let was = ARMING.is_armed();
-            let Ok(event) = client.poll_body(header).await else {
+            let body = client.poll_body(header).await;
+            hw::ACK_WATCH.delivered();
+            let Ok(event) = body else {
                 return;
             };
             if was && !ARMING.is_armed() {
@@ -977,7 +991,7 @@ async fn dose(
         pump,
         water,
         |ms| Timer::after_millis(u64::from(ms)),
-        || !ARMING.is_armed(),
+        || !rhizo_node_app::pump_run::may_continue(&ARMING, &hw::ACK_WATCH, monotonic_ms()),
         reader,
     )
     .await;

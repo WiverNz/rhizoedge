@@ -200,6 +200,11 @@ pub enum Intent<'a> {
     /// carried it and the Node has not applied become `superseded` (a
     /// discarded plan).
     Withdraw(&'a NodeConfig, Option<PlanDiscard<'a>>),
+    /// Replaced, its peripherals block replacing the pending one instead of
+    /// merging with it (a rollback, sixth review P1-03): versions that
+    /// carried the pending change and the Node has not applied become
+    /// `superseded`, and this block is the one now sent.
+    Replace(&'a NodeConfig),
 }
 
 pub use crate::hardware::store::{PlanDiscard, PlanSent, ServiceMark, write_service};
@@ -307,13 +312,14 @@ pub async fn commit(
 ) -> Result<(), HubError> {
     use sqlx::Row as _;
     let withdraw = matches!(intent, Intent::Withdraw(..));
+    let replace = matches!(intent, Intent::Replace(_));
     let discard = match intent {
         Intent::Withdraw(_, d) => d,
         _ => None,
     };
     let intent = match intent {
         Intent::Keep => None,
-        Intent::Set(c) | Intent::Withdraw(c, _) => Some(c),
+        Intent::Set(c) | Intent::Withdraw(c, _) | Intent::Replace(c) => Some(c),
     };
     if config.pump.enabled && !commander.pump_released(node_id) {
         return Err(HubError::PumpNotReleased(node_id.to_owned()));
@@ -322,7 +328,7 @@ pub async fn commit(
     let at = now.timestamp_millis();
     let version = i64::from(config.config_version);
     let pool = commander.db().pool();
-    let mut tx = pool.begin().await.map_err(db_error)?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_error)?;
     let before = sqlx::query(
         "SELECT desired_config_version,telemetry_interval_seconds,desired_config_json,peripherals_sent_version FROM nodes WHERE node_id=?",
     )
@@ -341,11 +347,12 @@ pub async fn commit(
         .and_then(|c| c.peripherals);
     let sent = match config.peripherals {
         _ if withdraw => None,
+        block if replace => block.map(|_| version),
         Some(p) if before_sent.is_some() && previous == Some(p) => before_sent,
         Some(_) => Some(version),
         None => before_sent,
     };
-    if withdraw {
+    if withdraw || replace {
         // Every version that carried the withdrawn change and the Node has
         // not applied is never published again.
         super::versions::withdraw(&mut tx, node_id)
@@ -376,7 +383,7 @@ pub async fn commit(
         &data,
         config.peripherals.is_some(),
         kind.as_str(),
-        plan.as_ref().map(|p| p.revision),
+        plan.as_ref().map(PlanSent::sent_revision),
         at,
     )
     .await
@@ -417,7 +424,7 @@ pub async fn commit(
     if let Err(e) = put(commander, node, payload).await {
         if config.pump.enabled {
             // Taken back: a pump permission is never delivered later.
-            let mut tx = pool.begin().await.map_err(db_error)?;
+            let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_error)?;
             super::versions::take_back(&mut tx, node_id, version)
                 .await
                 .map_err(db_error)?;
@@ -538,6 +545,19 @@ async fn partial(
     plan: Option<PlanSent<'_>>,
     change: impl FnOnce(NodeConfig) -> NodeConfig,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
+    compose(commander, node_id, now, plan, false, change).await
+}
+
+/// [`partial`]; with `replace` its peripherals block replaces the pending
+/// one ([`Intent::Replace`]).
+async fn compose(
+    commander: &Commander,
+    node_id: &str,
+    now: DateTime<Utc>,
+    plan: Option<PlanSent<'_>>,
+    replace: bool,
+    change: impl FnOnce(NodeConfig) -> NodeConfig,
+) -> Result<Result<u32, ConfigRejection>, HubError> {
     let _held = commander.config_lock(node_id).await;
     let version = next_version(commander.db(), node_id).await?;
     let row = stored(commander.db(), node_id).await?;
@@ -555,7 +575,11 @@ async fn partial(
         node_id,
         &config,
         Kind::Change,
-        Intent::Set(&config),
+        if replace {
+            Intent::Replace(&config)
+        } else {
+            Intent::Set(&config)
+        },
         plan,
         now,
     )
@@ -649,6 +673,28 @@ pub async fn set_peripherals(
             base.peripherals
                 .map_or(peripherals, |pending| pending.merged(peripherals)),
         ),
+        ..base
+    })
+    .await
+}
+
+/// A rollback's hardware change (sixth review P1-03): like
+/// [`set_peripherals`], but `peripherals` *replaces* a block the Node has not
+/// applied, which is withdrawn with every version that carried it. Only what
+/// the rollback itself needs reaches the Node; the rest of the configuration
+/// is the stored intent, as for any partial change.
+///
+/// # Errors
+/// As [`set_peripherals`].
+pub async fn replace_peripherals(
+    commander: &Commander,
+    node_id: &str,
+    peripherals: PeripheralConfig,
+    plan: Option<PlanSent<'_>>,
+    now: DateTime<Utc>,
+) -> Result<Result<u32, ConfigRejection>, HubError> {
+    compose(commander, node_id, now, plan, true, |base| NodeConfig {
+        peripherals: Some(peripherals),
         ..base
     })
     .await
@@ -787,7 +833,12 @@ pub async fn discard_plan(
                 .unwrap_or(0)
         });
     if !pending {
-        let mut tx = commander.db().pool().begin().await.map_err(db_error)?;
+        let mut tx = commander
+            .db()
+            .pool()
+            .begin_with("BEGIN IMMEDIATE")
+            .await
+            .map_err(db_error)?;
         withdrawn(&mut tx, node_id, discard, None, now.timestamp_millis()).await?;
         tx.commit().await.map_err(db_error)?;
         return Ok(None);

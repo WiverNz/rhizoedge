@@ -62,9 +62,17 @@ impl HubDb {
     pub async fn migrate(&self) -> Result<(), StorageError> {
         crate::migrate::run(self).await
     }
-    /// Begins the single logical writer transaction.
+    /// Begins the single logical writer transaction. It takes SQLite's one
+    /// database-wide write lock at once (`BEGIN IMMEDIATE`, waiting out the
+    /// busy timeout): a deferred transaction that reads first and writes
+    /// later fails with `SQLITE_BUSY_SNAPSHOT` once another connection has
+    /// committed in between, which no busy timeout can wait out. Every Hub
+    /// write transaction starts this way, also those begun on `pool()`.
     pub async fn begin(&self) -> Result<Transaction<'_, Sqlite>, StorageError> {
-        self.pool.begin().await.map_err(StorageError::from_sqlx)
+        self.pool
+            .begin_with("BEGIN IMMEDIATE")
+            .await
+            .map_err(StorageError::from_sqlx)
     }
     /// Read-only consumers use the pool.
     #[must_use]
@@ -129,6 +137,77 @@ mod tests {
                 .await
                 .unwrap(),
             0
+        );
+    }
+
+    /// Two connections to one WAL file. A transaction that reads, then
+    /// writes after another connection committed, fails when deferred and
+    /// goes through as `begin()` opens it: the other writer waits instead.
+    #[tokio::test]
+    async fn a_read_then_write_survives_a_commit_from_another_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = HubDb::connect(&dir.path().join("hub.sqlite"))
+            .await
+            .unwrap();
+        sqlx::query("CREATE TABLE t(v INTEGER)")
+            .execute(db.pool())
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO t VALUES(0)")
+            .execute(db.pool())
+            .await
+            .unwrap();
+        let other_write = |v: i64| {
+            let pool = db.pool().clone();
+            tokio::spawn(async move {
+                sqlx::query("INSERT INTO t VALUES(?)")
+                    .bind(v)
+                    .execute(&pool)
+                    .await
+                    .map(|_| ())
+            })
+        };
+
+        // The hazard, deferred: the snapshot taken by the read is stale.
+        let mut tx = db.pool().begin().await.unwrap();
+        let _: i64 = sqlx::query_scalar("SELECT max(v) FROM t")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        other_write(1).await.unwrap().unwrap();
+        assert!(
+            sqlx::query("UPDATE t SET v = v + 10")
+                .execute(&mut *tx)
+                .await
+                .is_err(),
+            "a deferred read-then-write cannot upgrade past a newer commit"
+        );
+        drop(tx);
+
+        // As every Hub writer opens it: the other writer waits its turn.
+        let mut tx = db.begin().await.unwrap();
+        let _: i64 = sqlx::query_scalar("SELECT max(v) FROM t")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        let waiting = other_write(2);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(
+            !waiting.is_finished(),
+            "the other writer waits for the lock"
+        );
+        sqlx::query("UPDATE t SET v = v + 10")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        waiting.await.unwrap().unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM t WHERE v = 2")
+                .fetch_one(db.pool())
+                .await
+                .unwrap(),
+            1
         );
     }
 }

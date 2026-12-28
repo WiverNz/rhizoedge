@@ -630,7 +630,7 @@ pub async fn put(
         // Leaving the mode withdraws the yes; it is asked again next time.
         confirmed = None;
     }
-    let mut tx = match state.db.pool().begin().await {
+    let mut tx = match state.db.pool().begin_with("BEGIN IMMEDIATE").await {
         Ok(tx) => tx,
         Err(_) => return storage_error(),
     };

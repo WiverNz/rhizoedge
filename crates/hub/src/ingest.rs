@@ -806,7 +806,12 @@ async fn store(
         .fetch_one(ingest.db.pool())
         .await
         .map_err(storage)?;
-    let mut tx = ingest.db.pool().begin().await.map_err(storage)?;
+    let mut tx = ingest
+        .db
+        .pool()
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(storage)?;
     let mut ids = Vec::new();
     for (plant, processed) in &cuts {
         // Deterministic: a retry after a crash cannot store the picture twice.

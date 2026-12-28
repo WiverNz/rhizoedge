@@ -24,7 +24,9 @@ use rhizo_node_app::inputs::Contacts;
 use rhizo_node_app::ports::{
     I2cBus, LightOutput, NvsError, Pump, PumpError, Rng, SensorError, Watchdog,
 };
-use rhizo_node_app::pump_run::{AlwaysPowered, Drive, PumpArming, PumpOutput, Step};
+use rhizo_node_app::pump_run::{
+    AckWatch, AlwaysPowered, Drive, PumpArming, PumpOutput, Step, may_continue,
+};
 use rhizo_node_app::sensors::Exchange;
 
 /// Milliseconds since boot. Monotonic, from the RP2350 timer.
@@ -95,6 +97,9 @@ const UNSAFE_POLLS: u8 = 3;
 
 /// Operator arming since this boot, set from an applied configuration.
 pub static ARMING: PumpArming = PumpArming::new();
+/// An inbound acknowledgement waiting to leave; a run ends once one has
+/// waited `ACK_STALL_MS` (a stop may be queued behind it).
+pub static ACK_WATCH: AckWatch = AckWatch::new();
 
 /// A 50 Hz frame with a 1 MHz count, so `compare` is the pulse in µs.
 fn servo_config() -> PwmConfig {
@@ -221,7 +226,7 @@ impl ServoPump {
                 } else {
                     polls.saturating_add(1)
                 };
-                ARMING.is_armed() && *polls < UNSAFE_POLLS
+                may_continue(&ARMING, &ACK_WATCH, monotonic_ms()) && *polls < UNSAFE_POLLS
             },
         );
         if matches!(step, Step::Wait(_)) {

@@ -2,7 +2,7 @@
 //! catalog or the owner's models, resolved once per plan to the driver-level
 //! key every check and block uses.
 
-use crate::api::catalog;
+use crate::hardware::catalog;
 use crate::hardware::plan::{Plan, Wanted};
 use rhizo_board_resources::models;
 use rhizo_storage::HubDb;
