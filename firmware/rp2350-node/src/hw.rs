@@ -1,8 +1,8 @@
 //! RP2350 implementations of `rhizo_node_app::ports`.
 //!
 //! Nothing here decides anything. The pump's run is the shared
-//! `pump_run::drive` loop; this module only supplies its pulse output, its
-//! clock, its sleep and the independent stop conditions.
+//! `pump_run::Drive` state machine; this module only supplies its pulse
+//! output, its clock, the run guard and the independent stop conditions.
 
 use alloc::boxed::Box;
 use alloc::rc::Rc;
@@ -24,7 +24,7 @@ use rhizo_node_app::inputs::Contacts;
 use rhizo_node_app::ports::{
     I2cBus, LightOutput, NvsError, Pump, PumpError, Rng, SensorError, Watchdog,
 };
-use rhizo_node_app::pump_run::{PumpArming, PumpOutput, drive};
+use rhizo_node_app::pump_run::{AlwaysPowered, Drive, PumpArming, PumpOutput, Step};
 use rhizo_node_app::sensors::Exchange;
 
 /// Milliseconds since boot. Monotonic, from the RP2350 timer.
@@ -60,6 +60,12 @@ pub fn start_watchdog(peripheral: Peri<'static, embassy_rp::peripherals::WATCHDO
         .write_value(embassy_rp::pac::psm::regs::Wdsel(WDSEL));
     WATCHDOG.lock(|w| *w.borrow_mut() = Some(watchdog));
 }
+
+/// Set while a pump run is open. The watchdog task does not feed then: the
+/// run feeds it itself with [`RUN_GUARD_TIMEOUT`] on every step, so a run
+/// whose steps stop (a stalled loop, a lost task) resets the chip within half
+/// a second whether the run waits synchronously or asynchronously.
+pub static RUN_OPEN: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
 fn feed_for(timeout: Duration) {
     WATCHDOG.lock(|w| {
@@ -163,38 +169,93 @@ impl ServoPump {
     }
 }
 
-impl Pump for ServoPump {
-    fn run_for(&mut self, ms: u32) -> Result<u32, PumpError> {
+/// An open run of a [`ServoPump`]: the shared [`Drive`] and the interlock
+/// count, from [`ServoPump::begin`] to [`ServoPump::end`].
+pub struct ServoRun {
+    drive: Drive,
+    unsafe_polls: u8,
+}
+
+impl ServoPump {
+    /// Opens the stepped run of a gated dose: only `start_water` makes a
+    /// [`WaterDose`], so a stepped run is as gated as `run_for` (ADR-008).
+    /// From here until [`Self::end`] only the run feeds the watchdog
+    /// ([`RUN_OPEN`]).
+    ///
+    /// # Errors
+    /// [`PumpError::Faulted`] after an earlier driver failure.
+    pub fn begin(
+        &mut self,
+        dose: &rhizo_node_app::command::WaterDose,
+    ) -> Result<ServoRun, PumpError> {
+        self.open(dose.allowed_ms())
+    }
+
+    fn open(&mut self, ms: u32) -> Result<ServoRun, PumpError> {
         if self.faulted {
             return Err(PumpError::Faulted);
         }
+        RUN_OPEN.store(true, core::sync::atomic::Ordering::SeqCst);
+        feed_for(RUN_GUARD_TIMEOUT);
+        Ok(ServoRun {
+            drive: Drive::new(ms, 0),
+            unsafe_polls: 0,
+        })
+    }
+
+    /// One step of the run at the current monotonic time. Permission is the
+    /// operator arming and the contacts, as in every run: a disarm (a stop
+    /// received meanwhile) or `UNSAFE_POLLS` unsafe polls end it at once.
+    /// Feeds the run guard before every wait it asks for.
+    pub fn step(&mut self, run: &mut ServoRun) -> Step {
         let contacts = self.contacts.clone();
-        let mut unsafe_polls = 0u8;
-        let outcome = drive(
+        let polls = &mut run.unsafe_polls;
+        let step = run.drive.step(
             &mut self.output,
-            ms,
-            monotonic_ms,
-            |step| {
-                feed_for(RUN_GUARD_TIMEOUT);
-                block_for(Duration::from_millis(u64::from(step)));
-            },
-            || {
+            &mut AlwaysPowered,
+            monotonic_ms(),
+            &mut || {
                 let now = contacts();
-                unsafe_polls = if now.tank_closed && now.leak_closed {
+                *polls = if now.tank_closed && now.leak_closed {
                     0
                 } else {
-                    unsafe_polls.saturating_add(1)
+                    polls.saturating_add(1)
                 };
-                ARMING.is_armed() && unsafe_polls < UNSAFE_POLLS
+                ARMING.is_armed() && *polls < UNSAFE_POLLS
             },
         );
+        if matches!(step, Step::Wait(_)) {
+            feed_for(RUN_GUARD_TIMEOUT);
+        }
+        step
+    }
+
+    /// Closes a run with how it ended: the ordinary watchdog again, and a
+    /// driver failure marks the pump faulted with its output stopped.
+    ///
+    /// # Errors
+    /// [`PumpError::Faulted`] when the run failed.
+    pub fn end(&mut self, outcome: Result<u32, PumpError>) -> Result<u32, PumpError> {
         feed_for(WATCHDOG_TIMEOUT);
+        RUN_OPEN.store(false, core::sync::atomic::Ordering::SeqCst);
         if outcome.is_err() {
             self.faulted = true;
             self.off();
             return Err(PumpError::Faulted);
         }
         outcome
+    }
+}
+
+impl Pump for ServoPump {
+    fn run_for(&mut self, ms: u32) -> Result<u32, PumpError> {
+        let mut run = self.open(ms)?;
+        loop {
+            match self.step(&mut run) {
+                Step::Wait(ms) => block_for(Duration::from_millis(u64::from(ms))),
+                Step::Done(outcome) => return self.end(outcome),
+            }
+        }
     }
 
     fn off(&mut self) {

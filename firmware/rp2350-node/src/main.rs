@@ -98,7 +98,10 @@ const BOOT_DEADLINE_MS: u64 = 45_000;
 #[embassy_executor::task]
 async fn watchdog_task() -> ! {
     loop {
-        if BOOTED.load(core::sync::atomic::Ordering::Relaxed)
+        if hw::RUN_OPEN.load(core::sync::atomic::Ordering::SeqCst) {
+            // A pump run feeds the watchdog itself, with the run guard: never
+            // the ordinary timeout over it.
+        } else if BOOTED.load(core::sync::atomic::Ordering::Relaxed)
             || hw::monotonic_ms() < BOOT_DEADLINE_MS
         {
             hw::HwWatchdog.feed();

@@ -28,12 +28,23 @@ use axum::{
 use rhizo_board_resources::{Unit, boards, models};
 use rhizo_mqtt_contract::payload::{PERIPHERALS_FEATURE, PeripheralConfig};
 use rhizo_storage::HubDb;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 // The parts of planning, one module each (MOD-13); this module keeps the
 // types, storage, reconciliation and the REST handlers.
+pub use crate::hardware::plan::{GaugeWanted, Plan, ScaleWanted, Wanted};
+#[cfg(test)]
+use crate::hardware::store::covers;
+pub(crate) use crate::hardware::store::record;
+use crate::hardware::store::{self as plan_store, Observation, Stored, stored};
+
+/// The stored form of a plan.
+fn text(plan: &Plan) -> String {
+    plan.text()
+}
+
 mod checks;
 mod configuration;
 mod diff;
@@ -47,7 +58,6 @@ use usb::*;
 
 const MAX_COMPONENTS: usize = 32;
 /// How long a Node may take to confirm before the plan says so.
-const CONFIRM_MS: i64 = 10 * 60_000;
 /// What `node.config` may change of a driver-level model, from the shared
 /// model table (MOD-07): `Local` for a model the table does not list.
 fn remote_class(key: &str) -> models::Remote {
@@ -59,26 +69,6 @@ fn remote_class(key: &str) -> models::Remote {
 /// a new family needs no edit here and a new module on a known chip none at all.
 fn is_gauge(key: &str) -> bool {
     rhizo_board_resources::gauges::gauge(key).is_some()
-}
-
-/// The battery a gauge watches, sent to its Node as BQ27441 parameters; a
-/// gauge without parameters (MAX17043, DFR0528) takes only `low_power`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct GaugeWanted {
-    /// Battery profile, a catalog part key (`laskakit-lipol-6060100-5000`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub battery: Option<String>,
-    /// The owner's capacity, mAh, over the profile's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub capacity_mah: Option<f64>,
-    /// The charge current the module is set to, mA (Babysitter S2), for the
-    /// Taper Rate.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub charge_ma: Option<f64>,
-    /// Sleep between readings where the gauge can (MAX17043).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub low_power: Option<bool>,
 }
 
 /// The module facts of a catalog model (its `gauge` block).
@@ -95,68 +85,6 @@ pub(crate) fn battery_profile(id: &str) -> Option<rhizo_domain::battery::Battery
     p.id = id.to_owned();
     p.name = e["name"].as_str().unwrap_or(id).to_owned();
     Some(p)
-}
-
-/// Converter settings of a NAU7802 scale, sent to its Node with the plan.
-/// Absent fields keep what the Node has. The scale's role and calibration
-/// are the Hub's own (`/scales`), never sent; `load_cell` and `bridge_ohm`
-/// only feed the excitation check before anything is sent.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ScaleWanted {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub low_power: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gain: Option<u8>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rate: Option<u16>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ldo_mv: Option<u16>,
-    /// The load cell on this channel, a catalog key, for the excitation check.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub load_cell: Option<String>,
-    /// The bridge's input resistance (E+ to E-) measured on the bench, ohms,
-    /// for a cell whose datasheet gives none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bridge_ohm: Option<f64>,
-}
-
-/// One Component as the owner wants it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Wanted {
-    pub id: String,
-    pub model: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub address: Option<u16>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub pins: Vec<u8>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub point: Option<String>,
-    /// The light channel of a DFR0457, 1-based.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub channel: Option<u8>,
-    /// `pump_switch` for a DFR0457 in the pump supply, `tank_high` for a
-    /// full-tank contact.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub role: Option<String>,
-    /// A NAU7802's converter settings; `channel` 2 is its channel B.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scale: Option<ScaleWanted>,
-    /// A fuel gauge's battery (ADR-036).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gauge: Option<GaugeWanted>,
-    #[serde(default = "yes")]
-    pub enabled: bool,
-}
-const fn yes() -> bool {
-    true
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Plan {
-    pub components: Vec<Wanted>,
 }
 
 /// What is known of a model, from the built-in catalog or the owner's models.
@@ -342,35 +270,6 @@ struct Remote {
     gauge: bool,
 }
 
-/// Writes one row of the setup history, keeping the newest 200 per Node.
-#[allow(clippy::too_many_arguments)] // one column each
-pub(super) async fn record(
-    db: &HubDb,
-    node: &str,
-    at: i64,
-    event: &str,
-    revision: Option<i64>,
-    version: Option<i64>,
-    plan: Option<&Plan>,
-    detail: Option<&str>,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,?,?,?,?,?)")
-        .bind(node)
-        .bind(at)
-        .bind(event)
-        .bind(revision)
-        .bind(version)
-        .bind(plan.map(text))
-        .bind(detail)
-        .execute(db.pool())
-        .await?;
-    sqlx::query("DELETE FROM node_config_history WHERE node_id=?1 AND id NOT IN (SELECT id FROM node_config_history WHERE node_id=?1 ORDER BY id DESC LIMIT 200)")
-        .bind(node)
-        .execute(db.pool())
-        .await?;
-    Ok(())
-}
-
 /// A Node the Hub knows, or one registered by hand that has not connected
 /// yet: then only its board is known and nothing can be sent.
 pub(super) async fn node_or_expected(
@@ -412,215 +311,6 @@ fn plan_status(s: Option<&Stored>, changes: &[Value]) -> &'static str {
     }
 }
 
-struct Stored {
-    revision: i64,
-    desired: Plan,
-    desired_at: i64,
-    sent_version: Option<i64>,
-    sent: Option<Plan>,
-    sent_at: Option<i64>,
-    applied: Option<Plan>,
-    applied_at: Option<i64>,
-    previous: Option<Plan>,
-    problem: Option<String>,
-}
-
-async fn stored(db: &HubDb, node: &str) -> Result<Option<Stored>, sqlx::Error> {
-    use sqlx::Row as _;
-    let row = sqlx::query("SELECT * FROM node_component_plans WHERE node_id=?")
-        .bind(node)
-        .fetch_optional(db.pool())
-        .await?;
-    let plan = |r: &sqlx::sqlite::SqliteRow, c: &str| {
-        r.get::<Option<String>, _>(c)
-            .and_then(|t| serde_json::from_str::<Plan>(&t).ok())
-    };
-    Ok(row.map(|r| Stored {
-        revision: r.get("revision"),
-        desired: plan(&r, "desired_json").unwrap_or_default(),
-        desired_at: r.get("desired_at"),
-        sent_version: r.get("sent_version"),
-        sent: plan(&r, "sent_json"),
-        sent_at: r.get("sent_at"),
-        applied: plan(&r, "applied_json"),
-        applied_at: r.get("applied_at"),
-        previous: plan(&r, "previous_json"),
-        problem: r.get("problem"),
-    }))
-}
-
-fn text(plan: &Plan) -> String {
-    serde_json::to_string(plan).unwrap_or_else(|_| "{\"components\":[]}".into())
-}
-
-/// Takes a confirmation or a refusal of the Node into the stored plan.
-/// The block of one stored version, if it carried one.
-async fn version_block(
-    db: &HubDb,
-    node_id: &str,
-    version: i64,
-) -> Result<Option<rhizo_mqtt_contract::payload::PeripheralConfig>, sqlx::Error> {
-    let payload: Option<String> = sqlx::query_scalar(
-        "SELECT payload_json FROM node_config_versions WHERE node_id=? AND version=? AND peripherals=1",
-    )
-    .bind(node_id)
-    .bind(version)
-    .fetch_optional(db.pool())
-    .await?;
-    Ok(payload
-        .and_then(|p| serde_json::from_str::<rhizo_mqtt_contract::payload::NodeConfig>(&p).ok())
-        .and_then(|c| c.peripherals))
-}
-
-/// Whether `applied` holds every field `sent` sets, with the same value.
-fn covers(
-    applied: &rhizo_mqtt_contract::payload::PeripheralConfig,
-    sent: &rhizo_mqtt_contract::payload::PeripheralConfig,
-) -> bool {
-    let (a, b) = (json!(applied), json!(sent));
-    b.as_object()
-        .into_iter()
-        .flatten()
-        .filter(|(_, v)| !v.is_null())
-        .all(|(k, v)| a[k] == *v)
-}
-
-/// Brings a sent plan up to date with what the Node did (MOD-11).
-///
-/// The plan is applied only when the newest version the Node applied with a
-/// block holds every field of the block this plan sent (review P1): a block
-/// that was cut down to fewer fields for a Node that lists fewer features,
-/// or a later version without the field, leaves the plan pending. A refusal
-/// is the one kept on a version from this plan's on (`watering` and
-/// `too_often` are refusals for now and leave it pending). The plan row is
-/// written only over the revision and sent version read here, with its
-/// history in the same transaction; a plan changed meanwhile is read again.
-async fn reconcile(
-    state: &ApiState,
-    node_id: &str,
-    node: &Value,
-    s: &mut Stored,
-) -> Result<(), sqlx::Error> {
-    let (Some(version), Some(sent_at)) = (s.sent_version, s.sent_at) else {
-        return Ok(());
-    };
-    let expected = (s.revision, s.sent_version);
-    let confirmed: i64 = sqlx::query_scalar(
-        "SELECT coalesce(peripherals_confirmed_version,0) FROM nodes WHERE node_id=?",
-    )
-    .bind(node_id)
-    .fetch_optional(state.db.pool())
-    .await?
-    .unwrap_or(0);
-    // The block the plan expects: kept with the plan; else, for a plan sent
-    // before it was kept, its own version's payload. Without either there is
-    // no evidence, and a plan is never taken as applied without it (review P1).
-    let kept: Option<String> =
-        sqlx::query_scalar("SELECT sent_block_json FROM node_component_plans WHERE node_id=?")
-            .bind(node_id)
-            .fetch_optional(state.db.pool())
-            .await?
-            .flatten();
-    let wanted = match kept.and_then(|j| serde_json::from_str(&j).ok()) {
-        Some(block) => Some(block),
-        None => version_block(&state.db, node_id, version).await?,
-    };
-    let delivered = confirmed >= version
-        && match (wanted, version_block(&state.db, node_id, confirmed).await?) {
-            (Some(sent), Some(applied)) => covers(&applied, &sent),
-            _ => false,
-        };
-    let refusal: Option<String> = sqlx::query_scalar(
-        "SELECT rejection FROM node_config_versions WHERE node_id=? AND version>=? AND peripherals=1 AND state='rejected' AND rejection NOT IN ('watering','too_often') ORDER BY version DESC LIMIT 1",
-    )
-    .bind(node_id)
-    .bind(version)
-    .fetch_optional(state.db.pool())
-    .await?
-    .flatten();
-    let now = state.clock.now().timestamp_millis();
-    let mut history: Vec<(&str, Option<Plan>, Option<String>)> = Vec::new();
-    if delivered {
-        // Confirmed: what was sent is applied, and what was applied before is
-        // kept to go back to.
-        s.previous = s.applied.take().or_else(|| Some(observed_plan(node)));
-        s.applied = s.sent.take();
-        s.applied_at = Some(now);
-        s.sent_version = None;
-        s.sent_at = None;
-        s.problem = None;
-        history.push(("applied", s.applied.clone(), None));
-    } else if let Some(reason) = refusal {
-        // The Node said why it kept what it had (mqtt-v1 §5.7).
-        if s.problem.as_deref() == Some("rejected") {
-            return Ok(());
-        }
-        s.problem = Some("rejected".into());
-        history.push(("rejected", s.sent.clone(), Some(reason)));
-    } else {
-        let reported = node["reported_at"]
-            .as_str()
-            .and_then(super::support::parse_timestamp)
-            .unwrap_or(0);
-        let problem = if reported > sent_at + 60_000 {
-            // A status long after the configuration still names the old
-            // version: the Node refused it and kept what it had (§5.7).
-            Some("node_kept_previous")
-        } else if now > sent_at + CONFIRM_MS {
-            Some("not_confirmed")
-        } else {
-            None
-        };
-        if problem.map(str::to_owned) == s.problem {
-            return Ok(());
-        }
-        s.problem = problem.map(str::to_owned);
-        if let Some(p) = problem {
-            history.push(("failed", s.sent.clone(), Some(p.to_owned())));
-        }
-    }
-    let mut tx = state.db.pool().begin().await?;
-    let done = sqlx::query("UPDATE node_component_plans SET sent_version=?1,sent_json=?2,sent_at=?3,applied_json=?4,applied_at=?5,previous_json=?6,problem=?7,sent_block_json=CASE WHEN ?1 IS NULL THEN NULL ELSE sent_block_json END WHERE node_id=?8 AND revision=?9 AND sent_version IS ?10")
-        .bind(s.sent_version)
-        .bind(s.sent.as_ref().map(text))
-        .bind(s.sent_at)
-        .bind(s.applied.as_ref().map(text))
-        .bind(s.applied_at)
-        .bind(s.previous.as_ref().map(text))
-        .bind(&s.problem)
-        .bind(node_id)
-        .bind(expected.0)
-        .bind(expected.1)
-        .execute(&mut *tx)
-        .await?;
-    if done.rows_affected() != 1 {
-        // Another request saved or sent this plan meanwhile: its state wins.
-        drop(tx);
-        if let Some(fresh) = stored(&state.db, node_id).await? {
-            *s = fresh;
-        }
-        return Ok(());
-    }
-    for (event, plan, detail) in history {
-        sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,?,?,?,?,?)")
-            .bind(node_id)
-            .bind(now)
-            .bind(event)
-            .bind(expected.0)
-            .bind(version)
-            .bind(plan.as_ref().map(text))
-            .bind(detail)
-            .execute(&mut *tx)
-            .await?;
-    }
-    sqlx::query("DELETE FROM node_config_history WHERE node_id=?1 AND id NOT IN (SELECT id FROM node_config_history WHERE node_id=?1 ORDER BY id DESC LIMIT 200)")
-        .bind(node_id)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(())
-}
-
 fn remote(node: &Value) -> Remote {
     // Not connected yet: planned for the firmware it will have; nothing is
     // sent before it reports its own list.
@@ -653,7 +343,20 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
     let there = observed_plan(&node);
     let mut s = stored(&state.db, node_id).await?;
     if let Some(s) = s.as_mut() {
-        reconcile(state, node_id, &node, s).await?;
+        let seen = Observation {
+            observed: observed_plan(&node),
+            reported_at: node["reported_at"]
+                .as_str()
+                .and_then(super::support::parse_timestamp),
+        };
+        plan_store::reconcile(
+            &state.db,
+            node_id,
+            &seen,
+            state.clock.now().timestamp_millis(),
+            s,
+        )
+        .await?;
     }
     let desired = s
         .as_ref()
@@ -809,51 +512,18 @@ pub(super) async fn save(
     event: &str,
     detail: Option<&str>,
 ) -> Result<Result<(), Response>, sqlx::Error> {
-    let current = stored(&state.db, node_id).await?;
-    let now_rev = current.as_ref().map_or(0, |s| s.revision);
-    if revision.is_some_and(|r| r != now_rev) {
-        return Ok(Err(error_with(
-            StatusCode::CONFLICT,
-            "plan_changed",
-            "the plan was changed elsewhere; load it again",
-            json!({"revision": now_rev}),
-        )));
-    }
     let now = state.clock.now().timestamp_millis();
-    // Written only over the revision just read (MOD-11): two saves that read
-    // the same revision cannot both win.
-    let done = sqlx::query(
-        "INSERT INTO node_component_plans(node_id,revision,desired_json,desired_at) VALUES(?,?,?,?)
-         ON CONFLICT(node_id) DO UPDATE SET revision=excluded.revision, desired_json=excluded.desired_json, desired_at=excluded.desired_at
-         WHERE node_component_plans.revision=?",
+    Ok(
+        match plan_store::save(&state.db, node_id, plan, revision, (event, detail), now).await? {
+            Ok(_) => Ok(()),
+            Err(changed) => Err(error_with(
+                StatusCode::CONFLICT,
+                "plan_changed",
+                "the plan was changed elsewhere; load it again",
+                json!({"revision": changed.revision}),
+            )),
+        },
     )
-    .bind(node_id)
-    .bind(now_rev + 1)
-    .bind(text(plan))
-    .bind(now)
-    .bind(now_rev)
-    .execute(state.db.pool())
-    .await?;
-    if done.rows_affected() != 1 {
-        return Ok(Err(error_with(
-            StatusCode::CONFLICT,
-            "plan_changed",
-            "the plan was changed elsewhere; load it again",
-            json!({"revision": now_rev}),
-        )));
-    }
-    record(
-        &state.db,
-        node_id,
-        now,
-        event,
-        Some(now_rev + 1),
-        None,
-        Some(plan),
-        detail,
-    )
-    .await?;
-    Ok(Ok(()))
 }
 
 /// `PUT /nodes/{id}/components/plan`: stores the wanted setup; sends nothing.
@@ -880,39 +550,24 @@ pub async fn put(
     }
 }
 
-/// Marks or clears out of service, as the plan wants, for sensors only.
-async fn apply_service(
+/// The out-of-service changes the plan wants, for sensors only.
+async fn service_marks(
     state: &ApiState,
-    node_id: &str,
     node: &Value,
     plan: &Plan,
     there: &Plan,
-) -> Result<usize, sqlx::Error> {
-    let now = state.clock.now().timestamp_millis();
-    let mut done = 0;
+) -> Result<Vec<config::ServiceMark>, sqlx::Error> {
     let keys = keys_of(&state.db, plan).await?;
-    for (w, o) in pair(plan, there, &keys) {
-        let (Some(w), Some(o)) = (w, o) else { continue };
-        if w.enabled == o.enabled || !is_sensor(node, &o.id) {
-            continue;
-        }
-        if w.enabled {
-            sqlx::query("DELETE FROM component_service WHERE node_id=? AND component_id=?")
-                .bind(node_id)
-                .bind(&o.id)
-                .execute(state.db.pool())
-                .await?;
-        } else {
-            sqlx::query("INSERT OR IGNORE INTO component_service(node_id,component_id,since,source) VALUES(?,?,?,'plan')")
-                .bind(node_id)
-                .bind(&o.id)
-                .bind(now)
-                .execute(state.db.pool())
-                .await?;
-        }
-        done += 1;
-    }
-    Ok(done)
+    Ok(pair(plan, there, &keys)
+        .into_iter()
+        .filter_map(|(w, o)| {
+            let (w, o) = (w?, o?);
+            (w.enabled != o.enabled && is_sensor(node, &o.id)).then(|| config::ServiceMark {
+                component_id: o.id.clone(),
+                in_service: w.enabled,
+            })
+        })
+        .collect())
 }
 
 fn is_sensor(node: &Value, id: &str) -> bool {
@@ -989,6 +644,9 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
         Err(_) => return storage_error(),
     };
     let reached = reachable(&desired, &there, &pending);
+    let Ok(marks) = service_marks(state, &node, &desired, &there).await else {
+        return storage_error();
+    };
     if pending.iter().any(|c| c["how"] == "node_config") {
         let Ok(keys) = keys_of(&state.db, &desired).await else {
             return storage_error();
@@ -1010,6 +668,7 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
         let plan = config::PlanSent {
             revision: s.as_ref().map_or(0, |s| s.revision),
             sent_json: &sent,
+            service: &marks,
         };
         match config::set_peripherals(
             &state.commander,
@@ -1039,6 +698,7 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
                 );
             }
             Err(crate::error::HubError::Mqtt(_)) => {
+                // Committed with its service marks; only the broker is away.
                 return error(
                     StatusCode::SERVICE_UNAVAILABLE,
                     "broker_unavailable",
@@ -1047,14 +707,17 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
             }
             Err(_) => return storage_error(),
         }
-    }
-    // Out-of-service marks only once the configuration, if any, is committed
-    // over the plan revision it was built from (review P1).
-    if apply_service(state, node_id, &node, &desired, &there)
-        .await
-        .is_err()
-    {
-        return storage_error();
+    } else if !marks.is_empty() {
+        // Hub-side marks alone: one transaction of their own.
+        let at = state.clock.now().timestamp_millis();
+        let written = async {
+            let mut tx = state.db.pool().begin().await?;
+            config::write_service(&mut tx, node_id, &marks, at).await?;
+            tx.commit().await
+        };
+        if written.await.is_err() {
+            return storage_error();
+        }
     }
     get(State(state.clone()), Path(node_id.to_owned())).await
 }
@@ -1088,26 +751,35 @@ pub async fn rollback(State(state): State<ApiState>, Path(id): Path<String>) -> 
     send(&state, &id).await
 }
 
-/// `POST /nodes/{id}/components/plan/discard`: forgets pending wishes.
+/// `POST /nodes/{id}/components/plan/discard`: forgets pending wishes. One
+/// operation (fourth review P1, [`config::discard_plan`]): the observed setup
+/// becomes the plan over the revision read here, the sent plan is cleared,
+/// and a hardware change that has not reached the Node is withdrawn.
 pub async fn discard(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
     let node = match hardware::one(&state, &id).await {
         Ok(Some(n)) => n,
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     };
-    match save(&state, &id, &observed_plan(&node), None, "discarded", None).await {
-        Ok(Ok(())) => {
-            // A hardware change of the discarded plan that has not reached the
-            // Node is not repeated by later changes (review P1).
-            if config::discard_pending_hardware(&state.commander, &id, state.clock.now())
-                .await
-                .is_err()
-            {
-                return storage_error();
-            }
-            get(State(state), Path(id)).await
-        }
-        Ok(Err(r)) => r,
+    let revision = match stored(&state.db, &id).await {
+        Ok(Some(s)) => s.revision,
+        // No plan stored: nothing to discard.
+        Ok(None) => return get(State(state), Path(id)).await,
+        Err(_) => return storage_error(),
+    };
+    let desired = text(&observed_plan(&node));
+    let discard = config::PlanDiscard {
+        revision,
+        desired_json: &desired,
+    };
+    match config::discard_plan(&state.commander, &id, discard, state.clock.now()).await {
+        Ok(_) => get(State(state), Path(id)).await,
+        Err(crate::error::HubError::Conflict(_)) => error_with(
+            StatusCode::CONFLICT,
+            "plan_changed",
+            "the plan was changed elsewhere; load it again",
+            json!({"revision": revision}),
+        ),
         Err(_) => storage_error(),
     }
 }
@@ -1463,12 +1135,17 @@ mod tests {
             .execute(a.db.pool())
             .await
             .unwrap();
-        let node = json!({"config": {"rejected": null}, "reported_at": null});
         // Long after the old sending: the old snapshot would record a failure.
         a.clock.advance(chrono::Duration::hours(1));
-        reconcile(&a.state, "node-01", &node, &mut old)
-            .await
-            .unwrap();
+        plan_store::reconcile(
+            &a.db,
+            "node-01",
+            &Observation::default(),
+            a.clock.now().timestamp_millis(),
+            &mut old,
+        )
+        .await
+        .unwrap();
         let (revision, sent, problem): (i64, Option<i64>, Option<String>) = sqlx::query_as(
             "SELECT revision,sent_version,problem FROM node_component_plans WHERE node_id='node-01'",
         )

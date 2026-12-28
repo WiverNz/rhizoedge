@@ -152,6 +152,41 @@ watchdog and ticks registers; `sleeptest <s>` powers the core down at once
 executed. Everything else on the MQTT v1 path, the watering gate included, is
 the shared `node-app` code.
 
+### Stopping a dose on the Pico (2026-12-28)
+
+A dose no longer blocks the executor. The run is the shared
+`pump_run::Drive` state machine, stepped with async waits at most
+`POLL_MS` (10 ms) apart, while the MQTT session is read alongside
+(`node-app/src/stepped.rs`, used by `run_water` in `rp2350-node/src/node.rs`).
+A configuration for this Node that disables the pump disarms on receipt, as
+the ESP image's receive callback does, and the next step stops the pump
+without the end-of-dose hold. Every other message waits in `DEFERRED` and is
+handled after the dose, so a water command received meanwhile never overlaps
+it; `start_water` also refuses a dose while one is in flight. While a run is
+open only the run feeds the watchdog (`RUN_OPEN`, 500 ms run guard); a read
+that stalls or fails never delays a step (the run goes on alone, and the
+session reconnects after the result is ledgered); a dose dropped before its
+end stops the output and stays in flight until recovery reports it
+interrupted. Host tests: `pump_run` (every state, the step-wise drive equal
+to the loop) and `stepped` (stop mid-run, stalled and failed reader, other
+Node's or enabling configuration, disarmed start, cancellation).
+
+**Hardware verification pending** (not flashed; nothing was measured):
+
+1. Flash the image to a Pico 2 W with **no pump connected**; the DFR0523
+   signal pin on the scope (CH1), the 10 kOhm pull-down in place.
+2. Send a 20 s dose from the Hub, then `POST /api/v1/nodes/{id}/pump/stop`
+   after about 5 s. Measure from the stop's publish on the broker (Hub log
+   time, or a second channel on a GPIO the image toggles on receipt) to the
+   first stop pulse (1500 us) on CH1.
+3. Pass: the pulses change to stop within 100 ms of the stop reaching the
+   Node, and the result is `completed` with about a quarter of the volume.
+4. Repeat with the broker stopped mid-dose (the run must end at its time),
+   and with the Node's Wi-Fi blocked mid-dose (the same); the watchdog must
+   not reset during a normal dose, and must reset within 500 ms if the run's
+   steps are stopped on purpose (a test build that skips the step loop).
+5. Record the figures in `docs/reports/` before calling the stop verified.
+
 ## The status display
 
 An SH1106 128x64 I2C OLED shows the Node id, MQTT and clock state, soil

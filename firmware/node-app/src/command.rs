@@ -191,41 +191,61 @@ pub struct Delivered {
     pub limited: bool,
 }
 
-/// Delivers an authorised dose. **The only function that runs the pump.**
+/// A dose recorded and charged, not yet run: the only permission to drive
+/// the pump for it. Only [`prepare_dose`] makes one and only [`conclude_dose`]
+/// consumes it, so a dose runs at most once, always between its pre-actuation
+/// record and its accounting, whether the run is synchronous
+/// ([`execute_authorised`]) or stepped by an asynchronous caller (RP2350,
+/// [`crate::pump_run::Drive`]).
+#[derive(Debug)]
+#[must_use = "a prepared dose is recorded in NVS: run it and conclude it"]
+pub struct PreparedDose {
+    dose: AuthorisedDose,
+    allowed_ms: u32,
+    before: rhizo_mqtt_contract::safety::DailyUsage,
+}
+
+impl PreparedDose {
+    /// How long the pump may run for this dose.
+    #[must_use]
+    pub const fn allowed_ms(&self) -> u32 {
+        self.allowed_ms
+    }
+}
+
+/// Records and charges an authorised dose before anything moves.
 ///
 /// The dose record is written to NVS before the pump is energised and cleared
 /// only after the result is durably ledgered, so a reset at any point in
-/// between leaves evidence for [`crate::recovery`] to find.
-pub fn execute_authorised(
+/// between leaves evidence for [`crate::recovery`] to find (and the dose is
+/// never resumed: recovery reports it interrupted).
+///
+/// # Errors
+/// [`ExecutionFault::NvsWriteFailed`] when the record did not commit; nothing
+/// is charged and the pump must not run.
+pub fn prepare_dose(
     state: &mut PersistedState,
     nvs: &mut impl NvsStore,
-    pump: &mut impl Pump,
     dose: &AuthorisedDose,
-) -> Result<Delivered, ExecutionFault> {
-    let &AuthorisedDose {
-        command_id,
-        requested_ml,
-        effective_ml,
-        run_ms,
-        started_at_ms,
-        autonomous,
-    } = dose;
+) -> Result<PreparedDose, ExecutionFault> {
     // The operating limit can only shorten what the hard limits already allow.
     let allowed_ms = state
         .config
         .and_then(|config| config.pump.run_limit_seconds)
-        .map_or(run_ms, |seconds| run_ms.min(seconds.saturating_mul(1000)));
+        .map_or(dose.run_ms, |seconds| {
+            dose.run_ms.min(seconds.saturating_mul(1000))
+        });
 
     // The whole dose is charged to the daily limit in the same write that
     // records it, before anything moves. A power cut during the dose therefore
     // costs allowance and never returns it.
     let before = state.daily_usage;
-    state.daily_usage.charge(effective_ml, allowed_ms);
+    state.daily_usage.charge(dose.effective_ml, allowed_ms);
     state.in_flight_dose = Some(InFlightDose {
-        command_id,
-        started_at_ms,
-        requested_ml,
-        autonomous,
+        command_id: dose.command_id,
+        started_at_ms: dose.started_at_ms,
+        requested_ml: dose.requested_ml,
+        autonomous: dose.autonomous,
     });
     if nvs.store(state).is_err() {
         // The record did not commit, so an interruption during this dose would
@@ -234,18 +254,36 @@ pub fn execute_authorised(
         state.daily_usage = before;
         return Err(ExecutionFault::NvsWriteFailed);
     }
+    Ok(PreparedDose {
+        dose: *dose,
+        allowed_ms,
+        before,
+    })
+}
 
-    let outcome = pump.run_for(allowed_ms);
-    pump.off();
-
+/// Accounts a prepared dose from how its run ended (the pump already off).
+///
+/// # Errors
+/// [`ExecutionFault::PumpFailed`] when the driver failed: the charge made
+/// before the run stays.
+pub fn conclude_dose(
+    state: &mut PersistedState,
+    prepared: PreparedDose,
+    outcome: Result<u32, crate::ports::PumpError>,
+) -> Result<Delivered, ExecutionFault> {
+    let PreparedDose {
+        dose,
+        allowed_ms,
+        before,
+    } = prepared;
     match outcome {
         Ok(duration_ms) => {
             // A run that ended early moved proportionally less water. Never more
             // than was authorised, whatever the driver's timer says.
-            let ml = if duration_ms >= run_ms {
-                effective_ml
+            let ml = if duration_ms >= dose.run_ms {
+                dose.effective_ml
             } else {
-                effective_ml * duration_ms as f32 / run_ms as f32
+                dose.effective_ml * duration_ms as f32 / dose.run_ms as f32
             };
             // The real run replaces the charge made before it.
             state.daily_usage = before;
@@ -254,7 +292,7 @@ pub fn execute_authorised(
             Ok(Delivered {
                 ml,
                 duration_ms,
-                limited: allowed_ms < run_ms,
+                limited: allowed_ms < dose.run_ms,
             })
         }
         Err(_) => {
@@ -265,6 +303,31 @@ pub fn execute_authorised(
             Err(ExecutionFault::PumpFailed)
         }
     }
+}
+
+/// Delivers an authorised dose synchronously: [`prepare_dose`], the pump's
+/// bounded run, its stop, [`conclude_dose`].
+pub fn execute_authorised(
+    state: &mut PersistedState,
+    nvs: &mut impl NvsStore,
+    pump: &mut impl Pump,
+    dose: &AuthorisedDose,
+) -> Result<Delivered, ExecutionFault> {
+    let prepared = prepare_dose(state, nvs, dose)?;
+    let outcome = run_prepared(pump, &prepared);
+    conclude_dose(state, prepared, outcome)
+}
+
+/// **The only place in this crate that runs the pump** (ADR-008,
+/// `tests/single_actuation_path.rs`): a bounded run for a prepared dose, then
+/// the stop. A stepped run (RP2350) needs a [`WaterDose`] too.
+fn run_prepared(
+    pump: &mut impl Pump,
+    prepared: &PreparedDose,
+) -> Result<u32, crate::ports::PumpError> {
+    let outcome = pump.run_for(prepared.allowed_ms());
+    pump.off();
+    outcome
 }
 
 /// Builds the `command.result` for an outcome.
@@ -381,7 +444,42 @@ pub fn calibration_dose(
     })
 }
 
-/// Handles one inbound `command.water` end to end.
+/// The start of a `command.water` ([`start_water`]): finished already (a
+/// duplicate, a refusal, a record that did not commit), or a dose to run.
+#[derive(Debug)]
+#[must_use = "a dose to run is recorded in NVS: run it and finish it"]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "lives for one dose on the stack; boxing would allocate on the safety path"
+)]
+pub enum WaterStart {
+    /// Nothing to run; the result is settled.
+    Finished(Handled),
+    /// Run the pump for [`WaterDose::allowed_ms`], stop it, then
+    /// [`finish_water`].
+    Dose(WaterDose),
+}
+
+/// A `command.water` dose recorded and charged, waiting for its run.
+#[derive(Debug)]
+#[must_use = "a dose to run is recorded in NVS: run it and finish it"]
+pub struct WaterDose {
+    prepared: PreparedDose,
+    command_id: CommandId,
+    requested_ml: f32,
+    clamped: bool,
+}
+
+impl WaterDose {
+    /// How long the pump may run.
+    #[must_use]
+    pub const fn allowed_ms(&self) -> u32 {
+        self.prepared.allowed_ms()
+    }
+}
+
+/// Handles one inbound `command.water` end to end, synchronously:
+/// [`start_water`], the pump's bounded run and stop, [`finish_water`].
 pub fn handle_water(
     state: &mut PersistedState,
     nvs: &mut impl NvsStore,
@@ -389,17 +487,52 @@ pub fn handle_water(
     command: &WaterCommand,
     inputs: &GateInputs,
 ) -> Handled {
+    match start_water(state, nvs, command, inputs) {
+        WaterStart::Finished(handled) => handled,
+        WaterStart::Dose(dose) => {
+            let outcome = run_prepared(pump, &dose.prepared);
+            finish_water(state, nvs, dose, outcome)
+        }
+    }
+}
+
+/// The gate and the pre-actuation record of a `command.water`. A duplicate
+/// gets its stored result and does not actuate; a refusal is settled.
+pub fn start_water(
+    state: &mut PersistedState,
+    nvs: &mut impl NvsStore,
+    command: &WaterCommand,
+    inputs: &GateInputs,
+) -> WaterStart {
+    // Never two doses at once: while a dose record is in flight (its run not
+    // concluded), a new dose is refused before the gate, fail-closed. A
+    // duplicate of a finished command still gets its stored result below.
+    if state.in_flight_dose.is_some()
+        && !matches!(
+            authorise(state, command, inputs),
+            Authorisation::AlreadyExecuted(_)
+        )
+    {
+        let result = result_for(
+            command.command_id,
+            command.requested_ml,
+            state.daily_usage.delivered_ml(),
+            CommandOrigin::HubCommand,
+            ResultOutcome::Rejected(RejectReason::PumpUnavailable),
+        );
+        return WaterStart::Finished(settle(state, nvs, result, false));
+    }
     match authorise(state, command, inputs) {
         Authorisation::AlreadyExecuted(previous) => {
             // Re-publish the stored result and do **not** actuate. The stored
             // one, not a freshly computed one: the Hub asked what happened,
             // not what would happen now.
-            Handled {
+            WaterStart::Finished(Handled {
                 result: previous,
                 actuated: false,
                 unledgered: false,
                 saturation_raised: false,
-            }
+            })
         }
         Authorisation::Refused(reason) => {
             let result = result_for(
@@ -409,7 +542,7 @@ pub fn handle_water(
                 CommandOrigin::HubCommand,
                 ResultOutcome::Rejected(reason),
             );
-            settle(state, nvs, result, false)
+            WaterStart::Finished(settle(state, nvs, result, false))
         }
         Authorisation::Dose {
             effective_ml,
@@ -417,41 +550,70 @@ pub fn handle_water(
             clamped,
         } => {
             let started_at_ms = inputs.clock_synced.then_some(inputs.now_ms);
-            let outcome = execute_authorised(
-                state,
-                nvs,
-                pump,
-                &AuthorisedDose {
+            let dose = AuthorisedDose {
+                command_id: command.command_id,
+                requested_ml: command.requested_ml,
+                effective_ml,
+                run_ms,
+                started_at_ms,
+                autonomous: false,
+            };
+            match prepare_dose(state, nvs, &dose) {
+                Ok(prepared) => WaterStart::Dose(WaterDose {
+                    prepared,
                     command_id: command.command_id,
                     requested_ml: command.requested_ml,
-                    effective_ml,
-                    run_ms,
-                    started_at_ms,
-                    autonomous: false,
-                },
-            );
-            let (result_outcome, actuated) = match outcome {
-                Ok(delivered) => (
-                    ResultOutcome::Completed {
-                        delivered_ml: delivered.ml,
-                        duration_ms: delivered.duration_ms,
-                        clamped: clamped || delivered.limited,
-                    },
-                    true,
-                ),
-                Err(ExecutionFault::NvsWriteFailed) => (ResultOutcome::Failed, false),
-                Err(ExecutionFault::PumpFailed) => (ResultOutcome::Failed, true),
-            };
-            let result = result_for(
-                command.command_id,
-                command.requested_ml,
-                state.daily_usage.delivered_ml(),
-                CommandOrigin::HubCommand,
-                result_outcome,
-            );
-            settle(state, nvs, result, actuated)
+                    clamped,
+                }),
+                Err(_) => {
+                    let result = result_for(
+                        command.command_id,
+                        command.requested_ml,
+                        state.daily_usage.delivered_ml(),
+                        CommandOrigin::HubCommand,
+                        ResultOutcome::Failed,
+                    );
+                    WaterStart::Finished(settle(state, nvs, result, false))
+                }
+            }
         }
     }
+}
+
+/// Accounts a `command.water` dose from how its run ended (the pump already
+/// stopped) and settles its result exactly once.
+pub fn finish_water(
+    state: &mut PersistedState,
+    nvs: &mut impl NvsStore,
+    dose: WaterDose,
+    outcome: Result<u32, crate::ports::PumpError>,
+) -> Handled {
+    let WaterDose {
+        prepared,
+        command_id,
+        requested_ml,
+        clamped,
+    } = dose;
+    let (result_outcome, actuated) = match conclude_dose(state, prepared, outcome) {
+        Ok(delivered) => (
+            ResultOutcome::Completed {
+                delivered_ml: delivered.ml,
+                duration_ms: delivered.duration_ms,
+                clamped: clamped || delivered.limited,
+            },
+            true,
+        ),
+        Err(ExecutionFault::NvsWriteFailed) => (ResultOutcome::Failed, false),
+        Err(ExecutionFault::PumpFailed) => (ResultOutcome::Failed, true),
+    };
+    let result = result_for(
+        command_id,
+        requested_ml,
+        state.daily_usage.delivered_ml(),
+        CommandOrigin::HubCommand,
+        result_outcome,
+    );
+    settle(state, nvs, result, actuated)
 }
 
 /// Refuses a dose for a Node-local reason outside the shared gate, such as a
@@ -934,5 +1096,104 @@ mod tests {
             restored.pending_results.fault_raised(),
             "the fault is not re-emitted after a reboot"
         );
+    }
+
+    // ------------------------------------- a dose started and finished apart
+
+    /// The step-wise path (RP2350) gives what `handle_water` gives: the same
+    /// record before the run, the same accounting after it.
+    #[test]
+    fn a_dose_run_apart_is_recorded_before_and_accounted_after() {
+        let (mut state, mut nvs, _) = rig();
+        let WaterStart::Dose(dose) =
+            start_water(&mut state, &mut nvs, &command(1, 40.0), &inputs())
+        else {
+            panic!("authorised");
+        };
+        // Recorded and charged in NVS before anything moves.
+        let stored = nvs.load().unwrap();
+        assert!(stored.in_flight_dose.is_some());
+        assert!(stored.daily_usage.delivered_ml() >= 40.0);
+        let allowed = dose.allowed_ms();
+        assert_eq!(allowed, 5_000);
+        // A stop after 1 s of 5: a fifth of the water, completed.
+        let handled = finish_water(&mut state, &mut nvs, dose, Ok(1_000));
+        assert_eq!(handled.result.status, CommandStatus::Completed);
+        assert_eq!(handled.result.delivered_ml, Some(8.0));
+        assert!(handled.actuated);
+        assert!(state.in_flight_dose.is_none());
+        // The same command again: its stored result, no second dose.
+        assert!(matches!(
+            start_water(&mut state, &mut nvs, &command(1, 40.0), &inputs()),
+            WaterStart::Finished(Handled {
+                actuated: false,
+                ..
+            })
+        ));
+    }
+
+    /// Never two doses at once: a second command while a dose is in flight is
+    /// refused, fail-closed, and the dose in flight is untouched.
+    #[test]
+    fn no_second_dose_while_one_is_in_flight() {
+        let (mut state, mut nvs, _) = rig();
+        let WaterStart::Dose(first) =
+            start_water(&mut state, &mut nvs, &command(1, 40.0), &inputs())
+        else {
+            panic!("authorised");
+        };
+        let WaterStart::Finished(second) =
+            start_water(&mut state, &mut nvs, &command(2, 10.0), &inputs())
+        else {
+            panic!("a second dose must not start");
+        };
+        assert_eq!(second.result.status, CommandStatus::Rejected);
+        assert_eq!(second.result.reason, Some(RejectReason::PumpUnavailable));
+        assert!(!second.actuated);
+        assert_eq!(
+            state.in_flight_dose.map(|d| d.command_id),
+            Some(CommandId::from_uuid(Uuid::from_u128(1)))
+        );
+        let done = finish_water(&mut state, &mut nvs, first, Ok(5_000));
+        assert_eq!(done.result.status, CommandStatus::Completed);
+    }
+
+    /// A run that failed keeps the charge, reports failed, and clears the
+    /// record; a record that could not be written never yields a dose.
+    #[test]
+    fn a_failed_run_or_record_is_settled_once() {
+        let (mut state, mut nvs, _) = rig();
+        let WaterStart::Dose(dose) =
+            start_water(&mut state, &mut nvs, &command(1, 40.0), &inputs())
+        else {
+            panic!("authorised");
+        };
+        let charged = state.daily_usage.delivered_ml();
+        let handled = finish_water(
+            &mut state,
+            &mut nvs,
+            dose,
+            Err(crate::ports::PumpError::Faulted),
+        );
+        assert_eq!(handled.result.status, CommandStatus::Failed);
+        assert!(handled.actuated);
+        assert_eq!(
+            state.daily_usage.delivered_ml(),
+            charged,
+            "the charge stays"
+        );
+        assert!(state.in_flight_dose.is_none());
+        let (mut state, nvs, _) = rig();
+        let mut nvs = nvs;
+        nvs.fail_writes(true);
+        let start = start_water(&mut state, &mut nvs, &command(3, 40.0), &inputs());
+        assert!(matches!(
+            start,
+            WaterStart::Finished(Handled {
+                actuated: false,
+                ..
+            })
+        ));
+        assert!(state.in_flight_dose.is_none());
     }
 }

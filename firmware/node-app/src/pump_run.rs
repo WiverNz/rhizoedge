@@ -102,66 +102,219 @@ pub fn drive_supplied(
     mut sleep_ms: impl FnMut(u32),
     mut permitted: impl FnMut() -> bool,
 ) -> Result<u32, PumpError> {
-    let ms = ms.min(FIRMWARE_MAX_RUN_SECONDS * 1000);
-    if !permitted() {
-        cut(output, supply)?;
-        return Ok(0);
+    let mut drive = Drive::new(ms, supply.settle_ms());
+    loop {
+        match drive.step(output, supply, now_ms(), &mut permitted) {
+            Step::Wait(ms) => sleep_ms(ms),
+            Step::Done(outcome) => return outcome,
+        }
     }
-    let settle = supply.settle_ms();
-    // Stop pulses are present before the driver gets power. An always-powered
-    // driver hears them already, and keeps the old sequence.
-    if settle > 0
-        && let Err(error) = output.stop()
-    {
-        supply.off();
-        return Err(error);
+}
+
+/// Where a run stands, between two [`Drive::step`] calls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    /// Not started: the next step checks permission and starts the supply.
+    Start,
+    /// The supply is on, the driver hears stop pulses; since this time.
+    Settling {
+        /// When settling began (monotonic ms).
+        since: u64,
+    },
+    /// Forward since this time.
+    Running {
+        /// When the forward command was given (monotonic ms).
+        started: u64,
+    },
+    /// Stopped at the planned end; the supply goes off after the hold.
+    Holding {
+        /// The time the pump was driven forward.
+        elapsed: u32,
+    },
+    /// Finished; any further step reports [`Step::Done`] with the outcome.
+    Done,
+}
+
+/// What a [`Drive::step`] asks of its caller.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// Call [`Drive::step`] again after at most this many ms, with a fresh
+    /// monotonic time. Never more than [`POLL_MS`] while the pump runs or
+    /// settles, so a stop is seen within one poll.
+    Wait(u32),
+    /// The run is over: the time the pump was driven forward, or the fault.
+    /// The output is stopped and the supply off on every path.
+    Done(Result<u32, PumpError>),
+}
+
+/// A bounded pump run as a resumable state machine (allocation-free,
+/// `no_std`): the same sequence as [`drive_supplied`], which is a loop over
+/// it, so a caller that waits asynchronously between steps (RP2350, which
+/// reads MQTT meanwhile) runs exactly what the synchronous one runs. Every
+/// deadline is measured from absolute monotonic start times, so late or early
+/// steps never lengthen the run: the run ends once `now - started >= ms`,
+/// whatever happened between steps.
+#[derive(Clone, Copy, Debug)]
+pub struct Drive {
+    ms: u32,
+    settle: u32,
+    phase: Phase,
+    outcome: Option<Result<u32, PumpError>>,
+}
+
+impl Drive {
+    /// A run of at most `ms` (and never above the firmware maximum), with
+    /// `settle_ms` of stop pulses on a freshly switched supply (0 for a
+    /// driver that is always powered).
+    #[must_use]
+    pub fn new(ms: u32, settle_ms: u32) -> Self {
+        Self {
+            ms: ms.min(FIRMWARE_MAX_RUN_SECONDS * 1000),
+            settle: settle_ms,
+            phase: Phase::Start,
+            outcome: None,
+        }
     }
-    if let Err(error) = supply.on() {
-        supply.off();
-        let _ = output.stop();
-        return Err(error);
+
+    /// Where the run stands.
+    #[must_use]
+    pub const fn phase(&self) -> Phase {
+        self.phase
     }
-    if settle > 0 {
-        let since = now_ms();
-        let mut waited = 0;
-        while waited < settle {
-            if !permitted() {
-                cut(output, supply)?;
-                return Ok(0);
+
+    /// Whether the run is over.
+    #[must_use]
+    pub const fn is_done(&self) -> bool {
+        matches!(self.phase, Phase::Done)
+    }
+
+    fn finish(&mut self, outcome: Result<u32, PumpError>) -> Step {
+        self.phase = Phase::Done;
+        self.outcome = Some(outcome);
+        Step::Done(outcome)
+    }
+
+    fn lost(
+        &mut self,
+        output: &mut impl PumpOutput,
+        supply: &mut impl PumpSupply,
+        elapsed: u32,
+    ) -> Step {
+        // Emergency stop, interlock or disarm: no hold before the cut.
+        match cut(output, supply) {
+            Ok(()) => self.finish(Ok(elapsed)),
+            Err(e) => self.finish(Err(e)),
+        }
+    }
+
+    /// Advances the run at monotonic time `now`. `permitted` is asked exactly
+    /// where [`drive_supplied`] always asked it: before the start, on every
+    /// settling and running poll, and once after settling.
+    pub fn step(
+        &mut self,
+        output: &mut impl PumpOutput,
+        supply: &mut impl PumpSupply,
+        now: u64,
+        permitted: &mut impl FnMut() -> bool,
+    ) -> Step {
+        match self.phase {
+            Phase::Done => Step::Done(self.outcome.unwrap_or(Ok(0))),
+            Phase::Start => {
+                if !permitted() {
+                    return self.lost(output, supply, 0);
+                }
+                // Stop pulses are present before the driver gets power. An
+                // always-powered driver hears them already.
+                if self.settle > 0
+                    && let Err(error) = output.stop()
+                {
+                    supply.off();
+                    return self.finish(Err(error));
+                }
+                if let Err(error) = supply.on() {
+                    supply.off();
+                    let _ = output.stop();
+                    return self.finish(Err(error));
+                }
+                if self.settle > 0 {
+                    self.phase = Phase::Settling { since: now };
+                    self.settling(output, supply, now, permitted)
+                } else {
+                    self.forward(output, supply, now)
+                }
             }
-            sleep_ms(POLL_MS.min(settle - waited));
-            waited = u32::try_from(now_ms().saturating_sub(since)).unwrap_or(u32::MAX);
+            Phase::Settling { .. } => self.settling(output, supply, now, permitted),
+            Phase::Running { started } => self.running(output, supply, now, started, permitted),
+            Phase::Holding { elapsed } => {
+                supply.off();
+                self.finish(Ok(elapsed))
+            }
         }
+    }
+
+    fn settling(
+        &mut self,
+        output: &mut impl PumpOutput,
+        supply: &mut impl PumpSupply,
+        now: u64,
+        permitted: &mut impl FnMut() -> bool,
+    ) -> Step {
+        let Phase::Settling { since } = self.phase else {
+            return Step::Wait(0);
+        };
+        let waited = u32::try_from(now.saturating_sub(since)).unwrap_or(u32::MAX);
         if !permitted() {
-            cut(output, supply)?;
-            return Ok(0);
+            return self.lost(output, supply, 0);
         }
-    }
-    let started = now_ms();
-    if let Err(error) = output.forward() {
-        let _ = cut(output, supply);
-        return Err(error);
-    }
-    let mut elapsed = 0;
-    while elapsed < ms {
-        if !permitted() {
-            // Emergency stop, interlock or disarm: no hold before the cut.
-            cut(output, supply)?;
-            return Ok(elapsed);
+        if waited < self.settle {
+            return Step::Wait(POLL_MS.min(self.settle - waited));
         }
-        sleep_ms(POLL_MS.min(ms - elapsed));
-        elapsed = u32::try_from(now_ms().saturating_sub(started)).unwrap_or(u32::MAX);
+        self.forward(output, supply, now)
     }
-    if let Err(error) = output.stop() {
-        // The pulses would not stop: the supply is the only stop left.
+
+    fn forward(
+        &mut self,
+        output: &mut impl PumpOutput,
+        supply: &mut impl PumpSupply,
+        now: u64,
+    ) -> Step {
+        if let Err(error) = output.forward() {
+            let _ = cut(output, supply);
+            return self.finish(Err(error));
+        }
+        self.phase = Phase::Running { started: now };
+        // The first running poll at once: the permission is asked again
+        // before the first wait, as the loop always did.
+        Step::Wait(0)
+    }
+
+    fn running(
+        &mut self,
+        output: &mut impl PumpOutput,
+        supply: &mut impl PumpSupply,
+        now: u64,
+        started: u64,
+        permitted: &mut impl FnMut() -> bool,
+    ) -> Step {
+        let elapsed = u32::try_from(now.saturating_sub(started)).unwrap_or(u32::MAX);
+        if elapsed < self.ms {
+            if !permitted() {
+                return self.lost(output, supply, elapsed);
+            }
+            return Step::Wait(POLL_MS.min(self.ms - elapsed));
+        }
+        if let Err(error) = output.stop() {
+            // The pulses would not stop: the supply is the only stop left.
+            supply.off();
+            return self.finish(Err(error));
+        }
+        if self.settle > 0 {
+            self.phase = Phase::Holding { elapsed };
+            return Step::Wait(STOP_BEFORE_CUT_MS);
+        }
         supply.off();
-        return Err(error);
+        self.finish(Ok(elapsed))
     }
-    if settle > 0 {
-        sleep_ms(STOP_BEFORE_CUT_MS);
-    }
-    supply.off();
-    Ok(elapsed)
 }
 
 /// Supply off at once, then stop pulses; the stop's error is kept.
@@ -548,5 +701,182 @@ mod tests {
         assert!(!arming.is_armed());
         arming.applied(&config(11, true));
         assert!(arming.is_armed());
+    }
+
+    // ------------------------------------------------ the step-wise drive
+
+    /// Steps a drive with a fake clock: each `Wait` advances the clock by the
+    /// wait plus `late` ms (a caller that is late), until it is done.
+    fn stepped(
+        output: &mut Output,
+        supply: &mut Supply,
+        drive: &mut Drive,
+        late: u64,
+        mut permitted: impl FnMut(u64) -> bool,
+    ) -> (Result<u32, PumpError>, u64, u32) {
+        let mut now = 0u64;
+        let mut longest = 0u32;
+        loop {
+            let at = now;
+            match drive.step(output, supply, now, &mut || permitted(at)) {
+                Step::Wait(ms) => {
+                    if !matches!(drive.phase(), Phase::Holding { .. }) {
+                        longest = longest.max(ms);
+                    }
+                    now += u64::from(ms) + late;
+                }
+                Step::Done(outcome) => return (outcome, now, longest),
+            }
+        }
+    }
+
+    #[test]
+    fn the_drive_walks_settling_running_holding_and_done() {
+        let (mut o, mut s) = (Output::default(), Supply::default());
+        let mut d = Drive::new(1_000, SUPPLY_SETTLE_MS);
+        assert_eq!(d.phase(), Phase::Start);
+        assert_eq!(d.step(&mut o, &mut s, 0, &mut || true), Step::Wait(POLL_MS));
+        assert_eq!(d.phase(), Phase::Settling { since: 0 });
+        assert!(s.on && !o.running, "stop pulses on a powered driver");
+        assert_eq!(d.step(&mut o, &mut s, 300, &mut || true), Step::Wait(0));
+        assert_eq!(d.phase(), Phase::Running { started: 300 });
+        assert!(o.running);
+        assert_eq!(
+            d.step(&mut o, &mut s, 300, &mut || true),
+            Step::Wait(POLL_MS)
+        );
+        assert_eq!(
+            d.step(&mut o, &mut s, 1_300, &mut || true),
+            Step::Wait(STOP_BEFORE_CUT_MS)
+        );
+        assert_eq!(d.phase(), Phase::Holding { elapsed: 1_000 });
+        assert!(!o.running && s.on, "pulses stopped first, then the supply");
+        assert_eq!(
+            d.step(&mut o, &mut s, 1_360, &mut || true),
+            Step::Done(Ok(1_000))
+        );
+        assert!(!s.on && d.is_done());
+        // Done stays done and moves nothing.
+        assert_eq!(
+            d.step(&mut o, &mut s, 9_999, &mut || true),
+            Step::Done(Ok(1_000))
+        );
+        assert_eq!((o.starts, s.ons), (1, 1));
+    }
+
+    #[test]
+    fn a_stop_while_running_cuts_at_once_without_the_hold() {
+        let (mut o, mut s) = (Output::default(), Supply::default());
+        let mut d = Drive::new(5_000, SUPPLY_SETTLE_MS);
+        let (outcome, end, longest) = stepped(&mut o, &mut s, &mut d, 0, |now| now < 1_000);
+        assert_eq!(outcome, Ok(1_000 - 300));
+        assert_eq!(end, 1_000, "no hold after a lost permission");
+        assert!(!o.running && !s.on);
+        assert!(
+            longest <= POLL_MS,
+            "never waits more than one poll while it runs"
+        );
+    }
+
+    #[test]
+    fn a_stop_while_settling_never_drives_forward() {
+        let (mut o, mut s) = (Output::default(), Supply::default());
+        let mut d = Drive::new(5_000, SUPPLY_SETTLE_MS);
+        let (outcome, _, _) = stepped(&mut o, &mut s, &mut d, 0, |now| now < 100);
+        assert_eq!(outcome, Ok(0));
+        assert_eq!(o.starts, 0);
+        assert!(!s.on);
+    }
+
+    #[test]
+    fn a_late_caller_never_lengthens_the_run() {
+        // Steps arrive 500 ms late (a stalled loop): the run still ends as
+        // soon as the absolute deadline has passed, reporting what ran.
+        let (mut o, mut s) = (Output::default(), Supply::default());
+        let mut d = Drive::new(1_000, 0);
+        let (outcome, _, _) = stepped(&mut o, &mut s, &mut d, 500, |_| true);
+        let ran = outcome.unwrap();
+        assert!((1_000..1_000 + 500 + POLL_MS).contains(&ran), "{ran}");
+        assert!(!o.running);
+        // A caller that comes back only after the whole dose time stops it at
+        // the first step it gets.
+        let (mut o, mut s) = (Output::default(), Supply::default());
+        let mut d = Drive::new(1_000, 0);
+        assert_eq!(d.step(&mut o, &mut s, 0, &mut || true), Step::Wait(0));
+        assert_eq!(
+            d.step(&mut o, &mut s, 60_000, &mut || true),
+            Step::Done(Ok(60_000))
+        );
+        assert!(!o.running);
+    }
+
+    #[test]
+    fn driver_faults_end_the_run_with_everything_off() {
+        // Supply refuses: nothing driven, supply off.
+        let (mut o, mut s) = (
+            Output::default(),
+            Supply {
+                fails: true,
+                ..Supply::default()
+            },
+        );
+        let mut d = Drive::new(1_000, SUPPLY_SETTLE_MS);
+        assert_eq!(
+            d.step(&mut o, &mut s, 0, &mut || true),
+            Step::Done(Err(PumpError::DriveFailed))
+        );
+        assert_eq!(o.starts, 0);
+        assert!(!s.on);
+        // Stop pulses refused at the end: the supply is the stop left.
+        let (mut o, mut s) = (Output::default(), Supply::default());
+        let mut d = Drive::new(100, SUPPLY_SETTLE_MS);
+        let mut steps = 0;
+        let outcome = loop {
+            let now = steps * 50;
+            if now >= 400 {
+                o.stop_fails = true;
+            }
+            match d.step(&mut o, &mut s, now, &mut || true) {
+                Step::Wait(_) => steps += 1,
+                Step::Done(r) => break r,
+            }
+        };
+        assert_eq!(outcome, Err(PumpError::DriveFailed));
+        assert!(!s.on);
+    }
+
+    #[test]
+    fn the_step_wise_drive_matches_the_loop() {
+        // Same outcomes and the same permission questions as the synchronous
+        // loop, for every stop time across the phases.
+        for stop_at in [0u64, 5, 150, 299, 300, 301, 700, 1_299, 1_300, 5_000] {
+            let mut asked_loop = 0;
+            let (mut o1, mut s1) = (Output::default(), Supply::default());
+            let clock = Cell::new(0u64);
+            let a = drive_supplied(
+                &mut o1,
+                &mut s1,
+                1_000,
+                || clock.get(),
+                |ms| clock.set(clock.get() + u64::from(ms)),
+                || {
+                    asked_loop += 1;
+                    clock.get() < stop_at
+                },
+            );
+            let mut asked_steps = 0;
+            let (mut o2, mut s2) = (Output::default(), Supply::default());
+            let mut d = Drive::new(1_000, SUPPLY_SETTLE_MS);
+            let (b, _, _) = stepped(&mut o2, &mut s2, &mut d, 0, |now| {
+                asked_steps += 1;
+                now < stop_at
+            });
+            assert_eq!(a, b, "stop at {stop_at}");
+            assert_eq!(asked_loop, asked_steps, "stop at {stop_at}");
+            assert_eq!(
+                (o1.starts, o1.running, s1.on),
+                (o2.starts, o2.running, s2.on)
+            );
+        }
     }
 }

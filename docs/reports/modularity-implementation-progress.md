@@ -12,7 +12,7 @@ this file.
 
 ## Status
 
-Revised after the third review of 2026-12-28 (of `bc397c3`). "Done" means the audit item's
+Revised after the fourth review of 2026-12-28 (of `8a90227`). "Done" means the audit item's
 acceptance criteria are met, "Pilot" that one representative slice meets them, "Partly" that
 criteria remain open (listed in the item's section and under "Next"). Count, from the table
 below: 5 done, 2 pilots, 11 partly. (The previous count said 4 done and 12 partly; the table
@@ -23,21 +23,53 @@ then had 3 done and 13 partly.)
 | MOD-01 | P0 | Done | Explicit, exhaustive control role per measurement kind |
 | MOD-02 | P0 | Done | Driver key in plan checks and the form; browser test of a changed model (found and fixed a wrong module match) |
 | MOD-03 | P1 | Done | Previewed-draft acceptance; one draft per unit (unique index), every draft write over the draft read, races tested |
-| MOD-04 | P1 | Partly | Matrix, saturated-queue and Hub-plus-simulator dose tests; a crash of a separate Hub process is simulated in-process |
+| MOD-04 | P1 | Partly | Matrix, saturated queue (first connection), Hub-plus-simulator dose, a killed Hub process; a reconnect after a lost connection is not tested |
 | MOD-05 | P1 | Done | Measurement metadata and generic UI |
 | MOD-06 | P1 | Partly | Load cells and calculator profiles from the Hub; energy profile CHECK remains |
 | MOD-07 | P1 | Partly | Registry parity; blocks fitted to features, plan confirmation by content |
 | MOD-08 | P1 | Pilot | Scale routes feature-owned; exposure matrix for all routes |
 | MOD-09 | P1 | Pilot | Seven feature catalogs; shared prefixes remain in the language files |
 | MOD-10 | P1 | Partly | SHT45, VEML7700, HUSB238 as rows; INA260 and SEN0641 remain |
-| MOD-11 | P1 | Partly | Lifecycle rules in `control/lifecycle.rs`, stop epoch, supersession, bounded retry; RP2350 stop latency open |
+| MOD-11 | P1 | Partly | Lifecycle rules in `control/lifecycle.rs`, arrival-stamped stop, atomic discard, claimed tries, RP2350 stop on receipt (not measured); transitions still in several modules |
 | MOD-12 | P1 | Partly | Shared preview incl. gauges; gauge parameters not modelled |
-| MOD-13 | P1 | Partly | Domain scale math, `components/` split; no typed hardware service layer |
+| MOD-13 | P1 | Partly | Domain scale math, `components/` split, typed `hardware` service (plan, store, reconcile); model resolution per operation open |
 | MOD-14 | P1 | Done | Decision recorded; migration strategy applies from the first external release |
-| MOD-15 | P1 | Partly | One address table, device sections; page code not feature-owned |
+| MOD-15 | P1 | Partly | One row per page: address, link and menu place; titles and dispatch are matches; page code not feature-owned |
 | MOD-16 | P1 | Partly | Rule declaration, power rules in their module; other rules central |
 | MOD-17 | P2 | Partly | Channel registry for routing and tests; workers and settings per channel |
 | MOD-18 | P2 | Partly | Scenario split, board and reference checks, change impact; CI and walkthroughs open |
+
+## Fourth review of 2026-12-28
+
+A review of `8a90227`. Each finding was checked against the code; all were real.
+
+| Finding | Fix | Tests |
+| --- | --- | --- |
+| P1 Stop protection starts too late in the request | A Hub-wide stop sequence; the outermost router layer stamps every request with it on arrival (`Arrival`), before audit, database or lock. A stop records the new value for its Node; a pump permission is refused (409 `stopped_meanwhile`) when its Node was stopped after the request arrived (`Commander::stopped_since`), wherever it waited | `a_stop_wins_over_a_permission_that_arrived_before_it` (stop between arrival and the handler's first database read; a later request and another Node's stop do not refuse) |
+| P1 Discard leaves stale plan state; older discard withdraws a newer plan | `config::discard_plan`: under the lock, one transaction writes the observed plan only over the revision the request read, clears `sent_version`, `sent_json`, `sent_block_json`, `sent_at` and `problem`, supersedes the withdrawn versions, commits the replacement version and records `discarded` with it; a plan saved meanwhile answers 409 `plan_changed` | `a_discarded_plan_is_withdrawn_whole` (HTTP, real stored plan, failed enqueue), `an_older_discard_does_not_withdraw_a_newer_plan` |
+| P1 Enqueue overwrites a permanent refusal; changed reason missed | `enqueued` only from `pending`; a try claims its version first (from the state and attempt count read, to `pending`); trigger `nodes_config_rejected` also replaces a changed reason | `a_refusal_during_the_enqueue_stands` (the refusal is injected inside the publish, through the new `RecordingTransport::on_publish`) |
+| P1 Reconnects bypass the retry budget | Every send of an unapplied version is a try (`lifecycle::is_attempt`), counted whether the retry or a connection sends it; `restorable` refuses `retries_spent`; an applied version is still put back. The first retry now comes one delay after the commit (`next_attempt_at` set at commit), then 2, 4 ... 60 min; the previous note that it waited a minute was wrong | `reconnects_spend_the_retry_budget`, `refusals_for_now_and_failed_enqueues_are_retried`, lifecycle unit tests |
+| P1 Hardware change and Hub-side service marks diverge | Service marks are computed before the commit and written in the configuration's transaction (`PlanSent.service`, `config::write_service`); marks alone get their own transaction | `service_marks_are_committed_with_the_hardware_change` (fails with the write removed) |
+| P2 Calibration samples from a replaced unit | `scale::unit_now` read when zero or reference starts; samples only after `replaced_at`; every draft write conditional on that unit still fitted | `a_replacement_keeps_old_readings_and_writes_out` |
+| Real Hub process crash | Broker test with two `rhizo-hub` processes on one database file: A commits with no broker reachable and is killed; B connects and the change is retained under its version, pump disabled | `a_killed_hub_process_leaves_its_change_for_the_next_one` (Unix) |
+
+RP2350 stop (Phase C, owner's choice: async dose, no flashing yet): the shared
+`pump_run::Drive` state machine (the sync `drive_supplied` is a loop over it; a test checks
+equal outcomes and permission questions at every stop time), `command::start_water` /
+`finish_water` and `prepare_dose` / `conclude_dose` (a `PreparedDose` is the only permission to
+run; `handle_water` and `execute_authorised` compose them, so ESP32 is unchanged), a fail-closed
+refusal of a second dose while one is in flight, and `stepped` (`step_to_end`, `alongside`,
+`stop_on_receipt`) used by RP2350 `run_water`. One synchronous run site stays
+(`command::run_prepared`, checked by `tests/single_actuation_path.rs`, which caught a second
+one during this work); the stepped run needs a `WaterDose` (`ServoPump::begin(&WaterDose)`),
+which only the gated `start_water` makes. `RUN_OPEN` keeps the watchdog task from feeding
+during a run. Tests: 6 `stepped`, 6 new `pump_run`, 3 new `command`; node-app 333, clippy clean;
+RP2350 image and clippy clean. Hardware procedure and pass criteria: `firmware/README.md`,
+"Stopping a dose on the Pico". Not flashed, not measured.
+
+Still distributed (review section 5): transitions are written in `control/config.rs` and two
+SQL triggers, stop ordering in `command.rs` and the router layer, confirmation in
+`api/components/mod.rs`. One owner per transition is not done.
 
 ## Third review of 2026-12-28
 
@@ -431,8 +463,17 @@ Family: the monitoring groups a peripherals block switches.
   lines) and `configuration.rs` (plan to `peripherals` block). Pure move: functions became
   `pub(super)`, `mod.rs` glob-imports them, the inline tests are unchanged. 575 Hub tests,
   clippy, and the route-exposure matrix unchanged.
-- Not done: moving more multi-write operations into Storage; MOD-14 keeps the coordinated
-  writers, so this is now case by case.
+- Step 3 (2026-12-28): `crates/hub/src/hardware/` under the API. `plan.rs`: the typed plan
+  (`Plan`, `Wanted`, `ScaleWanted`, `GaugeWanted`, `Plan::text`), no HTTP or SQL. `store.rs`:
+  `Stored`, `stored`, `record`, `save` (revision-checked, typed `Changed` conflict instead of
+  an HTTP response), `reconcile` (typed `Observation { observed, reported_at }` and `now`
+  instead of the API state and the node's JSON), `covers`, `version_block`, `CONFIRM_MS`.
+  `api/components` maps them to HTTP and re-exports the types, so `setup.rs` and `scales.rs`
+  are unchanged; the discard's plan write is `control::config::discard_plan` (fourth review).
+  Tests: `hardware::store` (revision conflict and history; reconciliation outcomes from typed
+  observations), and the 610 Hub tests unchanged.
+- Not done: resolving each model once per operation into a typed value (`keys_of` and
+  `model` lookups still run per stage); the plan checks still take `serde_json::Value` nodes.
 
 ## MOD-14 - Schema evolution and write ownership
 
@@ -468,8 +509,14 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
   title keys; `dashboard.rs` builds the sub-navigation from it, so a section is listed once.
   Test `device_sections_match_the_menu` (each section is its own menu entry, every page
   below the devices names a section, no duplicates).
-- Still compiler-checked exhaustive matches, kept on purpose: `menu()`, the titles and the
-  page dispatch in `manage.rs`. Moving page code into `features/` directories was not done.
+- Step 3 (2026-12-28): each `PAGES` row also says where the page sits in the menu (`Menu::Top`,
+  `Under`, `Section`, `Device`); `menu()` reads it from the row that makes the page (the same
+  `made_by` rule as `href`), so the 30-arm match is gone and a new page is one row for its
+  address, link and menu place. Baseline `every_page_keeps_its_menu_place` (all 32 pages,
+  written from the old match) passed before and after; `section_rows_are_the_device_sections`
+  replaces the run-time `debug_assert`.
+- Still compiler-checked exhaustive matches, kept on purpose: the titles and the page dispatch
+  in `manage.rs` (titles of id pages come from data). Moving page code into `features/` directories was not done.
 - Pre-existing wasm clippy findings in `owner.rs` and `plant.rs` are unrelated and left.
 
 ## MOD-16 - Alert rule declaration
@@ -563,6 +610,8 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
 | 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
 | 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
+| 2026-12-28 | Fourth review fixes, RP2350 stop, MOD-13, MOD-15 | targeted nextest per change; at the end: broker suite `irrigation` in WSL (13 passed, incl. the killed Hub process), `check.py standard` (14 ok: host clippy, nextest, doc tests, docscheck, node-app fmt, clippy, tests, `no_std`, ESP32-C3 and RP2350 images, UI tests, Trunk, dashboard exposure) | all passed; the first `standard` run failed `exactly_one_function_drives_the_pump` (a second `run_for` site), fixed |
+| 2026-12-28 | Fourth review fixes | bench backup `hub.sqlite.20261228T014720Z.bak`, rehearsal and apply (trigger `nodes_config_rejected`; rows unchanged), deploy twice (after the schema, after the batch) | all images `ok`; Hub and dashboard 200; plan API 200 |
 | 2026-12-28 | Third review fixes | Hub, storage and simulator nextest 1214, clippy `-D warnings` clean, broker suite `irrigation` in WSL with `RHIZO_REQUIRE_BROKER=1`, `windows_gauges.py`, docscheck, `check.py standard` | all passed; broker 12 passed; gauges e2e passed incl. the model-change step; standard 15 ok |
 | 2026-12-28 | Third review fixes | bench backup `hub.sqlite.20261228T010820Z.bak`, rehearsal (`node_component_plans` +1, `node_config_versions` +2 columns, index `idx_one_scale_draft`, trigger `nodes_config_applied`; 169,458 rows unchanged), apply (169,465 unchanged), deploy | all images `ok`; Hub healthy, API 200 through the dashboard, no new warnings |
 | 2026-12-28 | Follow-up review fixes | Hub nextest 592, `check.py standard`, broker suite `irrigation` in WSL with `RHIZO_REQUIRE_BROKER=1` | all passed; standard 5 ok; broker 10 passed |
@@ -573,12 +622,12 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 
 ## Next
 
-1. RP2350: act on a disabling configuration during a run (as `ARMING.received` does on
-   ESP32), with a hardware check of stop latency.
-2. MOD-04: a crash test with a separate Hub process (now simulated in-process).
-3. MOD-12: simulator gauge parameters.
-4. MOD-13: a typed hardware service behind `api/components/`.
-5. MOD-10 (INA260, SEN0641), MOD-06 (energy CHECK, guarded by a parity test), MOD-15 to
-   MOD-18 as listed in their sections.
+1. RP2350: the hardware check of stop latency (`firmware/README.md`, "Stopping a dose on
+   the Pico"), when the owner wires a Pico to the scope.
+2. MOD-11: one owner per state transition (reservation, publication attempt, Node
+   observation, withdrawal, reconciliation).
+3. MOD-04: a reconnect after a lost connection with a full client queue.
+4. MOD-13, MOD-15, MOD-16, MOD-17, MOD-06, MOD-10, MOD-12, MOD-07, MOD-18 in that order
+   (fourth review, section 7).
 
 Not run: hardware, flashing, physical verification.

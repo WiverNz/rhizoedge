@@ -80,11 +80,20 @@ pub struct RecordingTransport {
     inner: Arc<Mutex<Recorded>>,
 }
 
+/// Runs inside a successful publish, after it is recorded and before it
+/// returns: a test puts what "happens meanwhile" there.
+pub type OnPublish = Arc<
+    dyn Fn(&Published) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
+        + Send
+        + Sync,
+>;
+
 #[derive(Default)]
 struct Recorded {
     published: Vec<Published>,
     fail_next: usize,
     attempts: usize,
+    on_publish: Option<OnPublish>,
 }
 
 impl RecordingTransport {
@@ -97,6 +106,19 @@ impl RecordingTransport {
     /// Fails the next `n` publish attempts, then succeeds.
     pub fn fail_next(&self, n: usize) {
         self.lock().fail_next = n;
+    }
+
+    /// Runs `hook` inside every later successful publish, after recording it
+    /// and before returning: what happens between the client taking a
+    /// message and the caller recording that (a Node's answer, for example).
+    pub fn on_publish(
+        &self,
+        hook: impl Fn(&Published) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
+        + Send
+        + Sync
+        + 'static,
+    ) {
+        self.lock().on_publish = Some(Arc::new(hook));
     }
 
     /// Everything published so far, in order.
@@ -135,17 +157,24 @@ impl RecordingTransport {
 impl Transport for RecordingTransport {
     fn publish(&self, topic: String, payload: Vec<u8>, retain: bool) -> PublishFuture<'_> {
         Box::pin(async move {
-            let mut guard = self.lock();
-            guard.attempts += 1;
-            if guard.fail_next > 0 {
-                guard.fail_next -= 1;
-                return Err(TransportError("injected publish failure".to_owned()));
+            let (hook, message) = {
+                let mut guard = self.lock();
+                guard.attempts += 1;
+                if guard.fail_next > 0 {
+                    guard.fail_next -= 1;
+                    return Err(TransportError("injected publish failure".to_owned()));
+                }
+                let message = Published {
+                    topic,
+                    payload,
+                    retain,
+                };
+                guard.published.push(message.clone());
+                (guard.on_publish.clone(), message)
+            };
+            if let Some(hook) = hook {
+                hook(&message).await;
             }
-            guard.published.push(Published {
-                topic,
-                payload,
-                retain,
-            });
             Ok(())
         })
     }

@@ -26,7 +26,13 @@
 //! - restoration at a broker connection puts back only the newest version,
 //!   word for word, and only by [`restorable`];
 //! - a bounded retry ([`retry_delay`]) re-sends a version that could not be
-//!   enqueued or that the Node refused for now; never a pump permission;
+//!   enqueued or that the Node refused for now; never a pump permission. The
+//!   first retry is one delay after the commit, then 2, 4 ... 60 minutes;
+//! - every send of a version the Node has not applied is a try, counted
+//!   against [`MAX_ATTEMPTS`], whether the retry or a connection sends it
+//!   ([`is_attempt`]); it first claims the version (from the state and count
+//!   it read, to `pending`), and `enqueued` is set only from `pending`, so a
+//!   refusal the Node reports meanwhile is never overwritten;
 //! - the Node's own report is the only confirmation; a pump permission counts
 //!   as confirmed only when the Node reported exactly that version.
 
@@ -115,11 +121,19 @@ pub struct Newest<'a> {
 ///   a permission that may never have left the Hub is not delivered later;
 /// - the pump is no longer released on this Hub;
 /// - the Node refused it for good;
-/// - its peripherals block is more than the Node lists now.
+/// - its peripherals block is more than the Node lists now;
+/// - the Node has not applied it and its tries are spent: a connection is a
+///   try too, so reconnecting does not get around [`MAX_ATTEMPTS`] (review
+///   P1). Putting back a version the Node applied is no try.
 ///
 /// # Errors
 /// The reason it is not put back.
-pub fn restorable(newest: Newest<'_>, applied: i64, released: bool) -> Result<(), &'static str> {
+pub fn restorable(
+    newest: Newest<'_>,
+    applied: i64,
+    released: bool,
+    attempts: i64,
+) -> Result<(), &'static str> {
     if newest.state == State::Superseded {
         return Err("superseded");
     }
@@ -138,7 +152,17 @@ pub fn restorable(newest: Newest<'_>, applied: i64, released: bool) -> Result<()
     if !newest.block_fits {
         return Err("unsupported_peripherals");
     }
+    if applied != newest.version && attempts >= MAX_ATTEMPTS {
+        return Err("retries_spent");
+    }
     Ok(())
+}
+
+/// Whether sending `newest` again is a try of an unconfirmed version (counted
+/// against [`MAX_ATTEMPTS`]) rather than putting back one the Node applied.
+#[must_use]
+pub const fn is_attempt(newest: Newest<'_>, applied: i64) -> bool {
+    applied != newest.version
 }
 
 /// Whether the retry may re-send the newest version now: it is pending or
@@ -188,13 +212,13 @@ mod tests {
 
     #[test]
     fn restoration_rules() {
-        assert_eq!(restorable(newest(State::Enqueued), 7, true), Ok(()));
+        assert_eq!(restorable(newest(State::Enqueued), 7, true, 0), Ok(()));
         assert_eq!(
-            restorable(newest(State::Superseded), 7, true),
+            restorable(newest(State::Superseded), 7, true, 0),
             Err("superseded")
         );
         assert_eq!(
-            restorable(newest(State::Applied), 40, true),
+            restorable(newest(State::Applied), 40, true, 0),
             Err("node_ahead")
         );
         let pump = Newest {
@@ -202,10 +226,10 @@ mod tests {
             ..newest(State::Enqueued)
         };
         assert_eq!(
-            restorable(pump, 7, true),
+            restorable(pump, 7, true, 0),
             Err("unconfirmed_pump_permission")
         );
-        assert_eq!(restorable(pump, 40, true), Err("node_ahead"));
+        assert_eq!(restorable(pump, 40, true, 0), Err("node_ahead"));
         assert_eq!(
             restorable(
                 Newest {
@@ -213,7 +237,8 @@ mod tests {
                     ..pump
                 },
                 8,
-                true
+                true,
+                0
             ),
             Ok(())
         );
@@ -224,7 +249,8 @@ mod tests {
                     ..pump
                 },
                 8,
-                false
+                false,
+                0
             ),
             Err("pump_not_released")
         );
@@ -232,13 +258,31 @@ mod tests {
             rejection: Some(r),
             ..newest(State::Rejected)
         };
-        assert_eq!(restorable(refused("resources"), 7, true), Err("rejected"));
-        assert_eq!(restorable(refused("watering"), 7, true), Ok(()));
+        assert_eq!(
+            restorable(refused("resources"), 7, true, 0),
+            Err("rejected")
+        );
+        assert_eq!(restorable(refused("watering"), 7, true, 0), Ok(()));
         let unfit = Newest {
             block_fits: false,
             ..newest(State::Enqueued)
         };
-        assert_eq!(restorable(unfit, 7, true), Err("unsupported_peripherals"));
+        assert_eq!(
+            restorable(unfit, 7, true, 0),
+            Err("unsupported_peripherals")
+        );
+        // A connection is a try of an unconfirmed version: spent tries stay
+        // spent; a version the Node applied is put back regardless.
+        assert_eq!(
+            restorable(refused("watering"), 7, true, MAX_ATTEMPTS),
+            Err("retries_spent")
+        );
+        assert_eq!(
+            restorable(newest(State::Applied), 8, true, MAX_ATTEMPTS),
+            Ok(())
+        );
+        assert!(is_attempt(newest(State::Enqueued), 7));
+        assert!(!is_attempt(newest(State::Applied), 8));
     }
 
     #[test]

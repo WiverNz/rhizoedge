@@ -1480,3 +1480,112 @@ async fn a_stop_during_a_dose_is_applied_and_the_hardware_change_follows() {
     );
     node.stop_cleanly().await;
 }
+
+/// Fourth review P2, with real processes: a Hub process commits a change
+/// while its broker is unreachable (the client queue takes it, the broker
+/// never does) and is killed. A new Hub process on the same database file
+/// connects to the broker and puts the change there: a Node subscribing then
+/// gets it, retained, under its own version.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_killed_hub_process_leaves_its_change_for_the_next_one() {
+    use std::io::{Read as _, Write as _};
+    let Some(broker) = support::broker("killed_hub_process").await else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("hub.sqlite");
+    {
+        let db = rhizo_storage::HubDb::connect(&path).await.unwrap();
+        db.migrate().await.unwrap();
+        let envelope: rhizo_mqtt_contract::Envelope<rhizo_mqtt_contract::payload::NodeStatus> =
+            rhizo_mqtt_contract::Envelope::from_json(include_bytes!(
+                "../../../test/fixtures/protocol/valid/status-with-capabilities.json"
+            ))
+            .unwrap();
+        rhizo_storage::repo::ingest::persist_status(&db, &envelope, Utc::now().timestamp_millis())
+            .await
+            .unwrap();
+        db.pool().close().await;
+    }
+    support::clear_node_retained(&broker, "node-01").await;
+    let port = |()| {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let spawn = |broker_url: &str, api: u16| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_rhizo-hub"))
+            .current_dir(dir.path())
+            .env("RHIZO_HUB__STORAGE__PATH", &path)
+            .env("RHIZO_HUB__API__BIND", format!("127.0.0.1:{api}"))
+            .env("RHIZO_HUB__MQTT__BROKER_URL", broker_url)
+            .env("RHIZO_HUB__MQTT__USERNAME", &broker.hub_username)
+            .env("RHIZO_HUB__MQTT__PASSWORD", &broker.hub_password)
+            .env("RHIZO_HUB__INGEST__ENABLED", "false")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("the Hub binary is built for this test")
+    };
+    let listening = |api: u16| {
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        while std::time::Instant::now() < deadline {
+            if std::net::TcpStream::connect(("127.0.0.1", api)).is_ok() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        false
+    };
+    // Hub A: no broker (port 1 never listens).
+    let api_a = port(());
+    let mut a = spawn("mqtt://127.0.0.1:1", api_a);
+    assert!(listening(api_a), "Hub A started");
+    let body = r#"{"seconds":77}"#;
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", api_a)).unwrap();
+    write!(
+        stream,
+        "PUT /api/v1/nodes/node-01/telemetry-interval HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply).unwrap();
+    assert!(
+        reply.starts_with("HTTP/1.1 202") || reply.starts_with("HTTP/1.1 503"),
+        "{reply}"
+    );
+    a.kill().unwrap();
+    a.wait().unwrap();
+    // What Hub A left: the version committed, never applied.
+    let (version, state): (i64, String) = {
+        let db = rhizo_storage::HubDb::connect(&path).await.unwrap();
+        let row = sqlx::query_as("SELECT version,state FROM node_config_versions WHERE node_id='node-01' ORDER BY version DESC LIMIT 1")
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+        db.pool().close().await;
+        row
+    };
+    assert!(state == "pending" || state == "enqueued", "{state}");
+    // Hub B on the same file, with the broker.
+    let api_b = port(());
+    let mut b = spawn(&broker.url, api_b);
+    assert!(listening(api_b), "Hub B started");
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let mut late = broker
+        .hub_subscriber(
+            &format!("killed-watch-{}", uuid::Uuid::new_v4()),
+            "rhizo/v1/nodes/node-01/config",
+        )
+        .await;
+    let all = late.drain_for(Duration::from_secs(3)).await;
+    b.kill().unwrap();
+    b.wait().unwrap();
+    assert_eq!(all.len(), 1, "one retained configuration");
+    assert!(all[0].retain);
+    assert_eq!(all[0].json()["data"]["config_version"], version);
+    assert_eq!(all[0].json()["data"]["telemetry_interval_seconds"], 77);
+    assert_eq!(all[0].json()["data"]["pump"]["enabled"], false);
+    support::clear_node_retained(&broker, "node-01").await;
+}

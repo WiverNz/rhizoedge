@@ -586,6 +586,20 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
                 }
             },
         ))
+        // Outermost: the request's arrival against the stop sequence, before
+        // any other work, so a stop requested later wins over a pump
+        // permission in this request however long it waits (review P1).
+        .layer(middleware::from_fn_with_state(
+            state.commander.clone(),
+            |axum::extract::State(commander): axum::extract::State<
+                crate::control::command::Commander,
+            >,
+             mut request: axum::extract::Request,
+             next: middleware::Next| async move {
+                request.extensions_mut().insert(commander.arrival());
+                next.run(request).await
+            },
+        ))
         .with_state(state)
 }
 

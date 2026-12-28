@@ -134,6 +134,7 @@ pub mod scale;
 pub mod sensors;
 #[cfg(feature = "camera")]
 pub mod sha256;
+pub mod stepped;
 pub mod telemetry;
 pub mod wake;
 pub mod will;

@@ -670,3 +670,54 @@ async fn draft_writes_lose_races_visibly() {
         .unwrap();
     assert_eq!(drafts, 1);
 }
+
+/// Fourth review P2: a zero taken right after the scale was replaced uses
+/// only readings of the new unit (none yet: refused), and a draft write
+/// planned on the old unit is refused once the new one is fitted.
+#[tokio::test]
+async fn a_replacement_keeps_old_readings_and_writes_out() {
+    use crate::scale::{UnitNow, unit_now, write_draft};
+    let a = TestApi::start().await;
+    node_with_scale(&a).await;
+    still(&a, 0.0, 5).await;
+    let old = unit_now(a.db.pool(), "node-01", "scale-0").await.unwrap();
+    assert_eq!(
+        old,
+        UnitNow {
+            unit: 1,
+            replaced_at: None
+        }
+    );
+    crate::scale::new_unit(
+        a.db.pool(),
+        "node-01",
+        "scale-0",
+        Some("nau7802"),
+        a.clock.now().timestamp_millis(),
+        None,
+    )
+    .await
+    .unwrap();
+    let (code, body) = a.json("POST", &format!("{BASE}/zero"), json!({})).await;
+    assert_eq!(code.as_u16(), 409, "{body}");
+    assert_eq!(body["error"]["code"], "not_enough_readings", "{body}");
+    // Readings of the new unit are taken.
+    a.clock.advance(chrono::Duration::seconds(1));
+    still(&a, 0.0, 5).await;
+    let (code, body) = a.json("POST", &format!("{BASE}/zero"), json!({})).await;
+    assert_eq!(code.as_u16(), 200, "{body}");
+    // A write planned on unit 1 after unit 2 was fitted: nothing written.
+    let zero = json!({"mean": 1.0, "sd": 0.1, "n": 5, "at": 1});
+    let written = write_draft(
+        a.db.pool(),
+        ("node-01", "scale-0", old.unit),
+        None,
+        "zero",
+        zero,
+        ("nau7802", false),
+        9,
+    )
+    .await
+    .unwrap();
+    assert!(!written, "the unit changed since the operation started");
+}

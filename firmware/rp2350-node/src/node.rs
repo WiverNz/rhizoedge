@@ -33,7 +33,7 @@ use rhizo_mqtt_contract::payload::{
 };
 use rhizo_mqtt_contract::{Envelope, MessageKind, NodeId, Topic, UtcMillis};
 use rhizo_node_app::clock::{ClockAt, HubClock};
-use rhizo_node_app::command::{GateInputs, ResultOutcome, handle_water};
+use rhizo_node_app::command::{GateInputs, ResultOutcome, WaterStart, finish_water, start_water};
 use rhizo_node_app::display::{Glance, PumpGlance, StatusDisplay};
 use rhizo_node_app::env::EnvSensors;
 use rhizo_node_app::flash_store::SlotStore;
@@ -857,6 +857,10 @@ pub fn indicate(node: &Node, connected: bool) {
 }
 
 /// Handles one water dose end to end: the gate, the pump and the result.
+///
+/// The run is stepped asynchronously ([`dose`]) so the MQTT session keeps
+/// reading while the pump runs: a configuration that disables the pump stops
+/// it within one poll, as the ESP image's receive callback does.
 async fn run_water(
     node: &mut Node,
     client: &mut Mqtt<'_, '_>,
@@ -868,13 +872,16 @@ async fn run_water(
     // Watering first: no picture while this runs (camera.rs).
     crate::camera::dose(true);
     crate::led::dose_starts().await;
-    let handled = handle_water(
-        &mut node.state,
-        &mut node.nvs,
-        &mut node.pump,
-        command,
-        &inputs,
-    );
+    let mut broken = false;
+    let handled = match start_water(&mut node.state, &mut node.nvs, command, &inputs) {
+        WaterStart::Finished(handled) => handled,
+        WaterStart::Dose(water) => {
+            let own = node.node_id.clone();
+            let (outcome, lost) = dose(&mut node.pump, client, &own, &water).await;
+            broken = lost;
+            finish_water(&mut node.state, &mut node.nvs, water, outcome)
+        }
+    };
     crate::camera::dose(false);
     crate::led::dose_ended();
     log::info!(
@@ -889,8 +896,101 @@ async fn run_water(
             "pending-result ledger saturated: actuation refused until results are acknowledged"
         );
     }
+    if broken {
+        // The result is ledgered; it is published again after the reconnect.
+        log::warn!("mqtt session lost during the dose; reconnecting");
+        return Err(SessionError::Mqtt);
+    }
     publish_result(node, client, &handled.result, monotonic_ms()).await
 }
+
+/// Stops the pump if a dose is dropped before it ends (the session future
+/// cancelled): output stopped, ordinary watchdog. The dose record stays in
+/// flight, so no new dose starts until recovery reports it interrupted.
+struct OpenRun<'p> {
+    pump: &'p mut hw::ServoPump,
+    ended: bool,
+}
+
+impl Drop for OpenRun<'_> {
+    fn drop(&mut self) {
+        if !self.ended {
+            rhizo_node_app::ports::Pump::off(self.pump);
+            let _ = self.pump.end(Err(rhizo_node_app::ports::PumpError::Faulted));
+            log::error!("dose dropped before its end: pump stopped");
+        }
+    }
+}
+
+/// One bounded run, stepped with async waits while MQTT is read alongside.
+///
+/// Two independent futures: the run, which steps the shared drive at most
+/// `POLL_MS` apart and feeds the run guard each time, and the reader, which
+/// takes every message the broker sends. A configuration for this Node is
+/// acted on at once (`ARMING.received`: a disabling one disarms, and the
+/// run's next step stops the pump); every message also waits in `DEFERRED`
+/// for the session loop, which handles it after the dose, so a water command
+/// received now never overlaps this dose. A read that stalls or fails never
+/// delays a step: the run goes on alone. Returns the run's outcome (the pump
+/// stopped) and whether the session must reconnect (the reader failed, or
+/// was cut in the middle of a packet when the run ended).
+async fn dose(
+    pump: &mut hw::ServoPump,
+    client: &mut Mqtt<'_, '_>,
+    own: &rhizo_mqtt_contract::NodeId,
+    water: &rhizo_node_app::command::WaterDose,
+) -> (Result<u32, rhizo_node_app::ports::PumpError>, bool) {
+    let mut run = match pump.begin(water) {
+        Ok(run) => run,
+        Err(e) => return (Err(e), false),
+    };
+    let mut open = OpenRun { pump, ended: false };
+    let in_packet = core::cell::Cell::new(false);
+    let reader = async {
+        loop {
+            let Ok(header) = client.poll_header().await else {
+                return;
+            };
+            in_packet.set(true);
+            let Ok(event) = client.poll_body(header).await else {
+                return;
+            };
+            let mut got = Vec::new();
+            if take_publish(event, &mut got).is_err() {
+                return;
+            }
+            in_packet.set(false);
+            for message in got {
+                let was = ARMING.is_armed();
+                let armed = rhizo_node_app::stepped::stop_on_receipt(
+                    &ARMING,
+                    own,
+                    &message.topic,
+                    &message.payload,
+                );
+                if was && !armed {
+                    log::warn!("stop received during the dose");
+                }
+                DEFERRED.lock(|d| d.borrow_mut().push(message));
+            }
+        }
+    };
+    // The shared rules (node-app `stepped`): the reader is polled before
+    // every step and never holds one up; the run goes on alone if it ends.
+    let (outcome, reader_ended) = {
+        let steps = rhizo_node_app::stepped::step_to_end(
+            || open.pump.step(&mut run),
+            |ms| Timer::after_millis(u64::from(ms)),
+        );
+        rhizo_node_app::stepped::alongside(steps, reader).await
+    };
+    let lost = reader_ended || in_packet.get();
+    open.ended = true;
+    let outcome = open.pump.end(outcome);
+    rhizo_node_app::ports::Pump::off(open.pump);
+    (outcome, lost)
+}
+
 
 async fn dispatch(
     node: &mut Node,

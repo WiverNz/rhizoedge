@@ -77,60 +77,127 @@ pub const DEVICE_SECTIONS: [(Route, &str); 9] = [
 ];
 
 /// An address pattern and the page it makes from the ids in it.
-type Page = (&'static str, fn(&[String]) -> Route);
+/// One page: its address pattern, the page it makes from the ids, and where
+/// it sits in the menu (MOD-15). Address, link and menu place are one row.
+type Page = (&'static str, fn(&[String]) -> Route, Menu);
+
+/// Where a page sits in the menu.
+#[derive(Clone, Debug, PartialEq)]
+enum Menu {
+    /// A top-level entry of its own.
+    Top,
+    /// Under a top-level entry (a plant under Plants).
+    Under(Route),
+    /// A section of the devices menu ([`DEVICE_SECTIONS`]).
+    Section,
+    /// A page below a devices section.
+    Device(Route),
+}
 
 const PAGES: &[Page] = &[
-    ("plants/species/{}", |i| Route::Species(i[0].clone())),
-    ("plants/{}", |i| Route::Plant(i[0].clone())),
-    ("plants", |_| Route::Plants),
-    ("plants/**", |_| Route::Plants),
-    ("settings", |_| Route::Settings),
-    ("notifications", |_| Route::Notifications),
-    ("activity", |_| Route::Activity),
-    ("new-plant", |_| Route::NewPlant),
-    ("hardware", |_| Route::Hub),
-    ("hardware/firmware", |_| Route::Firmware),
-    ("hardware/diagram", |_| Route::Diagrams),
-    ("hardware/equipment", |_| Route::Equipment),
-    ("hardware/lights", |_| Route::GrowLights),
-    ("hardware/lights/{}", |i| Route::GrowLight(i[0].clone())),
-    ("hardware/cameras", |_| Route::Cameras),
-    ("hardware/rain", |_| Route::Rain),
-    ("hardware/energy", |_| Route::Energy),
-    ("hardware/nodes/{}/energy", |i| {
-        Route::NodeEnergy(i[0].clone())
-    }),
-    ("hardware/equipment/{}", |i| {
-        Route::EquipmentItem(i[0].clone())
-    }),
-    ("hardware/models/{}", |i| Route::Model(i[0].clone())),
-    ("hardware/nodes/{}/config", |i| {
-        Route::NodeConfig(i[0].clone())
-    }),
-    ("hardware/add", |_| Route::AddNode),
-    ("hardware/nodes/{}/setup", |i| {
-        Route::NodeSetup(i[0].clone())
-    }),
-    ("hardware/nodes/{}/wiring", |i| Route::Wiring(i[0].clone())),
-    ("hardware/nodes/{}/diagnostics", |i| {
-        Route::NodeDiagnostics(i[0].clone())
-    }),
-    ("hardware/nodes/{}/components/{}/calibration", |i| {
-        Route::Calibration(i[0].clone(), i[1].clone())
-    }),
-    ("hardware/catalog/{}", |i| Route::Hardware(i[0].clone())),
-    ("hardware/catalog", |_| Route::Catalog),
-    ("hardware/catalog/**", |_| Route::Catalog),
-    ("hardware/nodes/{}/diagram", |i| {
-        Route::Diagram(i[0].clone())
-    }),
-    ("hardware/nodes/{}", |i| Route::Node(i[0].clone())),
-    ("hardware/nodes/{}/components/{}", |i| {
-        Route::Component(i[0].clone(), i[1].clone())
-    }),
-    ("hardware/nodes", |_| Route::Nodes),
-    ("hardware/nodes/**", |_| Route::Nodes),
-    ("", |_| Route::Telemetry),
+    (
+        "plants/species/{}",
+        |i| Route::Species(i[0].clone()),
+        Menu::Under(Route::Plants),
+    ),
+    (
+        "plants/{}",
+        |i| Route::Plant(i[0].clone()),
+        Menu::Under(Route::Plants),
+    ),
+    ("plants", |_| Route::Plants, Menu::Top),
+    ("plants/**", |_| Route::Plants, Menu::Top),
+    ("settings", |_| Route::Settings, Menu::Top),
+    ("notifications", |_| Route::Notifications, Menu::Top),
+    ("activity", |_| Route::Activity, Menu::Top),
+    ("new-plant", |_| Route::NewPlant, Menu::Under(Route::Plants)),
+    ("hardware", |_| Route::Hub, Menu::Section),
+    ("hardware/firmware", |_| Route::Firmware, Menu::Section),
+    ("hardware/diagram", |_| Route::Diagrams, Menu::Section),
+    ("hardware/equipment", |_| Route::Equipment, Menu::Section),
+    ("hardware/lights", |_| Route::GrowLights, Menu::Section),
+    (
+        "hardware/lights/{}",
+        |i| Route::GrowLight(i[0].clone()),
+        Menu::Device(Route::GrowLights),
+    ),
+    (
+        "hardware/cameras",
+        |_| Route::Cameras,
+        Menu::Device(Route::GrowLights),
+    ),
+    ("hardware/rain", |_| Route::Rain, Menu::Section),
+    ("hardware/energy", |_| Route::Energy, Menu::Section),
+    (
+        "hardware/nodes/{}/energy",
+        |i| Route::NodeEnergy(i[0].clone()),
+        Menu::Device(Route::Energy),
+    ),
+    (
+        "hardware/equipment/{}",
+        |i| Route::EquipmentItem(i[0].clone()),
+        Menu::Device(Route::Equipment),
+    ),
+    (
+        "hardware/models/{}",
+        |i| Route::Model(i[0].clone()),
+        Menu::Device(Route::Catalog),
+    ),
+    (
+        "hardware/nodes/{}/config",
+        |i| Route::NodeConfig(i[0].clone()),
+        Menu::Device(Route::Nodes),
+    ),
+    (
+        "hardware/add",
+        |_| Route::AddNode,
+        Menu::Device(Route::Nodes),
+    ),
+    (
+        "hardware/nodes/{}/setup",
+        |i| Route::NodeSetup(i[0].clone()),
+        Menu::Device(Route::Nodes),
+    ),
+    (
+        "hardware/nodes/{}/wiring",
+        |i| Route::Wiring(i[0].clone()),
+        Menu::Device(Route::Nodes),
+    ),
+    (
+        "hardware/nodes/{}/diagnostics",
+        |i| Route::NodeDiagnostics(i[0].clone()),
+        Menu::Device(Route::Nodes),
+    ),
+    (
+        "hardware/nodes/{}/components/{}/calibration",
+        |i| Route::Calibration(i[0].clone(), i[1].clone()),
+        Menu::Device(Route::Nodes),
+    ),
+    (
+        "hardware/catalog/{}",
+        |i| Route::Hardware(i[0].clone()),
+        Menu::Device(Route::Catalog),
+    ),
+    ("hardware/catalog", |_| Route::Catalog, Menu::Section),
+    ("hardware/catalog/**", |_| Route::Catalog, Menu::Section),
+    (
+        "hardware/nodes/{}/diagram",
+        |i| Route::Diagram(i[0].clone()),
+        Menu::Device(Route::Diagrams),
+    ),
+    (
+        "hardware/nodes/{}",
+        |i| Route::Node(i[0].clone()),
+        Menu::Device(Route::Nodes),
+    ),
+    (
+        "hardware/nodes/{}/components/{}",
+        |i| Route::Component(i[0].clone(), i[1].clone()),
+        Menu::Device(Route::Nodes),
+    ),
+    ("hardware/nodes", |_| Route::Nodes, Menu::Section),
+    ("hardware/nodes/**", |_| Route::Nodes, Menu::Section),
+    ("", |_| Route::Telemetry, Menu::Top),
 ];
 
 impl Route {
@@ -147,7 +214,7 @@ impl Route {
         };
         PAGES
             .iter()
-            .find_map(|(pattern, make)| {
+            .find_map(|(pattern, make, _)| {
                 let want: Vec<&str> = pattern.split('/').collect();
                 let mut ids = Vec::new();
                 if want.last() == Some(&"**") {
@@ -202,10 +269,8 @@ impl Route {
         let ids = self.ids();
         let pattern = PAGES
             .iter()
-            .find(|(p, make)| {
-                !p.ends_with("**") && p.matches("{}").count() == ids.len() && make(&ids) == *self
-            })
-            .map_or("", |(p, _)| *p);
+            .find(|row| self.made_by(row))
+            .map_or("", |(p, ..)| *p);
         let mut out = String::from("#/");
         let mut next = ids.iter();
         for (i, part) in pattern.split('/').enumerate() {
@@ -221,45 +286,28 @@ impl Route {
         out
     }
 
+    /// Whether a row of [`PAGES`] makes this page from its ids (fallback
+    /// rows ending in `**` make no link).
+    fn made_by(&self, (pattern, make, _): &Page) -> bool {
+        let ids = self.ids();
+        !pattern.ends_with("**")
+            && pattern.matches("{}").count() == ids.len()
+            && make(&ids) == *self
+    }
+
     /// The entry of the menu this page belongs to, and the entry below it for
-    /// a page of the devices.
+    /// a page of the devices: from the page's own row of [`PAGES`].
     pub fn menu(&self) -> (Self, Option<Self>) {
-        let below = match self {
-            Self::Plant(_) | Self::NewPlant | Self::Species(_) => return (Self::Plants, None),
-            Self::Telemetry
-            | Self::Plants
-            | Self::Activity
-            | Self::Notifications
-            | Self::Settings => {
-                return (self.clone(), None);
-            }
-            Self::Hardware(_) | Self::Model(_) => Self::Catalog,
-            Self::Node(_)
-            | Self::Component(..)
-            | Self::NodeConfig(_)
-            | Self::AddNode
-            | Self::NodeSetup(_)
-            | Self::Wiring(_)
-            | Self::NodeDiagnostics(_)
-            | Self::Calibration(..) => Self::Nodes,
-            Self::EquipmentItem(_) => Self::Equipment,
-            Self::GrowLight(_) | Self::Cameras => Self::GrowLights,
-            Self::Diagram(_) => Self::Diagrams,
-            Self::NodeEnergy(_) => Self::Energy,
-            Self::Hub
-            | Self::Nodes
-            | Self::Firmware
-            | Self::Diagrams
-            | Self::Catalog
-            | Self::Equipment
-            | Self::GrowLights
-            | Self::Rain
-            | Self::Energy => {
-                debug_assert!(DEVICE_SECTIONS.iter().any(|(r, _)| r == self));
-                self.clone()
-            }
-        };
-        (Self::Hub, Some(below))
+        let place = PAGES
+            .iter()
+            .find(|row| self.made_by(row))
+            .map_or(Menu::Top, |(.., m)| m.clone());
+        match place {
+            Menu::Top => (self.clone(), None),
+            Menu::Under(top) => (top, None),
+            Menu::Section => (Self::Hub, Some(self.clone())),
+            Menu::Device(section) => (Self::Hub, Some(section)),
+        }
     }
 }
 
@@ -765,6 +813,68 @@ mod tests {
 
     /// MOD-15 baseline, written before routes became one table: every page,
     /// its address written out, and the fallbacks for addresses no page owns.
+    /// A page declared as a devices section is one, and every section is
+    /// declared by a page (what `menu` used to assert at run time).
+    #[test]
+    fn section_rows_are_the_device_sections() {
+        let declared: Vec<Route> = PAGES
+            .iter()
+            .filter(|(p, _, m)| *m == Menu::Section && !p.ends_with("**"))
+            .map(|(_, make, _)| make(&[]))
+            .collect();
+        for (route, _) in DEVICE_SECTIONS {
+            assert!(declared.contains(&route), "{}", route.href());
+        }
+        assert_eq!(declared.len(), DEVICE_SECTIONS.len());
+    }
+
+    /// MOD-15 baseline, written before the menu moved into `PAGES`: every
+    /// page's menu entry and devices section.
+    #[test]
+    fn every_page_keeps_its_menu_place() {
+        let s = || "x".to_owned();
+        let top = |r: Route| (r.clone(), None);
+        let dev = |r: Route| (Route::Hub, Some(r));
+        let cases = [
+            (Route::Telemetry, top(Route::Telemetry)),
+            (Route::Plants, top(Route::Plants)),
+            (Route::Plant(s()), top(Route::Plants)),
+            (Route::NewPlant, top(Route::Plants)),
+            (Route::Species(s()), top(Route::Plants)),
+            (Route::Activity, top(Route::Activity)),
+            (Route::Notifications, top(Route::Notifications)),
+            (Route::Settings, top(Route::Settings)),
+            (Route::Hub, dev(Route::Hub)),
+            (Route::Nodes, dev(Route::Nodes)),
+            (Route::Firmware, dev(Route::Firmware)),
+            (Route::Diagrams, dev(Route::Diagrams)),
+            (Route::Catalog, dev(Route::Catalog)),
+            (Route::Equipment, dev(Route::Equipment)),
+            (Route::GrowLights, dev(Route::GrowLights)),
+            (Route::Rain, dev(Route::Rain)),
+            (Route::Energy, dev(Route::Energy)),
+            (Route::Hardware(s()), dev(Route::Catalog)),
+            (Route::Model(s()), dev(Route::Catalog)),
+            (Route::Node(s()), dev(Route::Nodes)),
+            (Route::Component(s(), s()), dev(Route::Nodes)),
+            (Route::NodeConfig(s()), dev(Route::Nodes)),
+            (Route::AddNode, dev(Route::Nodes)),
+            (Route::NodeSetup(s()), dev(Route::Nodes)),
+            (Route::Wiring(s()), dev(Route::Nodes)),
+            (Route::NodeDiagnostics(s()), dev(Route::Nodes)),
+            (Route::Calibration(s(), s()), dev(Route::Nodes)),
+            (Route::EquipmentItem(s()), dev(Route::Equipment)),
+            (Route::GrowLight(s()), dev(Route::GrowLights)),
+            (Route::Cameras, dev(Route::GrowLights)),
+            (Route::Diagram(s()), dev(Route::Diagrams)),
+            (Route::NodeEnergy(s()), dev(Route::Energy)),
+        ];
+        assert_eq!(cases.len(), 32, "every page");
+        for (route, want) in cases {
+            assert_eq!(route.menu(), want, "{}", route.href());
+        }
+    }
+
     #[test]
     fn every_page_keeps_its_address() {
         let n = || "node-01".to_owned();

@@ -261,6 +261,38 @@ pub async fn unit(pool: &SqlitePool, node: &str, component: &str) -> sqlx::Resul
     )
 }
 
+/// The physical unit a scale operation starts on, and when it went in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnitNow {
+    /// The unit number (1 until the first replacement).
+    pub unit: i64,
+    /// When the unit was fitted, if it replaced another.
+    pub replaced_at: Option<i64>,
+}
+
+/// The current physical unit of a scale (fourth review P2): read once when
+/// an operation starts, so its samples come from this unit only and its
+/// write can check the unit is still the one fitted.
+///
+/// # Errors
+/// Storage failures.
+pub async fn unit_now(pool: &SqlitePool, node: &str, component: &str) -> sqlx::Result<UnitNow> {
+    let row: Option<(i64, Option<i64>)> = sqlx::query_as(
+        "SELECT unit, replaced_at FROM component_units WHERE node_id=? AND component_id=?",
+    )
+    .bind(node)
+    .bind(component)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map_or(
+        UnitNow {
+            unit: 1,
+            replaced_at: None,
+        },
+        |(unit, replaced_at)| UnitNow { unit, replaced_at },
+    ))
+}
+
 /// Why a calibration was not accepted.
 #[derive(Debug)]
 pub enum AcceptError {
@@ -298,7 +330,9 @@ pub struct DraftSeen {
 /// without one, a new draft is created, and the unique index
 /// `idx_one_scale_draft` refuses a second draft that a concurrent request
 /// created meanwhile. `Ok(false)` reports the lost race: nothing was written.
-/// A new zero drops a reference taken against the old one.
+/// A new zero drops a reference taken against the old one. Every write is
+/// also conditional on `unit` still being the fitted unit: a scale replaced
+/// meanwhile makes it a lost race (fourth review P2).
 ///
 /// # Errors
 /// Storage failures other than the refused second draft.
@@ -319,17 +353,23 @@ pub async fn write_draft(
             samples.as_object_mut().map(|o| o.remove("reference"));
         }
         let done = sqlx::query(
-            "UPDATE component_calibrations SET samples_json=?, updated_at=? WHERE calibration_id=? AND state='draft' AND samples_json=?",
+            "UPDATE component_calibrations SET samples_json=?1, updated_at=?2 WHERE calibration_id=?3 AND state='draft' AND samples_json=?4
+               AND unit=?5 AND coalesce((SELECT unit FROM component_units WHERE node_id=?6 AND component_id=?7),1)=?5",
         )
         .bind(samples.to_string())
         .bind(now)
         .bind(&seen.id)
         .bind(&seen.samples_json)
+        .bind(unit)
+        .bind(node)
+        .bind(component)
         .execute(pool)
         .await?;
         return Ok(done.rows_affected() == 1);
     }
-    let made = sqlx::query("INSERT INTO component_calibrations(calibration_id,node_id,component_id,kind,model,unit,source,state,samples_json,created_at,updated_at) VALUES(?,?,?,'scale_factor',?,?,?,'draft',?,?,?)")
+    let made = sqlx::query("INSERT INTO component_calibrations(calibration_id,node_id,component_id,kind,model,unit,source,state,samples_json,created_at,updated_at)
+         SELECT ?1,?2,?3,'scale_factor',?4,?5,?6,'draft',?7,?8,?8
+         WHERE coalesce((SELECT unit FROM component_units WHERE node_id=?2 AND component_id=?3),1)=?5")
         .bind(uuid::Uuid::now_v7().to_string())
         .bind(node)
         .bind(component)
@@ -338,11 +378,10 @@ pub async fn write_draft(
         .bind(if simulated { "simulated" } else { "real" })
         .bind(json!({ key: value }).to_string())
         .bind(now)
-        .bind(now)
         .execute(pool)
         .await;
     match made {
-        Ok(_) => Ok(true),
+        Ok(done) => Ok(done.rows_affected() == 1),
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Ok(false),
         Err(e) => Err(e),
     }

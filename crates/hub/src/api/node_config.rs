@@ -264,9 +264,13 @@ pub async fn put_interval(
 
 pub async fn put(
     State(state): State<ApiState>,
+    arrived: Option<axum::Extension<crate::control::command::Arrival>>,
     Path(id): Path<String>,
     Json(body): Json<serde_json::Value>,
 ) -> Response {
+    // When the request reached the Hub, stamped by the outermost layer (the
+    // router always adds it; without it, now).
+    let arrival = arrived.map_or_else(|| state.commander.arrival(), |a| a.0);
     // The safety-limit check runs against the *raw* body, before typing, so a
     // field a future contract version might add cannot slip past by not being
     // in the struct.
@@ -305,13 +309,12 @@ pub async fn put(
         return super::support::pump_not_released(&id);
     }
 
-    // The stop epoch when the person asked (review P0): a stop requested
-    // while this request waits for the lock overtakes it, and a pump
-    // permission from before that stop is not sent after it.
-    let epoch = state.commander.stop_epoch(&id);
     // Reserved and published under the Node's configuration lock (MOD-11).
     let _held = state.commander.config_lock(&id).await;
-    if typed.pump.enabled && state.commander.stop_epoch(&id) != epoch {
+    // A stop requested after this request arrived wins (review P0, P1): a
+    // pump permission that waited, at the lock or anywhere before it, is not
+    // sent after that stop.
+    if typed.pump.enabled && state.commander.stopped_since(&id, arrival) {
         return error(
             StatusCode::CONFLICT,
             "stopped_meanwhile",

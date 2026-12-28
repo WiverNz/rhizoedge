@@ -882,7 +882,9 @@ CREATE TABLE node_config_versions (
     created_at INTEGER NOT NULL,
     PRIMARY KEY (node_id, version)
 );
--- The refusal a Node reports is kept on the version it refused.
+-- The refusal a Node reports is kept on the version it refused, and a changed
+-- reason replaces the stored one. The Hub moves a version to `enqueued` only
+-- from `pending`, so a refusal that arrives while it publishes stands.
 CREATE TRIGGER nodes_config_rejected AFTER UPDATE OF status_json ON nodes
 WHEN json_extract(NEW.status_json, '$.config_rejected.config_version') IS NOT NULL
 BEGIN
@@ -890,7 +892,9 @@ BEGIN
     SET state = 'rejected', rejection = json_extract(NEW.status_json, '$.config_rejected.reason')
     WHERE node_id = NEW.node_id
       AND version = json_extract(NEW.status_json, '$.config_rejected.config_version')
-      AND state IN ('pending', 'enqueued');
+      AND (state IN ('pending', 'enqueued')
+           OR (state = 'rejected'
+               AND rejection IS NOT json_extract(NEW.status_json, '$.config_rejected.reason')));
 END;
 -- The version a Node reports it applied is `applied`, also after a refusal
 -- for now: the Node took it later.

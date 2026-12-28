@@ -199,7 +199,52 @@ pub enum Intent<'a> {
     /// Replaced, and the pending hardware change withdrawn: versions that
     /// carried it and the Node has not applied become `superseded` (a
     /// discarded plan).
-    Withdraw(&'a NodeConfig),
+    Withdraw(&'a NodeConfig, Option<PlanDiscard<'a>>),
+}
+
+/// A discarded hardware plan, written in the transaction that withdraws its
+/// change (fourth review P1): the plan wanted becomes `desired_json`, only
+/// over the revision the request read, and the sent version, payload, block,
+/// time and problem of the withdrawn plan are cleared.
+#[derive(Clone, Copy, Debug)]
+pub struct PlanDiscard<'a> {
+    /// The plan revision the discard read.
+    pub revision: i64,
+    /// The plan wanted after the discard (what the Node reports).
+    pub desired_json: &'a str,
+}
+
+/// Writes a discard into the plan and its history inside `tx`.
+async fn write_discard(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    node_id: &str,
+    discard: PlanDiscard<'_>,
+    version: Option<i64>,
+    at: i64,
+) -> Result<(), HubError> {
+    let done = sqlx::query("UPDATE node_component_plans SET revision=revision+1,desired_json=?,desired_at=?,sent_version=NULL,sent_json=NULL,sent_block_json=NULL,sent_at=NULL,problem=NULL WHERE node_id=? AND revision=?")
+        .bind(discard.desired_json)
+        .bind(at)
+        .bind(node_id)
+        .bind(discard.revision)
+        .execute(&mut **tx)
+        .await
+        .map_err(db_error)?;
+    if done.rows_affected() != 1 {
+        return Err(HubError::Conflict(format!(
+            "the plan of `{node_id}` changed meanwhile"
+        )));
+    }
+    sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,'discarded',?,?,?,NULL)")
+        .bind(node_id)
+        .bind(at)
+        .bind(discard.revision + 1)
+        .bind(version)
+        .bind(discard.desired_json)
+        .execute(&mut **tx)
+        .await
+        .map_err(db_error)?;
+    Ok(())
 }
 
 /// The hardware plan a configuration carries, recorded with its version in
@@ -209,6 +254,49 @@ pub struct PlanSent<'a> {
     pub revision: i64,
     /// What the Node can confirm of the plan, as `sent_json`.
     pub sent_json: &'a str,
+    /// The Hub-side in-service changes of the same plan, written in the same
+    /// transaction (fourth review P1): either the hardware change and these
+    /// marks are both stored, or neither, whatever the broker does after.
+    pub service: &'a [ServiceMark],
+}
+
+/// One Hub-side in-service change of a plan: a sensor taken out of service
+/// or put back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServiceMark {
+    /// The Component.
+    pub component_id: String,
+    /// In service after the change.
+    pub in_service: bool,
+}
+
+/// Writes in-service marks on `conn` (a transaction's connection).
+///
+/// # Errors
+/// Storage failures.
+pub async fn write_service(
+    conn: &mut sqlx::SqliteConnection,
+    node_id: &str,
+    marks: &[ServiceMark],
+    at: i64,
+) -> Result<(), sqlx::Error> {
+    for mark in marks {
+        if mark.in_service {
+            sqlx::query("DELETE FROM component_service WHERE node_id=? AND component_id=?")
+                .bind(node_id)
+                .bind(&mark.component_id)
+                .execute(&mut *conn)
+                .await?;
+        } else {
+            sqlx::query("INSERT OR IGNORE INTO component_service(node_id,component_id,since,source) VALUES(?,?,?,'plan')")
+                .bind(node_id)
+                .bind(&mark.component_id)
+                .bind(at)
+                .execute(&mut *conn)
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 fn db_error(e: sqlx::Error) -> HubError {
@@ -292,10 +380,14 @@ pub async fn commit(
     now: DateTime<Utc>,
 ) -> Result<(), HubError> {
     use sqlx::Row as _;
-    let withdraw = matches!(intent, Intent::Withdraw(_));
+    let withdraw = matches!(intent, Intent::Withdraw(..));
+    let discard = match intent {
+        Intent::Withdraw(_, d) => d,
+        _ => None,
+    };
     let intent = match intent {
         Intent::Keep => None,
-        Intent::Set(c) | Intent::Withdraw(c) => Some(c),
+        Intent::Set(c) | Intent::Withdraw(c, _) => Some(c),
     };
     if config.pump.enabled && !commander.pump_released(node_id) {
         return Err(HubError::PumpNotReleased(node_id.to_owned()));
@@ -353,7 +445,8 @@ pub async fn commit(
     .execute(&mut *tx)
     .await
     .map_err(db_error)?;
-    sqlx::query("INSERT INTO node_config_versions(node_id,version,payload_json,peripherals,kind,state,plan_revision,created_at) VALUES(?,?,?,?,?,'pending',?,?)")
+    // The first retry comes one delay after the commit, not at the next pass.
+    sqlx::query("INSERT INTO node_config_versions(node_id,version,payload_json,peripherals,kind,state,plan_revision,created_at,next_attempt_at) VALUES(?,?,?,?,?,'pending',?,?,?+?)")
         .bind(node_id)
         .bind(version)
         .bind(&data)
@@ -361,6 +454,8 @@ pub async fn commit(
         .bind(kind.as_str())
         .bind(plan.as_ref().map(|p| p.revision))
         .bind(at)
+        .bind(at)
+        .bind(super::lifecycle::retry_delay(0))
         .execute(&mut *tx)
         .await
         .map_err(db_error)?;
@@ -407,6 +502,12 @@ pub async fn commit(
             .execute(&mut *tx)
             .await
             .map_err(db_error)?;
+        write_service(&mut tx, node_id, plan.service, at)
+            .await
+            .map_err(db_error)?;
+    }
+    if let Some(discard) = discard {
+        write_discard(&mut tx, node_id, discard, Some(version), at).await?;
     }
     tx.commit().await.map_err(db_error)?;
 
@@ -454,7 +555,7 @@ pub async fn commit(
 /// for word. A version the Node refused meanwhile stays `rejected`.
 async fn mark_enqueued(commander: &Commander, node_id: &str, version: i64) {
     let marked = sqlx::query(
-        "UPDATE node_config_versions SET state='enqueued' WHERE node_id=? AND version=? AND state IN ('pending','rejected')",
+        "UPDATE node_config_versions SET state='enqueued' WHERE node_id=? AND version=? AND state='pending'",
     )
     .bind(node_id)
     .bind(version)
@@ -758,20 +859,24 @@ fn pending_block(row: &sqlx::sqlite::SqliteRow, intent: &NodeConfig) -> Option<P
         .flatten()
 }
 
-/// Withdraws a hardware change that has not reached the Node (a discarded
-/// plan, review P1), in one transaction: a new version without the change
-/// replaces the retained message on the broker, so neither a reconnecting
-/// Node nor a restoration can take the withdrawn one, and every version that
-/// carried it is marked `superseded`. Nothing happens when no change is
-/// pending. A Node that already took the change from the broker keeps it;
-/// the plan then shows what the Node reports.
+/// Discards a hardware plan (fourth review P1) as one operation under the
+/// Node's configuration lock and in one transaction: the plan wanted becomes
+/// `discard.desired_json` only over the revision the request read (a plan
+/// saved or sent meanwhile makes this a conflict, so an older discard never
+/// withdraws a newer plan), the withdrawn plan's sent metadata is cleared,
+/// and, when a hardware change has not reached the Node, a new version
+/// without it replaces the retained message and every version that carried
+/// it is marked `superseded`. A Node that already took the change from the
+/// broker keeps it; the plan then shows what the Node reports.
 ///
 /// # Errors
-/// Storage failures; a broker refusal leaves the withdrawing version
-/// `pending` for the retry and the next connection.
-pub async fn discard_pending_hardware(
+/// [`HubError::Conflict`] when the plan changed meanwhile; storage failures.
+/// A broker refusal leaves the withdrawing version `pending` for the retry
+/// and the next connection.
+pub async fn discard_plan(
     commander: &Commander,
     node_id: &str,
+    discard: PlanDiscard<'_>,
     now: DateTime<Utc>,
 ) -> Result<Option<u32>, HubError> {
     use sqlx::Row as _;
@@ -785,6 +890,9 @@ pub async fn discard_pending_hardware(
                 .unwrap_or(0)
         });
     if !pending {
+        let mut tx = commander.db().pool().begin().await.map_err(db_error)?;
+        write_discard(&mut tx, node_id, discard, None, now.timestamp_millis()).await?;
+        tx.commit().await.map_err(db_error)?;
         return Ok(None);
     }
     let version = next_version(commander.db(), node_id).await?;
@@ -797,7 +905,7 @@ pub async fn discard_pending_hardware(
         node_id,
         &config,
         Kind::Change,
-        Intent::Withdraw(&config),
+        Intent::Withdraw(&config, Some(discard)),
         None,
         now,
     )
@@ -902,7 +1010,7 @@ async fn resend_newest(
     match why {
         Resend::Restore => {
             if let Err(reason) =
-                lifecycle::restorable(newest, applied, commander.pump_released(node_id))
+                lifecycle::restorable(newest, applied, commander.pump_released(node_id), attempts)
             {
                 tracing::warn!(node_id = %node_id, version, reason, "configuration not restored");
                 return Ok(false);
@@ -914,14 +1022,28 @@ async fn resend_newest(
             {
                 return Ok(false);
             }
-            // Counted before the try, so a crash during it is a try too.
-            sqlx::query("UPDATE node_config_versions SET attempts=attempts+1,next_attempt_at=? WHERE node_id=? AND version=?")
-                .bind(now + lifecycle::retry_delay(attempts))
-                .bind(node_id)
-                .bind(version)
-                .execute(commander.db().pool())
-                .await
-                .map_err(db_error)?;
+        }
+    }
+    // A try of an unconfirmed version claims it first (review P1): from the
+    // state and count read here to `pending`, counted before the try (a
+    // crash during it is a try too), so a refusal that arrives meanwhile is
+    // not overwritten: `mark_enqueued` moves only `pending`. A connection is
+    // a try as well, so reconnecting does not get around the budget. Putting
+    // back a version the Node applied is no try and changes nothing.
+    if lifecycle::is_attempt(newest, applied) {
+        let claimed = sqlx::query("UPDATE node_config_versions SET state='pending',attempts=attempts+1,next_attempt_at=? WHERE node_id=? AND version=? AND state=? AND attempts=?")
+            .bind(now + lifecycle::retry_delay(attempts + 1))
+            .bind(node_id)
+            .bind(version)
+            .bind(newest.state.as_str())
+            .bind(attempts)
+            .execute(commander.db().pool())
+            .await
+            .map_err(db_error)?;
+        if claimed.rows_affected() != 1 {
+            // Changed since it was read (the Node reported, another try):
+            // the next pass decides on what is there then.
+            return Ok(false);
         }
     }
     let (node, payload) = envelope(node_id, &config)?;
@@ -949,7 +1071,12 @@ async fn resend_newest(
 /// Storage failures; a failed publish is logged and left for the next
 /// connection or the retry.
 pub async fn restore_retained(commander: &Commander) -> Result<usize, HubError> {
-    each_node(commander, Resend::Restore, 0).await
+    each_node(
+        commander,
+        Resend::Restore,
+        commander.now().timestamp_millis(),
+    )
+    .await
 }
 
 /// One pass of the bounded retry (MOD-11): a newest version that could not

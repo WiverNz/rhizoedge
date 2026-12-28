@@ -293,9 +293,13 @@ async fn series(
     state: &ApiState,
     node: &str,
     component: &str,
+    fitted: scale::UnitNow,
 ) -> Result<Result<(f64, f64, usize, i64), Response>, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
-    let raws = scale::raws(state.db.pool(), node, component, now - WINDOW_MS, 30).await?;
+    // Only readings of the unit fitted now (fourth review P2): never one
+    // from before a replacement inside the window.
+    let from = (now - WINDOW_MS).max(fitted.replaced_at.unwrap_or(i64::MIN));
+    let raws = scale::raws(state.db.pool(), node, component, from, 30).await?;
     if raws.iter().any(scale::Raw::saturated) {
         return Ok(Err(error(
             StatusCode::CONFLICT,
@@ -320,13 +324,14 @@ async fn series(
 async fn save_draft(
     state: &ApiState,
     (node, component): (&str, &str),
+    fitted: scale::UnitNow,
     seen: Option<&scale::DraftSeen>,
     key: &str,
     value: Value,
     model: (&str, bool),
 ) -> Result<bool, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
-    let unit = scale::unit(state.db.pool(), node, component).await?;
+    let unit = fitted.unit;
     scale::write_draft(
         state.db.pool(),
         (node, component, unit),
@@ -366,12 +371,17 @@ pub async fn zero(
     let Ok(Some((module, simulated))) = model(&state, &node, &component).await else {
         return gone();
     };
+    // The unit fitted now, read first (fourth review P2): samples and the
+    // write belong to it.
+    let Ok(fitted) = scale::unit_now(state.db.pool(), &node, &component).await else {
+        return storage_error();
+    };
     // The draft as this request found it: the write goes only over it.
     let found = match seen(&state, &node, &component).await {
         Ok(f) => f,
         Err(_) => return storage_error(),
     };
-    let (mean, sd, n, at) = match series(&state, &node, &component).await {
+    let (mean, sd, n, at) = match series(&state, &node, &component, fitted).await {
         Ok(Ok(v)) => v,
         Ok(Err(r)) => return r,
         Err(_) => return storage_error(),
@@ -379,6 +389,7 @@ pub async fn zero(
     match save_draft(
         &state,
         (&node, &component),
+        fitted,
         found.as_ref().map(|(_, d)| d),
         "zero",
         json!({"mean": mean, "sd": sd, "n": n, "at": at}),
@@ -422,6 +433,9 @@ pub async fn reference(
         Ok(_) => {}
         Err(_) => return storage_error(),
     }
+    let Ok(fitted) = scale::unit_now(state.db.pool(), &node, &component).await else {
+        return storage_error();
+    };
     // The zero checked here is the zero the reference is written beside: the
     // draft read now is the one the write must still find (review P2).
     let found = match seen(&state, &node, &component).await {
@@ -435,7 +449,7 @@ pub async fn reference(
         }
         Err(_) => return storage_error(),
     };
-    let (mean, sd, n, at) = match series(&state, &node, &component).await {
+    let (mean, sd, n, at) = match series(&state, &node, &component, fitted).await {
         Ok(Ok(v)) => v,
         Ok(Err(r)) => return r,
         Err(_) => return storage_error(),
@@ -443,6 +457,7 @@ pub async fn reference(
     match save_draft(
         &state,
         (&node, &component),
+        fitted,
         Some(&found),
         "reference",
         json!({"mean": mean, "sd": sd, "n": n, "at": at, "grams": body.grams}),

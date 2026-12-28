@@ -86,8 +86,16 @@ checks, a power cut during a flash write, and updates (M13-028).
   deep sleep (the status always reports `always_on`), and history replay.
   Readings taken while the broker is unreachable are kept in the shared
   telemetry ring.
-- **One executor:** a dose (at most 20 s) and a flash write block it; the radio
-  keeps its association, and the keep-alive tolerates the pause.
+- **One executor:** a flash write blocks it; the radio keeps its association,
+  and the keep-alive tolerates the pause. A dose does not block it (2026-12-28):
+  the run is the shared `pump_run::Drive` state machine, stepped with async
+  waits at most 10 ms apart while the MQTT session is read alongside
+  (`node-app` `stepped`). A configuration that disables the pump disarms on
+  receipt, as on ESP32, and the next step stops the pump. While a run is open
+  only the run feeds the watchdog, with the 500 ms run guard; a stalled or
+  failed read never delays a step; a dose dropped before its end stops the
+  output and stays in flight until recovery. Not yet measured on hardware: the
+  time from a stop's arrival to the last forward pulse.
 
 If accepted, it adds a second firmware family next to ADR-007's ESP-IDF image.
 It changes no wire format, no Hub behavior and no shared crate.

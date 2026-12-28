@@ -134,10 +134,20 @@ pub struct Commander {
     /// publishing it (MOD-11), so two changes never share a version and a
     /// later one is never overtaken by an earlier one on the broker.
     config_locks: ConfigLocks,
+    /// The Hub-wide stop sequence: raised by every stop request. A request
+    /// reads it when it arrives ([`Self::arrival`]).
+    stop_sequence: Arc<std::sync::atomic::AtomicU64>,
 }
 
-/// Per Node: its configuration lock, how many stops wait for it, and its
-/// stop epoch (incremented by every stop request).
+/// Where the stop sequence stood when a request reached the Hub, stamped by
+/// the outermost layer before any other work (review P1): a stop requested
+/// after this point is newer than the request, whatever the request waited
+/// for in between.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Arrival(pub u64);
+
+/// Per Node: its configuration lock, how many stops wait for it, and the
+/// stop sequence value of its last stop request.
 type ConfigEntry = (
     Arc<tokio::sync::Mutex<()>>,
     Arc<std::sync::atomic::AtomicUsize>,
@@ -179,6 +189,7 @@ impl Commander {
             pump_nodes: Arc::new([]),
             ingest: None,
             config_locks: ConfigLocks::default(),
+            stop_sequence: Arc::default(),
         }
     }
 
@@ -208,26 +219,38 @@ impl Commander {
     }
 
     /// The configuration lock for a stop: ahead of every ordinary change
-    /// that has not taken the lock yet. Starts a new stop epoch first, so a
-    /// pump permission requested before this stop and still waiting is
-    /// refused when it gets the lock ([`Self::stop_epoch`]). Safe to cancel:
-    /// a dropped wait no longer counts as a waiting stop.
+    /// that has not taken the lock yet. Records the stop first, so a pump
+    /// permission whose request arrived before this stop is refused
+    /// ([`Self::stopped_since`]). Safe to cancel: a dropped wait no longer
+    /// counts as a waiting stop.
     pub async fn stop_lock(&self, node_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
-        let (lock, stops, epoch) = self.config_entry(node_id);
-        epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let (lock, stops, last) = self.config_entry(node_id);
+        let now = self
+            .stop_sequence
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            + 1;
+        last.fetch_max(now, std::sync::atomic::Ordering::SeqCst);
         let _waiting = Waiting::new(stops);
         lock.lock_owned().await
     }
 
-    /// The Node's stop epoch: how many stops were requested for it since the
-    /// Hub started. A pump permission reads it when the person asks and again
-    /// under the lock; a difference means a stop came in between, and the
-    /// permission is refused (review P0): the person's latest action wins.
+    /// Where the stop sequence stands now: what a request carries from its
+    /// arrival.
     #[must_use]
-    pub fn stop_epoch(&self, node_id: &str) -> u64 {
+    pub fn arrival(&self) -> Arrival {
+        Arrival(self.stop_sequence.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
+    /// Whether a stop for this Node was requested after `arrival`. A pump
+    /// permission asks under the lock; if so it is refused (review P0, P1):
+    /// the person's latest action wins, however long the permission's
+    /// request waited before.
+    #[must_use]
+    pub fn stopped_since(&self, node_id: &str, arrival: Arrival) -> bool {
         self.config_entry(node_id)
             .2
             .load(std::sync::atomic::Ordering::SeqCst)
+            > arrival.0
     }
 
     /// Lets Node cameras upload pictures (PRD 200). Without it every capture
