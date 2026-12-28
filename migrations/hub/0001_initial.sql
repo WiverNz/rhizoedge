@@ -503,7 +503,10 @@ CREATE TABLE node_component_plans (
     applied_json TEXT,
     applied_at INTEGER,
     previous_json TEXT,
-    problem TEXT
+    problem TEXT,
+    -- The peripherals block the sent plan expects to see applied (MOD-11),
+    -- kept with the plan so its confirmation never depends on bounded history.
+    sent_block_json TEXT CHECK (sent_block_json IS NULL OR json_type(sent_block_json) = 'object')
 );
 -- Photos of plants waiting to reach the Cloud, one row per photo (PRD 132).
 -- `action` is what the Cloud must do next: an upload of the version `sha256`,
@@ -852,14 +855,18 @@ CREATE TABLE node_config_history (
 );
 CREATE INDEX idx_node_config_history ON node_config_history(node_id, id);
 -- Every configuration version the Hub committed for a Node, with its exact
--- payload (MOD-11): a version names one payload, never another. `state` is
--- `pending` (committed, not yet handed to the MQTT client), `enqueued` (the
--- client queue took it; no broker acknowledgement is tracked) or `rejected`
--- (the Node refused it, `rejection` its reason, kept also after the Node
--- reports later versions). Applied is the Node's own report
--- (`nodes.applied_config_version`). `kind` is `change` (a partial change
--- from the stored intent), `full` (a person's complete configuration) or
--- `stop` (the minimal pump-off message); `plan_revision` the hardware plan
+-- payload (MOD-11): a version names one payload, never another. Its `state`
+-- follows the lifecycle of `crates/hub/src/control/lifecycle.rs`:
+--   pending    committed, not yet handed to the MQTT client
+--   enqueued   the client queue took it (no broker acknowledgement is tracked)
+--   applied    the Node reported it applied this version (trigger below)
+--   rejected   the Node refused it; `rejection` is its reason (trigger below)
+--   superseded withdrawn by the Hub before the Node applied it (a discarded
+--              hardware plan); never published again
+-- `attempts` and `next_attempt_at` drive the bounded retry of a version that
+-- could not be enqueued or was refused for now. `kind` is `change` (a partial
+-- change from the stored intent), `full` (a person's complete configuration)
+-- or `stop` (the minimal pump-off message); `plan_revision` the hardware plan
 -- whose block it introduced.
 CREATE TABLE node_config_versions (
     node_id TEXT NOT NULL,
@@ -867,9 +874,11 @@ CREATE TABLE node_config_versions (
     payload_json TEXT NOT NULL CHECK (json_type(payload_json) = 'object'),
     peripherals INTEGER NOT NULL CHECK (peripherals IN (0, 1)),
     kind TEXT NOT NULL CHECK (kind IN ('change', 'full', 'stop')),
-    state TEXT NOT NULL CHECK (state IN ('pending', 'enqueued', 'rejected')),
+    state TEXT NOT NULL CHECK (state IN ('pending', 'enqueued', 'applied', 'rejected', 'superseded')),
     rejection TEXT,
     plan_revision INTEGER,
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    next_attempt_at INTEGER,
     created_at INTEGER NOT NULL,
     PRIMARY KEY (node_id, version)
 );
@@ -880,7 +889,16 @@ BEGIN
     UPDATE node_config_versions
     SET state = 'rejected', rejection = json_extract(NEW.status_json, '$.config_rejected.reason')
     WHERE node_id = NEW.node_id
-      AND version = json_extract(NEW.status_json, '$.config_rejected.config_version');
+      AND version = json_extract(NEW.status_json, '$.config_rejected.config_version')
+      AND state IN ('pending', 'enqueued');
+END;
+-- The version a Node reports it applied is `applied`, also after a refusal
+-- for now: the Node took it later.
+CREATE TRIGGER nodes_config_applied AFTER UPDATE OF applied_config_version ON nodes
+WHEN NEW.applied_config_version IS NOT NULL
+BEGIN
+    UPDATE node_config_versions SET state = 'applied', rejection = NULL
+    WHERE node_id = NEW.node_id AND version = NEW.applied_config_version AND state <> 'applied';
 END;
 -- A Node that applied a version carrying a peripherals block has that block.
 CREATE TRIGGER nodes_peripherals_confirmed AFTER UPDATE OF applied_config_version ON nodes
@@ -924,6 +942,10 @@ CREATE TABLE component_calibrations (
     updated_at INTEGER NOT NULL
 );
 CREATE INDEX idx_component_calibrations ON component_calibrations(node_id, component_id, created_at);
+-- One draft scale calibration per physical unit: two requests that both find
+-- none cannot both create one.
+CREATE UNIQUE INDEX idx_one_scale_draft ON component_calibrations(node_id, component_id, unit)
+WHERE kind = 'scale_factor' AND state = 'draft';
 -- Which physical piece a Component is: the number goes up at each replacement.
 CREATE TABLE component_units (
     node_id TEXT NOT NULL,

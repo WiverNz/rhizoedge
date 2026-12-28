@@ -12,24 +12,25 @@ this file.
 
 ## Status
 
-Revised again after the follow-up review of 2026-12-28. "Done" means the audit item's
+Revised after the third review of 2026-12-28 (of `bc397c3`). "Done" means the audit item's
 acceptance criteria are met, "Pilot" that one representative slice meets them, "Partly" that
-criteria remain open (listed in the item's section and under "Next"). Count: 4 done, 2 pilots,
-12 partly.
+criteria remain open (listed in the item's section and under "Next"). Count, from the table
+below: 5 done, 2 pilots, 11 partly. (The previous count said 4 done and 12 partly; the table
+then had 3 done and 13 partly.)
 
 | ID | Priority | State | Summary |
 | --- | --- | --- | --- |
 | MOD-01 | P0 | Done | Explicit, exhaustive control role per measurement kind |
-| MOD-02 | P0 | Partly | Driver key in plan checks and the form; no browser test of a changed row |
-| MOD-03 | P1 | Partly | Previewed-draft acceptance; draft edits revision-aware, their race not tested |
-| MOD-04 | P1 | Partly | Matrix extended; no queue-saturation or Hub-plus-simulator dose test yet |
+| MOD-02 | P0 | Done | Driver key in plan checks and the form; browser test of a changed model (found and fixed a wrong module match) |
+| MOD-03 | P1 | Done | Previewed-draft acceptance; one draft per unit (unique index), every draft write over the draft read, races tested |
+| MOD-04 | P1 | Partly | Matrix, saturated-queue and Hub-plus-simulator dose tests; a crash of a separate Hub process is simulated in-process |
 | MOD-05 | P1 | Done | Measurement metadata and generic UI |
 | MOD-06 | P1 | Partly | Load cells and calculator profiles from the Hub; energy profile CHECK remains |
 | MOD-07 | P1 | Partly | Registry parity; blocks fitted to features, plan confirmation by content |
 | MOD-08 | P1 | Pilot | Scale routes feature-owned; exposure matrix for all routes |
 | MOD-09 | P1 | Pilot | Seven feature catalogs; shared prefixes remain in the language files |
 | MOD-10 | P1 | Partly | SHT45, VEML7700, HUSB238 as rows; INA260 and SEN0641 remain |
-| MOD-11 | P1 | Partly | Versioned lifecycle; no broker acknowledgement, RP2350 stop latency open |
+| MOD-11 | P1 | Partly | Lifecycle rules in `control/lifecycle.rs`, stop epoch, supersession, bounded retry; RP2350 stop latency open |
 | MOD-12 | P1 | Partly | Shared preview incl. gauges; gauge parameters not modelled |
 | MOD-13 | P1 | Partly | Domain scale math, `components/` split; no typed hardware service layer |
 | MOD-14 | P1 | Done | Decision recorded; migration strategy applies from the first external release |
@@ -37,6 +38,34 @@ criteria remain open (listed in the item's section and under "Next"). Count: 4 d
 | MOD-16 | P1 | Partly | Rule declaration, power rules in their module; other rules central |
 | MOD-17 | P2 | Partly | Channel registry for routing and tests; workers and settings per channel |
 | MOD-18 | P2 | Partly | Scenario split, board and reference checks, change impact; CI and walkthroughs open |
+
+## Third review of 2026-12-28
+
+A review of `bc397c3`. Each finding was checked against the code; all were real.
+
+| Finding | Fix | Tests |
+| --- | --- | --- |
+| P0 A queued pump permission overtakes a stop | Per-Node stop epoch (`Commander::stop_epoch`), raised when a stop is requested. A full `PUT` reads it before waiting for the lock; a pump permission whose epoch changed meanwhile is refused with 409 `stopped_meanwhile`. Only a request sent after the stop can enable the pump again | `a_stop_invalidates_a_queued_pump_permission` (last retained message is the stop; a fresh request then enables) |
+| P1 A cancelled stop blocks changes forever | The waiting count is an RAII guard (`Waiting`), released on drop: timeout, cancellation, early return | `a_cancelled_stop_does_not_block_changes` |
+| P1 A discarded plan can be restored | `discard_pending_hardware`: under the lock, one transaction commits a new version without the block (`Intent::Withdraw`), marks every unapplied version that carried it `superseded`, and replaces the retained message. `lifecycle::restorable` never restores `superseded` | `a_discarded_change_is_superseded_and_not_restored` |
+| P1 Confirmation from missing evidence after pruning | The block a plan expects is stored with it (`node_component_plans.sent_block_json`); pruning keeps versions a plan, the confirmation or the applied version refer to; a plan with no evidence is never confirmed (the `(None, _) => true` fallback is gone) | `versions_an_open_plan_needs_survive_pruning` |
+| P1 A Node ahead taken as pump confirmation | `lifecycle::restorable`: a pump permission is restored only when the Node reports exactly that version; a Node ahead of the newest version gets nothing restored | `a_node_ahead_does_not_confirm_an_older_pump_permission`, lifecycle unit tests |
+| P1 No retry for refusals for now and failed enqueues | `retry_pending`, every 30 s (supervised task `config_retry`): the newest version, if `pending` or refused for now and without pump permission, after 1, 2, 4 ... 60 min, at most 8 tries, counted on the version (`attempts`, `next_attempt_at`). Trigger `nodes_config_applied` sets `applied` and clears a refusal once the Node applies the version | `refusals_for_now_and_failed_enqueues_are_retried` |
+| P2 Concurrent first calibration drafts | Unique index `idx_one_scale_draft` (one draft per Node, Component, unit); `scale::write_draft` writes only over the draft the request read at its start (zero and reference carry it through the measurement) and reports a lost race as 409 | `draft_writes_lose_races_visibly` (deterministic, no sleeps) |
+| Broker test could skip an unwanted message | The reopen test collects every message for 3 s and inspects them together | `a_new_hub_process_restores_committed_configuration_on_connect` |
+| No saturated-queue reconnect test | Test fills the client queue before the loop runs, then proves the subscription with a Node message arriving | `a_full_client_queue_does_not_stop_resubscription` |
+| No Hub plus simulator dose test | Simulator hook `hold_dose_open_for_test` (test-hooks only, moves no pump): a hardware change during the dose is refused (`watering`), the stop is applied, the next change brings the hardware change and it is confirmed | `a_stop_during_a_dose_is_applied_and_the_hardware_change_follows` |
+| RP2350 stop latency | Not changed: needs a run-loop change on RP2350 and a hardware check of stop latency; the run stays bounded by the firmware run limit | - |
+| Progress counts wrong | Corrected above | - |
+
+The lifecycle rules (which version is restored, which retried) now live in one module,
+`crates/hub/src/control/lifecycle.rs`, with their own tests, instead of conditions spread over
+the restore code. `restore_retained` and `retry_pending` share one path (`resend_newest`).
+
+MOD-02 browser test (`windows_gauges.py`, step 6): changing gauge-0's model in the plan editor
+shows the new model's fields before saving. It found a real fault: the editor took the first
+module entry matching the model *or* its driver, so the Babysitter got the bare BQ27441 chip's
+fields (no charge current). The exact model now wins; the driver is the fallback.
 
 ## Follow-up review of 2026-12-28
 
@@ -534,6 +563,8 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 | 2026-12-28 | MOD-10 step 2 | node-app tests and clippy, `check.py standard` | all passed; 11 ok incl. both firmware images |
 | 2026-12-28 | MOD-09 step 2 | merged catalogs equal `HEAD`, UI tests 70, `check.py standard` | 12 ok |
 | 2026-12-28 | MOD-09 to MOD-16 step 2 | `python scripts/check.py full` | 47 ok, docscheck failed on three audit links to the moved `components.rs`; links repointed (`components/mod.rs`, `components/checks.rs`, stale line anchors dropped), docscheck then OK |
+| 2026-12-28 | Third review fixes | Hub, storage and simulator nextest 1214, clippy `-D warnings` clean, broker suite `irrigation` in WSL with `RHIZO_REQUIRE_BROKER=1`, `windows_gauges.py`, docscheck, `check.py standard` | all passed; broker 12 passed; gauges e2e passed incl. the model-change step; standard 15 ok |
+| 2026-12-28 | Third review fixes | bench backup `hub.sqlite.20261228T010820Z.bak`, rehearsal (`node_component_plans` +1, `node_config_versions` +2 columns, index `idx_one_scale_draft`, trigger `nodes_config_applied`; 169,458 rows unchanged), apply (169,465 unchanged), deploy | all images `ok`; Hub healthy, API 200 through the dashboard, no new warnings |
 | 2026-12-28 | Follow-up review fixes | Hub nextest 592, `check.py standard`, broker suite `irrigation` in WSL with `RHIZO_REQUIRE_BROKER=1` | all passed; standard 5 ok; broker 10 passed |
 | 2026-12-28 | Follow-up review fixes | bench backup `hub.sqlite.20261228T002810Z.bak`, rehearsal (`node_config_versions` +2 columns, trigger `nodes_config_rejected`; 167,775 rows unchanged), apply, deploy | all images `ok` |
 | 2026-12-28 | Review fixes | Hub nextest, Node App, simulator, storage, `check.py standard`, broker suite `irrigation` in WSL with `RHIZO_REQUIRE_BROKER=1` | all passed; standard 16 ok; broker 9 passed |
@@ -544,10 +575,10 @@ writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
 
 1. RP2350: act on a disabling configuration during a run (as `ARMING.received` does on
    ESP32), with a hardware check of stop latency.
-2. MOD-04: a deterministic Hub plus simulator test with a dose held open, and a reconnect
-   with a saturated client queue.
-3. MOD-02, MOD-12: browser test of changing a Component's model; simulator gauge parameters.
+2. MOD-04: a crash test with a separate Hub process (now simulated in-process).
+3. MOD-12: simulator gauge parameters.
 4. MOD-13: a typed hardware service behind `api/components/`.
-5. MOD-10, MOD-06, MOD-15 to MOD-18 as listed in their sections.
+5. MOD-10 (INA260, SEN0641), MOD-06 (energy CHECK, guarded by a parity test), MOD-15 to
+   MOD-18 as listed in their sections.
 
 Not run: hardware, flashing, physical verification.

@@ -314,43 +314,48 @@ async fn series(
     })
 }
 
+/// Writes one step over the draft the request read at its start
+/// ([`scale::write_draft`]); `Ok(false)` when another request changed or
+/// created the draft meanwhile.
 async fn save_draft(
     state: &ApiState,
-    node: &str,
-    component: &str,
+    (node, component): (&str, &str),
+    seen: Option<&scale::DraftSeen>,
     key: &str,
     value: Value,
-    (module, simulated): (&str, bool),
+    model: (&str, bool),
 ) -> Result<bool, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
     let unit = scale::unit(state.db.pool(), node, component).await?;
-    if let Some((id, mut samples, raw)) = draft(state, node, component).await? {
-        samples[key] = value;
-        if key == "zero" {
-            // A new zero invalidates a reference taken against the old one.
-            samples.as_object_mut().map(|o| o.remove("reference"));
-        }
-        // Only over the series read here, and never over a calibration
-        // accepted meanwhile (review P2): a lost race is reported, not lost.
-        let done = sqlx::query(
-            "UPDATE component_calibrations SET samples_json=?, updated_at=? WHERE calibration_id=? AND state='draft' AND samples_json=?",
-        )
-        .bind(samples.to_string())
-        .bind(now)
-        .bind(id)
-        .bind(raw)
-        .execute(state.db.pool())
-        .await?;
-        if done.rows_affected() != 1 {
-            return Ok(false);
-        }
-    } else {
-        sqlx::query("INSERT INTO component_calibrations(calibration_id,node_id,component_id,kind,model,unit,source,state,samples_json,created_at,updated_at) VALUES(?,?,?,'scale_factor',?,?,?,'draft',?,?,?)")
-            .bind(uuid::Uuid::now_v7().to_string()).bind(node).bind(component).bind(module).bind(unit)
-            .bind(if simulated { "simulated" } else { "real" }).bind(json!({ key: value }).to_string()).bind(now).bind(now)
-            .execute(state.db.pool()).await?;
-    }
-    Ok(true)
+    scale::write_draft(
+        state.db.pool(),
+        (node, component, unit),
+        seen,
+        key,
+        value,
+        model,
+        now,
+    )
+    .await
+}
+
+/// The draft of the current unit as a request first reads it.
+async fn seen(
+    state: &ApiState,
+    node: &str,
+    component: &str,
+) -> Result<Option<(Value, scale::DraftSeen)>, sqlx::Error> {
+    Ok(draft(state, node, component)
+        .await?
+        .map(|(id, samples, raw)| {
+            (
+                samples,
+                scale::DraftSeen {
+                    id,
+                    samples_json: raw,
+                },
+            )
+        }))
 }
 
 /// `POST /zero`: the empty platform.
@@ -361,6 +366,11 @@ pub async fn zero(
     let Ok(Some((module, simulated))) = model(&state, &node, &component).await else {
         return gone();
     };
+    // The draft as this request found it: the write goes only over it.
+    let found = match seen(&state, &node, &component).await {
+        Ok(f) => f,
+        Err(_) => return storage_error(),
+    };
     let (mean, sd, n, at) = match series(&state, &node, &component).await {
         Ok(Ok(v)) => v,
         Ok(Err(r)) => return r,
@@ -368,8 +378,8 @@ pub async fn zero(
     };
     match save_draft(
         &state,
-        &node,
-        &component,
+        (&node, &component),
+        found.as_ref().map(|(_, d)| d),
         "zero",
         json!({"mean": mean, "sd": sd, "n": n, "at": at}),
         (&module, simulated),
@@ -412,8 +422,10 @@ pub async fn reference(
         Ok(_) => {}
         Err(_) => return storage_error(),
     }
-    match draft(&state, &node, &component).await {
-        Ok(Some((_, d, _))) if d["zero"].is_object() => {}
+    // The zero checked here is the zero the reference is written beside: the
+    // draft read now is the one the write must still find (review P2).
+    let found = match seen(&state, &node, &component).await {
+        Ok(Some((d, seen))) if d["zero"].is_object() => seen,
         Ok(_) => {
             return error(
                 StatusCode::CONFLICT,
@@ -422,7 +434,7 @@ pub async fn reference(
             );
         }
         Err(_) => return storage_error(),
-    }
+    };
     let (mean, sd, n, at) = match series(&state, &node, &component).await {
         Ok(Ok(v)) => v,
         Ok(Err(r)) => return r,
@@ -430,8 +442,8 @@ pub async fn reference(
     };
     match save_draft(
         &state,
-        &node,
-        &component,
+        (&node, &component),
+        Some(&found),
         "reference",
         json!({"mean": mean, "sd": sd, "n": n, "at": at, "grams": body.grams}),
         (&module, simulated),

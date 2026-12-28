@@ -282,6 +282,72 @@ impl From<sqlx::Error> for AcceptError {
     }
 }
 
+/// The draft calibration a request read when it started: its id and stored
+/// series, which a later write must still find.
+#[derive(Clone, Debug)]
+pub struct DraftSeen {
+    /// The draft's id.
+    pub id: String,
+    /// Its `samples_json` as read.
+    pub samples_json: String,
+}
+
+/// Writes one step (`zero` or `reference`) of a scale's draft calibration,
+/// only over the draft the request saw (review P2). With a draft seen, the
+/// write happens only if that draft is still a draft with the same series;
+/// without one, a new draft is created, and the unique index
+/// `idx_one_scale_draft` refuses a second draft that a concurrent request
+/// created meanwhile. `Ok(false)` reports the lost race: nothing was written.
+/// A new zero drops a reference taken against the old one.
+///
+/// # Errors
+/// Storage failures other than the refused second draft.
+#[allow(clippy::too_many_arguments)] // one per column of the draft
+pub async fn write_draft(
+    pool: &SqlitePool,
+    (node, component, unit): (&str, &str, i64),
+    seen: Option<&DraftSeen>,
+    key: &str,
+    value: Value,
+    (module, simulated): (&str, bool),
+    now: i64,
+) -> sqlx::Result<bool> {
+    if let Some(seen) = seen {
+        let mut samples: Value = serde_json::from_str(&seen.samples_json).unwrap_or_default();
+        samples[key] = value;
+        if key == "zero" {
+            samples.as_object_mut().map(|o| o.remove("reference"));
+        }
+        let done = sqlx::query(
+            "UPDATE component_calibrations SET samples_json=?, updated_at=? WHERE calibration_id=? AND state='draft' AND samples_json=?",
+        )
+        .bind(samples.to_string())
+        .bind(now)
+        .bind(&seen.id)
+        .bind(&seen.samples_json)
+        .execute(pool)
+        .await?;
+        return Ok(done.rows_affected() == 1);
+    }
+    let made = sqlx::query("INSERT INTO component_calibrations(calibration_id,node_id,component_id,kind,model,unit,source,state,samples_json,created_at,updated_at) VALUES(?,?,?,'scale_factor',?,?,?,'draft',?,?,?)")
+        .bind(uuid::Uuid::now_v7().to_string())
+        .bind(node)
+        .bind(component)
+        .bind(module)
+        .bind(unit)
+        .bind(if simulated { "simulated" } else { "real" })
+        .bind(json!({ key: value }).to_string())
+        .bind(now)
+        .bind(now)
+        .execute(pool)
+        .await;
+    match made {
+        Ok(_) => Ok(true),
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 /// The revision of a draft series: a digest of its stored samples, so any
 /// change to the zero or the reference is a new revision, also within one
 /// millisecond.

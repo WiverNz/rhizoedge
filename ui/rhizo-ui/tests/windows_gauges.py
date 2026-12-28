@@ -168,6 +168,8 @@ def check(start, env, work):
             page.get_by_text(words["sc_converter"], exact=True).first.wait_for(timeout=20000)
             page.locator("option", has_text="LaskaKit").first.wait_for(state="attached")
             page.screenshot(path=OUT / f"plan-{lang}.png", full_page=True)
+            if lang == "en":
+                changes_driver(page, words)
             page.close()
         browser.close()
     print("browser", flush=True)
@@ -175,6 +177,38 @@ def check(start, env, work):
         p.terminate()
         p.wait(timeout=30)
     print("gauges e2e: all checks passed", flush=True)
+
+
+def changes_driver(page, words):
+    """MOD-02 in the browser: changing an existing Component's model in the
+    plan editor shows the fields of the new model's driver at once, before
+    saving (review P2): the DFR0528's charge current goes with a DFR0563,
+    which lists none, and comes back as the Babysitter's switch settings."""
+    def row():
+        # Found again after each change: a change re-renders the table.
+        rows = page.locator("tr").filter(has=page.locator("input[type=text]"))
+        for i in range(rows.count()):
+            if rows.nth(i).locator("input[type=text]").first.input_value() == "gauge-0":
+                return rows.nth(i)
+        raise AssertionError("the gauge row is in the plan editor")
+
+    def charge():
+        return row().get_by_text(words["bt_charge"], exact=False).first
+
+    charge().wait_for(timeout=20000)
+    row().locator("select").first.select_option("dfr0563")
+    page.wait_for_timeout(500)
+    assert charge().count() == 0, "a DFR0563 lists no charge current"
+    row().locator("select").first.select_option("sparkfun-battery-babysitter")
+    try:
+        charge().wait_for(timeout=10000)
+    except Exception:
+        page.screenshot(path=OUT / "plan-model-changed-failed.png", full_page=True)
+        print(row().inner_text()[:600], flush=True)
+        raise
+    row().locator("option", has_text="500").first.wait_for(state="attached")
+    page.screenshot(path=OUT / "plan-model-changed-en.png", full_page=True)
+    print("plan editor: a model change shows the new driver's fields", flush=True)
 
 
 def run():

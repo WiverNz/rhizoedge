@@ -536,6 +536,14 @@ impl Node {
         self.store.mutate(change)
     }
 
+    /// Holds a dose open (or ends the hold), as if a run were in flight, so a
+    /// test can send configuration during a dose without a timing window.
+    /// Moves no pump: only the "dose open" state the refusals read.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn hold_dose_open_for_test(&mut self, open: bool) {
+        self.actuator_active = open;
+    }
+
     /// Whether actuation is permitted at all.
     ///
     /// `false` while a persistent-state fault stands. Monitoring, telemetry, and

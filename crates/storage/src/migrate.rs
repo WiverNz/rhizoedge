@@ -275,6 +275,7 @@ mod tests {
                 "idx_node_events_replay",
                 "idx_node_isolation_periods",
                 "idx_nodes_sleep_deadline",
+                "idx_one_scale_draft",
                 "idx_outbox_ready",
                 "idx_photo_sync_ready",
                 "idx_photos_subject",

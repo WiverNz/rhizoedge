@@ -1968,8 +1968,12 @@ pub fn NodeConfigPage(
             let nau_a = nau && c["channel"].as_u64() != Some(2);
             let sc = c["scale"].clone();
             // A fuel gauge module (ADR-036): its battery and charge current.
-            let gauge = batteries.data.with(|b| b.as_ref().and_then(|b| b["modules"].as_array().cloned()).unwrap_or_default())
-                .into_iter().find(|m| m["model"] == model.as_str() || m["model"] == driver.as_str());
+            // The module itself first; its driver's entry only for a model the
+            // list does not name (a module's chip has other facts: a bare
+            // BQ27441 lists no charge current, the Babysitter does).
+            let modules = batteries.data.with(|b| b.as_ref().and_then(|b| b["modules"].as_array().cloned()).unwrap_or_default());
+            let gauge = modules.iter().find(|m| m["model"] == model.as_str())
+                .or_else(|| modules.iter().find(|m| m["model"] == driver.as_str())).cloned();
             let gc = c["gauge"].clone();
             let gauge_field = move |key: &'static str| move |e: leptos::ev::Event| {
                 let raw = event_target_value(&e);

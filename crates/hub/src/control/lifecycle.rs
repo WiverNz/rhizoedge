@@ -1,0 +1,268 @@
+//! The lifecycle of a Node configuration version (MOD-11): its states, who
+//! moves it between them, and the rules that decide on a version. One place,
+//! so recovery, retry, plan confirmation and the stop do not each grow their
+//! own conditions.
+//!
+//! ```text
+//!   commit ──► pending ──enqueue──► enqueued ──Node applies──► applied
+//!                 │  ▲                 │
+//!                 │  └─retry (bounded)─┤ Node refuses ──► rejected
+//!                 │                    │                     │ for now: retried (bounded)
+//!                 └────── discard ─────┴──► superseded       │ for good: never again
+//! ```
+//!
+//! - `pending`: committed in the same transaction as the desired version, the
+//!   intent and a plan's sent revision; not yet handed to the MQTT client.
+//! - `enqueued`: the client queue took it. rumqttc 0.25 reports no broker
+//!   acknowledgement for a publish, so this is not "delivered".
+//! - `applied` and `rejected`: what the Node reported (SQL triggers on
+//!   `nodes`, `migrations/hub/0001_initial.sql`). `applied` overrides an earlier
+//!   refusal for now.
+//! - `superseded`: withdrawn by the Hub before the Node applied it; it is
+//!   never published again, and a newer safe version replaces it on the broker.
+//!
+//! Decisions on a version that is not yet applied:
+//!
+//! - restoration at a broker connection puts back only the newest version,
+//!   word for word, and only by [`restorable`];
+//! - a bounded retry ([`retry_delay`]) re-sends a version that could not be
+//!   enqueued or that the Node refused for now; never a pump permission;
+//! - the Node's own report is the only confirmation; a pump permission counts
+//!   as confirmed only when the Node reported exactly that version.
+
+/// A configuration version's state, as stored in `node_config_versions.state`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    /// Committed, not yet in the MQTT client queue.
+    Pending,
+    /// In the MQTT client queue.
+    Enqueued,
+    /// The Node reported it applied this version.
+    Applied,
+    /// The Node refused it.
+    Rejected,
+    /// Withdrawn by the Hub before the Node applied it.
+    Superseded,
+}
+
+impl State {
+    /// The stored name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Enqueued => "enqueued",
+            Self::Applied => "applied",
+            Self::Rejected => "rejected",
+            Self::Superseded => "superseded",
+        }
+    }
+
+    /// The state a stored name names; an unknown one is treated as
+    /// superseded, which publishes nothing.
+    #[must_use]
+    pub fn parse(raw: &str) -> Self {
+        match raw {
+            "pending" => Self::Pending,
+            "enqueued" => Self::Enqueued,
+            "applied" => Self::Applied,
+            "rejected" => Self::Rejected,
+            _ => Self::Superseded,
+        }
+    }
+}
+
+/// Whether a Node's refusal is for now: `watering` (a dose was open) and
+/// `too_often` (its settings budget) pass; the others repeat on every try.
+#[must_use]
+pub fn transient(reason: Option<&str>) -> bool {
+    matches!(reason, Some("watering" | "too_often"))
+}
+
+/// Tries of one version before the retry gives up and leaves it visible.
+pub const MAX_ATTEMPTS: i64 = 8;
+
+/// The wait before try `attempts + 1`: one minute, doubling, at most an hour.
+#[must_use]
+pub fn retry_delay(attempts: i64) -> i64 {
+    let minutes = 1_i64 << attempts.clamp(0, 6);
+    minutes.min(60) * 60_000
+}
+
+/// What [`restorable`] needs to know of the Node's newest version.
+#[derive(Clone, Copy, Debug)]
+pub struct Newest<'a> {
+    /// The version.
+    pub version: i64,
+    /// Its state.
+    pub state: State,
+    /// The Node's reason, for a refused version.
+    pub rejection: Option<&'a str>,
+    /// Whether it enables the pump.
+    pub pump_enabled: bool,
+    /// Whether the Node can take its peripherals block now (or it has none).
+    pub block_fits: bool,
+}
+
+/// Why the newest version is not put back on the broker at a connection, if
+/// it is not:
+///
+/// - superseded: withdrawn by the Hub;
+/// - the Node reports a newer version (another Hub database configured it):
+///   an older payload would only replace the broker's retained message with
+///   an obsolete one;
+/// - it enables the pump and the Node has not reported exactly this version:
+///   a permission that may never have left the Hub is not delivered later;
+/// - the pump is no longer released on this Hub;
+/// - the Node refused it for good;
+/// - its peripherals block is more than the Node lists now.
+///
+/// # Errors
+/// The reason it is not put back.
+pub fn restorable(newest: Newest<'_>, applied: i64, released: bool) -> Result<(), &'static str> {
+    if newest.state == State::Superseded {
+        return Err("superseded");
+    }
+    if applied > newest.version {
+        return Err("node_ahead");
+    }
+    if newest.pump_enabled && applied != newest.version {
+        return Err("unconfirmed_pump_permission");
+    }
+    if newest.pump_enabled && !released {
+        return Err("pump_not_released");
+    }
+    if newest.state == State::Rejected && !transient(newest.rejection) {
+        return Err("rejected");
+    }
+    if !newest.block_fits {
+        return Err("unsupported_peripherals");
+    }
+    Ok(())
+}
+
+/// Whether the retry may re-send the newest version now: it is pending or
+/// refused for now, has tries left, its time has come, and it carries no pump
+/// permission (a person sends that again).
+#[must_use]
+pub fn retryable(newest: Newest<'_>, attempts: i64, due: Option<i64>, now: i64) -> bool {
+    let waiting = match newest.state {
+        State::Pending => true,
+        State::Rejected => transient(newest.rejection),
+        _ => false,
+    };
+    waiting
+        && !newest.pump_enabled
+        && newest.block_fits
+        && attempts < MAX_ATTEMPTS
+        && due.is_none_or(|t| t <= now)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn newest(state: State) -> Newest<'static> {
+        Newest {
+            version: 8,
+            state,
+            rejection: None,
+            pump_enabled: false,
+            block_fits: true,
+        }
+    }
+
+    #[test]
+    fn states_round_trip() {
+        for s in [
+            State::Pending,
+            State::Enqueued,
+            State::Applied,
+            State::Rejected,
+            State::Superseded,
+        ] {
+            assert_eq!(State::parse(s.as_str()), s);
+        }
+        assert_eq!(State::parse("bogus"), State::Superseded);
+    }
+
+    #[test]
+    fn restoration_rules() {
+        assert_eq!(restorable(newest(State::Enqueued), 7, true), Ok(()));
+        assert_eq!(
+            restorable(newest(State::Superseded), 7, true),
+            Err("superseded")
+        );
+        assert_eq!(
+            restorable(newest(State::Applied), 40, true),
+            Err("node_ahead")
+        );
+        let pump = Newest {
+            pump_enabled: true,
+            ..newest(State::Enqueued)
+        };
+        assert_eq!(
+            restorable(pump, 7, true),
+            Err("unconfirmed_pump_permission")
+        );
+        assert_eq!(restorable(pump, 40, true), Err("node_ahead"));
+        assert_eq!(
+            restorable(
+                Newest {
+                    state: State::Applied,
+                    ..pump
+                },
+                8,
+                true
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            restorable(
+                Newest {
+                    state: State::Applied,
+                    ..pump
+                },
+                8,
+                false
+            ),
+            Err("pump_not_released")
+        );
+        let refused = |r| Newest {
+            rejection: Some(r),
+            ..newest(State::Rejected)
+        };
+        assert_eq!(restorable(refused("resources"), 7, true), Err("rejected"));
+        assert_eq!(restorable(refused("watering"), 7, true), Ok(()));
+        let unfit = Newest {
+            block_fits: false,
+            ..newest(State::Enqueued)
+        };
+        assert_eq!(restorable(unfit, 7, true), Err("unsupported_peripherals"));
+    }
+
+    #[test]
+    fn retry_rules() {
+        assert!(retryable(newest(State::Pending), 0, None, 0));
+        assert!(!retryable(newest(State::Enqueued), 0, None, 0));
+        assert!(!retryable(newest(State::Applied), 0, None, 0));
+        let watering = Newest {
+            rejection: Some("watering"),
+            ..newest(State::Rejected)
+        };
+        assert!(retryable(watering, 2, Some(5), 10));
+        assert!(!retryable(watering, 2, Some(50), 10), "not yet due");
+        assert!(!retryable(watering, MAX_ATTEMPTS, None, 10), "given up");
+        let pump = Newest {
+            pump_enabled: true,
+            ..newest(State::Pending)
+        };
+        assert!(
+            !retryable(pump, 0, None, 0),
+            "a pump permission is never retried"
+        );
+        assert_eq!(retry_delay(0), 60_000);
+        assert_eq!(retry_delay(3), 480_000);
+        assert_eq!(retry_delay(20), 3_600_000);
+    }
+}

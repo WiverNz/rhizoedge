@@ -612,3 +612,61 @@ async fn a_stale_preview_is_not_accepted() {
         "{v}"
     );
 }
+
+/// Follow-up review P2: the draft write goes only over the draft the request
+/// saw. Two requests that both found no draft cannot both create one, and a
+/// write over a series changed meanwhile writes nothing.
+#[tokio::test]
+async fn draft_writes_lose_races_visibly() {
+    use crate::scale::{DraftSeen, write_draft};
+    let a = TestApi::start().await;
+    node_with_scale(&a).await;
+    let pool = a.db.pool();
+    let at = ("node-01", "scale-0", 1);
+    let model = ("nau7802", false);
+    let zero = json!({"mean": 1.0, "sd": 0.1, "n": 5, "at": 1});
+    assert!(
+        write_draft(pool, at, None, "zero", zero.clone(), model, 1)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !write_draft(pool, at, None, "zero", zero.clone(), model, 2)
+            .await
+            .unwrap(),
+        "a second draft for the same unit is refused"
+    );
+    let (id, raw): (String, String) = sqlx::query_as("SELECT calibration_id,samples_json FROM component_calibrations WHERE component_id='scale-0' AND state='draft'")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    let seen = DraftSeen {
+        id,
+        samples_json: raw,
+    };
+    let reference = json!({"mean": 2.0, "sd": 0.1, "n": 5, "at": 2, "grams": 100.0});
+    assert!(
+        write_draft(
+            pool,
+            at,
+            Some(&seen),
+            "reference",
+            reference.clone(),
+            model,
+            3
+        )
+        .await
+        .unwrap()
+    );
+    assert!(
+        !write_draft(pool, at, Some(&seen), "zero", zero, model, 4)
+            .await
+            .unwrap(),
+        "the series changed since it was seen"
+    );
+    let drafts: i64 = sqlx::query_scalar("SELECT count(*) FROM component_calibrations WHERE component_id='scale-0' AND state='draft'")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(drafts, 1);
+}

@@ -136,18 +136,31 @@ pub struct Commander {
     config_locks: ConfigLocks,
 }
 
-/// Per Node: its configuration lock, and how many stops wait for it.
-type ConfigLocks = Arc<
-    std::sync::Mutex<
-        std::collections::HashMap<
-            String,
-            (
-                Arc<tokio::sync::Mutex<()>>,
-                Arc<std::sync::atomic::AtomicUsize>,
-            ),
-        >,
-    >,
->;
+/// Per Node: its configuration lock, how many stops wait for it, and its
+/// stop epoch (incremented by every stop request).
+type ConfigEntry = (
+    Arc<tokio::sync::Mutex<()>>,
+    Arc<std::sync::atomic::AtomicUsize>,
+    Arc<std::sync::atomic::AtomicU64>,
+);
+type ConfigLocks = Arc<std::sync::Mutex<std::collections::HashMap<String, ConfigEntry>>>;
+
+/// Counts a stop as waiting for as long as it lives, so a stop whose future
+/// is dropped (a request timeout, a cancelled task) stops counting too.
+struct Waiting(Arc<std::sync::atomic::AtomicUsize>);
+
+impl Waiting {
+    fn new(count: Arc<std::sync::atomic::AtomicUsize>) -> Self {
+        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Self(count)
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
 
 impl Commander {
     /// Builds a commander.
@@ -169,13 +182,7 @@ impl Commander {
         }
     }
 
-    fn config_entry(
-        &self,
-        node_id: &str,
-    ) -> (
-        Arc<tokio::sync::Mutex<()>>,
-        Arc<std::sync::atomic::AtomicUsize>,
-    ) {
+    fn config_entry(&self, node_id: &str) -> ConfigEntry {
         let mut locks = self
             .config_locks
             .lock()
@@ -189,7 +196,7 @@ impl Commander {
     /// holder that finds a stop waiting gives the lock back and queues again,
     /// so a stop waits for at most the change already holding it.
     pub async fn config_lock(&self, node_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
-        let (lock, stops) = self.config_entry(node_id);
+        let (lock, stops, _) = self.config_entry(node_id);
         loop {
             let held = lock.clone().lock_owned().await;
             if stops.load(std::sync::atomic::Ordering::SeqCst) == 0 {
@@ -201,13 +208,26 @@ impl Commander {
     }
 
     /// The configuration lock for a stop: ahead of every ordinary change
-    /// that has not taken the lock yet.
+    /// that has not taken the lock yet. Starts a new stop epoch first, so a
+    /// pump permission requested before this stop and still waiting is
+    /// refused when it gets the lock ([`Self::stop_epoch`]). Safe to cancel:
+    /// a dropped wait no longer counts as a waiting stop.
     pub async fn stop_lock(&self, node_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
-        let (lock, stops) = self.config_entry(node_id);
-        stops.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let held = lock.lock_owned().await;
-        stops.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
-        held
+        let (lock, stops, epoch) = self.config_entry(node_id);
+        epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let _waiting = Waiting::new(stops);
+        lock.lock_owned().await
+    }
+
+    /// The Node's stop epoch: how many stops were requested for it since the
+    /// Hub started. A pump permission reads it when the person asks and again
+    /// under the lock; a difference means a stop came in between, and the
+    /// permission is refused (review P0): the person's latest action wins.
+    #[must_use]
+    pub fn stop_epoch(&self, node_id: &str) -> u64 {
+        self.config_entry(node_id)
+            .2
+            .load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// Lets Node cameras upload pictures (PRD 200). Without it every capture

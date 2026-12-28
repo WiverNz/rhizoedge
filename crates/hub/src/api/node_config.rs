@@ -305,8 +305,19 @@ pub async fn put(
         return super::support::pump_not_released(&id);
     }
 
+    // The stop epoch when the person asked (review P0): a stop requested
+    // while this request waits for the lock overtakes it, and a pump
+    // permission from before that stop is not sent after it.
+    let epoch = state.commander.stop_epoch(&id);
     // Reserved and published under the Node's configuration lock (MOD-11).
     let _held = state.commander.config_lock(&id).await;
+    if typed.pump.enabled && state.commander.stop_epoch(&id) != epoch {
+        return error(
+            StatusCode::CONFLICT,
+            "stopped_meanwhile",
+            "the pump was stopped while this configuration waited; send it again to enable the pump",
+        );
+    }
     let version = match config::next_version(&state.db, &id).await {
         Ok(version) => version,
         Err(_) => return storage_error(),
@@ -349,7 +360,7 @@ pub async fn put(
         &id,
         &config,
         config::Kind::Full,
-        Some(&config),
+        config::Intent::Set(&config),
         None,
         now,
     )

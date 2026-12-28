@@ -243,6 +243,26 @@ async fn start() -> Result<(), String> {
             }
         });
     }
+    {
+        // The bounded retry of configuration versions that could not be
+        // enqueued or that a Node refused for now (MOD-11).
+        let commander = commander.clone();
+        let clock = clock.clone();
+        let mut shutdown = supervisor.shutdown_receiver();
+        supervisor.spawn("config_retry", async move {
+            let mut every = tokio::time::interval(Duration::from_secs(30));
+            loop {
+                tokio::select! {
+                    _ = every.tick() => {
+                        if let Err(e) = rhizo_hub::control::config::retry_pending(&commander, clock.now()).await {
+                            tracing::warn!(error = %e, "configuration retry pass failed");
+                        }
+                    }
+                    _ = shutdown.changed() => return Ok(()),
+                }
+            }
+        });
+    }
     supervisor.spawn(
         "pipeline",
         rhizo_hub::pipeline::run(

@@ -71,8 +71,11 @@ atomic is one transaction. What stays required, whoever writes:
 - a command is persisted before it is published (`control/command.rs`);
 - a Node configuration version is committed with its exact payload before it is
   published, under one lock per Node; a version names one payload, a failed publish
-  stays pending and goes out at the next broker connection, except a pump permission,
-  which is taken back (`control/config.rs`, `node_config_versions`, MOD-11);
+  stays pending and goes out at the next broker connection or the bounded retry, except a
+  pump permission, which is taken back and is never restored or retried before the Node
+  reports that very version; a withdrawn hardware change is replaced by a newer version and
+  its versions are marked superseded in the same transaction (`control/config.rs`,
+  `control/lifecycle.rs`, `node_config_versions`, MOD-11);
 - an outbox entry commits in the transaction of the change it reports;
 - a change made of several writes is one transaction (example: accepting a scale
   calibration, its tare and its observer fact, `scale::accept_calibration`);

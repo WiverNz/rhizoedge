@@ -512,20 +512,24 @@ async fn reconcile(
     .fetch_optional(state.db.pool())
     .await?
     .unwrap_or(0);
-    let delivered = if confirmed < version {
-        false
-    } else {
-        match (
-            version_block(&state.db, node_id, version).await?,
-            version_block(&state.db, node_id, confirmed).await?,
-        ) {
-            (Some(sent), Some(applied)) => covers(&applied, &sent),
-            // A version from before the payloads were kept: the version
-            // number is all there is.
-            (None, _) => true,
-            (Some(_), None) => false,
-        }
+    // The block the plan expects: kept with the plan; else, for a plan sent
+    // before it was kept, its own version's payload. Without either there is
+    // no evidence, and a plan is never taken as applied without it (review P1).
+    let kept: Option<String> =
+        sqlx::query_scalar("SELECT sent_block_json FROM node_component_plans WHERE node_id=?")
+            .bind(node_id)
+            .fetch_optional(state.db.pool())
+            .await?
+            .flatten();
+    let wanted = match kept.and_then(|j| serde_json::from_str(&j).ok()) {
+        Some(block) => Some(block),
+        None => version_block(&state.db, node_id, version).await?,
     };
+    let delivered = confirmed >= version
+        && match (wanted, version_block(&state.db, node_id, confirmed).await?) {
+            (Some(sent), Some(applied)) => covers(&applied, &sent),
+            _ => false,
+        };
     let refusal: Option<String> = sqlx::query_scalar(
         "SELECT rejection FROM node_config_versions WHERE node_id=? AND version>=? AND peripherals=1 AND state='rejected' AND rejection NOT IN ('watering','too_often') ORDER BY version DESC LIMIT 1",
     )
@@ -576,7 +580,7 @@ async fn reconcile(
         }
     }
     let mut tx = state.db.pool().begin().await?;
-    let done = sqlx::query("UPDATE node_component_plans SET sent_version=?,sent_json=?,sent_at=?,applied_json=?,applied_at=?,previous_json=?,problem=? WHERE node_id=? AND revision=? AND sent_version IS ?")
+    let done = sqlx::query("UPDATE node_component_plans SET sent_version=?1,sent_json=?2,sent_at=?3,applied_json=?4,applied_at=?5,previous_json=?6,problem=?7,sent_block_json=CASE WHEN ?1 IS NULL THEN NULL ELSE sent_block_json END WHERE node_id=?8 AND revision=?9 AND sent_version IS ?10")
         .bind(s.sent_version)
         .bind(s.sent.as_ref().map(text))
         .bind(s.sent_at)
@@ -1095,7 +1099,7 @@ pub async fn discard(State(state): State<ApiState>, Path(id): Path<String>) -> R
         Ok(Ok(())) => {
             // A hardware change of the discarded plan that has not reached the
             // Node is not repeated by later changes (review P1).
-            if config::forget_pending_peripherals(&state.commander, &id)
+            if config::discard_pending_hardware(&state.commander, &id, state.clock.now())
                 .await
                 .is_err()
             {

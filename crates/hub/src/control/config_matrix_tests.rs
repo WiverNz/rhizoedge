@@ -734,3 +734,252 @@ async fn the_newest_versions_state_is_visible() {
     assert_eq!(v["config"]["newest"]["state"], "pending", "{v}");
     assert_eq!(v["config"]["newest"]["version"], 8);
 }
+
+fn full_body(pump: bool) -> serde_json::Value {
+    serde_json::json!({
+        "telemetry_interval_seconds": 120,
+        "pump": { "ml_per_second": 8.2, "enabled": pump },
+        "tank": { "min_percent": 15.0 },
+        "sensors": { "soil": true, "weight": false, "tank": true, "leak": true },
+    })
+}
+
+/// Review P0: a pump permission that waits for the lock while a stop is
+/// requested is refused when it gets the lock, so the last retained message
+/// is the stop and the pump stays disabled.
+#[tokio::test]
+async fn a_stop_invalidates_a_queued_pump_permission() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    let holder = api.commander.config_lock("node-01").await;
+    let router = api.router.clone();
+    let enable = tokio::spawn(async move {
+        use tower::ServiceExt as _;
+        let request = axum::http::Request::builder()
+            .method("PUT")
+            .uri("/api/v1/nodes/node-01/config")
+            .header(axum::http::header::CONTENT_TYPE, "application/json")
+            .body(axum::body::Body::from(full_body(true).to_string()))
+            .unwrap();
+        router.oneshot(request).await.unwrap().status()
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    let c = api.commander.clone();
+    let stop = tokio::spawn(async move { stop_pump(&c, "node-01", now).await });
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    drop(holder);
+    stop.await.unwrap().unwrap();
+    assert_eq!(enable.await.unwrap(), axum::http::StatusCode::CONFLICT);
+    let retained = last(&api);
+    assert!(!retained.pump.enabled, "the stop is the last word");
+    // A fresh request after the stop is the person's new decision.
+    let (status, _) = api
+        .json("PUT", "/api/v1/nodes/node-01/config", full_body(true))
+        .await;
+    assert_eq!(status, axum::http::StatusCode::ACCEPTED);
+    assert!(last(&api).pump.enabled);
+}
+
+/// Review P1: a stop whose wait is cancelled (a request timeout) no longer
+/// counts as waiting, so ordinary changes go on.
+#[tokio::test]
+async fn a_cancelled_stop_does_not_block_changes() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    let holder = api.commander.config_lock("node-01").await;
+    let c = api.commander.clone();
+    let waiting = tokio::spawn(async move { stop_pump(&c, "node-01", now).await });
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    waiting.abort();
+    let _ = waiting.await;
+    drop(holder);
+    let done = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        set_interval(&api.commander, "node-01", 60, now),
+    )
+    .await
+    .expect("a change goes on after the cancelled stop");
+    assert!(done.unwrap().is_ok());
+}
+
+/// Review P1: discarding a plan while its change is pending (the broker was
+/// away) commits a newer version without the change; the old versions are
+/// superseded and the next connection restores the safe one.
+#[tokio::test]
+async fn a_discarded_change_is_superseded_and_not_restored() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    api.transport.fail_next(1);
+    assert!(
+        set_peripherals(&api.commander, "node-01", sht45(), None, now)
+            .await
+            .is_err()
+    );
+    let v = discard_pending_hardware(&api.commander, "node-01", now)
+        .await
+        .unwrap()
+        .expect("something was withdrawn");
+    let old: String = sqlx::query_scalar(
+        "SELECT state FROM node_config_versions WHERE node_id='node-01' AND version=8",
+    )
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(old, "superseded");
+    api.transport.clear();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 1);
+    let restored = last(&api);
+    assert_eq!(restored.config_version, v);
+    assert_eq!(restored.peripherals, None);
+    // Later changes do not carry the withdrawn block either.
+    set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(last(&api).peripherals, None);
+}
+
+/// Review P1: the versions an unresolved plan refers to survive pruning, and
+/// a plan with no evidence left is never taken as applied.
+#[tokio::test]
+async fn versions_an_open_plan_needs_survive_pruning() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    lists_features(&api).await;
+    let now = api.clock.now();
+    sqlx::query("INSERT INTO node_component_plans(node_id,revision,desired_json,desired_at) VALUES('node-01',0,'{\"components\":[]}',1)")
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    let plan = PlanSent {
+        revision: 0,
+        sent_json: "{\"components\":[]}",
+    };
+    let v = set_peripherals(&api.commander, "node-01", sht45(), Some(plan), now)
+        .await
+        .unwrap()
+        .unwrap();
+    for i in 0..60 {
+        set_interval(&api.commander, "node-01", 60 + i, now)
+            .await
+            .unwrap()
+            .unwrap();
+    }
+    let kept: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM node_config_versions WHERE node_id='node-01' AND version=?",
+    )
+    .bind(i64::from(v))
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(kept, 1, "the plan's version is kept");
+    let block: Option<String> = sqlx::query_scalar(
+        "SELECT sent_block_json FROM node_component_plans WHERE node_id='node-01'",
+    )
+    .fetch_one(api.db.pool())
+    .await
+    .unwrap();
+    assert!(
+        block.is_some_and(|b| b.contains("sht45")),
+        "and its block is kept with the plan"
+    );
+}
+
+/// Review P1: a Node that reports a version ahead of the database proves
+/// nothing about an older pump permission, which is not restored.
+#[tokio::test]
+async fn a_node_ahead_does_not_confirm_an_older_pump_permission() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let (status, _) = api
+        .json("PUT", "/api/v1/nodes/node-01/config", full_body(true))
+        .await;
+    assert_eq!(status, axum::http::StatusCode::ACCEPTED);
+    sqlx::query("UPDATE nodes SET applied_config_version=40 WHERE node_id='node-01'")
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    api.transport.clear();
+    assert_eq!(restore_retained(&api.commander).await.unwrap(), 0);
+    assert!(api.transport.published().is_empty());
+}
+
+/// Review P1: a refusal for now followed by the Node applying the version
+/// leaves the version `applied`, not `rejected`; the retry re-sends a
+/// refused-for-now version and a version that could not be enqueued, after
+/// its delay, and counts the tries.
+#[tokio::test]
+async fn refusals_for_now_and_failed_enqueues_are_retried() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    let v = set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    sqlx::query("UPDATE nodes SET status_json=json_set(status_json,'$.config_rejected',json(?)) WHERE node_id='node-01'")
+        .bind(format!(r#"{{"config_version":{v},"reason":"watering"}}"#))
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    let state = || {
+        sqlx::query_as::<_, (String, i64)>(
+            "SELECT state,attempts FROM node_config_versions WHERE node_id='node-01' AND version=?",
+        )
+        .bind(i64::from(v))
+    };
+    assert_eq!(
+        state().fetch_one(api.db.pool()).await.unwrap().0,
+        "rejected"
+    );
+    api.transport.clear();
+    assert_eq!(retry_pending(&api.commander, now).await.unwrap(), 1);
+    assert_eq!(last(&api).config_version, v);
+    assert_eq!(
+        state().fetch_one(api.db.pool()).await.unwrap(),
+        ("enqueued".into(), 1)
+    );
+    sqlx::query("UPDATE nodes SET applied_config_version=? WHERE node_id='node-01'")
+        .bind(i64::from(v))
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(state().fetch_one(api.db.pool()).await.unwrap().0, "applied");
+    // An enqueue that failed while the connection stayed up is retried once
+    // its delay passed.
+    api.transport.fail_next(1);
+    let w = set_interval(&api.commander, "node-01", 90, now)
+        .await
+        .err()
+        .map(|_| v + 1)
+        .unwrap();
+    api.transport.clear();
+    assert_eq!(
+        retry_pending(&api.commander, now).await.unwrap(),
+        1,
+        "first try now"
+    );
+    assert_eq!(last(&api).config_version, w);
+    sqlx::query(
+        "UPDATE node_config_versions SET state='pending' WHERE node_id='node-01' AND version=?",
+    )
+    .bind(i64::from(w))
+    .execute(api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        retry_pending(&api.commander, now).await.unwrap(),
+        0,
+        "not before its delay"
+    );
+    assert_eq!(
+        retry_pending(&api.commander, now + chrono::Duration::minutes(5))
+            .await
+            .unwrap(),
+        1
+    );
+}

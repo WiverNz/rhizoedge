@@ -1274,20 +1274,20 @@ async fn a_new_hub_process_restores_committed_configuration_on_connect() {
             "rhizo/v1/nodes/+/config",
         )
         .await;
-    let wanted = node.clone();
-    let restored = late
-        .next_matching(support::RECEIVE_TIMEOUT, move |m| {
-            m.retain && m.topic.contains(&wanted)
-        })
-        .await
-        .expect("the committed version is retained on the broker");
-    assert_eq!(restored.json()["data"]["config_version"], 5);
-    assert_eq!(restored.json()["data"]["telemetry_interval_seconds"], 90);
-    let unwanted = other.clone();
+    // Everything the late subscriber gets, inspected together: a pump
+    // permission arriving first must not be skipped by a filter.
+    let all = late.drain_for(Duration::from_secs(3)).await;
+    let mine: Vec<_> = all.iter().filter(|m| m.topic.contains(&node)).collect();
+    assert_eq!(
+        mine.len(),
+        1,
+        "one retained configuration for the reopened Node"
+    );
+    assert!(mine[0].retain);
+    assert_eq!(mine[0].json()["data"]["config_version"], 5);
+    assert_eq!(mine[0].json()["data"]["telemetry_interval_seconds"], 90);
     assert!(
-        late.next_matching(Duration::from_secs(2), move |m| m.topic.contains(&unwanted))
-            .await
-            .is_none(),
+        all.iter().all(|m| !m.topic.contains(&other)),
         "an undelivered pump permission is not delivered by a reconnection"
     );
     let pump_state: String =
@@ -1307,4 +1307,176 @@ async fn a_new_hub_process_restores_committed_configuration_on_connect() {
         .await
         .unwrap();
     }
+}
+
+/// Follow-up review P1: a reconnection with the client queue already full
+/// (publishers filled it while the broker was away) still subscribes: the
+/// loop that drains the queue never waits on it.
+#[tokio::test]
+async fn a_full_client_queue_does_not_stop_resubscription() {
+    let Some(broker) = support::broker("full_queue_resubscribe").await else {
+        return;
+    };
+    let mut options = MqttOptions::new(
+        format!("hub-full-{}", uuid::Uuid::new_v4()),
+        &broker.host,
+        broker.port,
+    );
+    options.set_clean_session(true);
+    options.set_credentials(&broker.hub_username, &broker.hub_password);
+    let (client, events) = ingress::connect(options, 2);
+    // Fill the queue before anything drains it.
+    let mut queued = 0;
+    while client
+        .try_publish(
+            "rhizo/v1/hub/fill",
+            rumqttc::QoS::AtMostOnce,
+            false,
+            vec![0u8],
+        )
+        .is_ok()
+    {
+        queued += 1;
+        assert!(queued < 100, "the queue never filled");
+    }
+    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+    let (_stop, shutdown) = tokio::sync::watch::channel(false);
+    let ingress = tokio::spawn(ingress::run(
+        client,
+        events,
+        tx,
+        shutdown,
+        Metrics::new().unwrap(),
+    ));
+    // Proof of the subscription: a Node's status reaches the Hub's loop. Not
+    // the shared connection gauge, which other tests set too.
+    let node = support::Subscriber::connect(
+        &broker,
+        &format!("full-node-{}", uuid::Uuid::new_v4()),
+        "node-01",
+        &broker.node_password("node-01"),
+        "rhizo/v1/nodes/node-01/config",
+    )
+    .await;
+    let mut arrived = false;
+    for _ in 0..50 {
+        support::publish(&node.client(), "rhizo/v1/nodes/node-01/status", "{}", false).await;
+        if let Ok(Some(m)) = tokio::time::timeout(Duration::from_millis(200), rx.recv()).await
+            && m.topic == "rhizo/v1/nodes/node-01/status"
+        {
+            arrived = true;
+            break;
+        }
+    }
+    ingress.abort();
+    assert!(arrived, "subscribed despite the full queue");
+}
+
+/// Review P0, end to end with a simulated Node: a hardware change sent while
+/// a dose is open is refused by the Node (`watering`); the stop that follows
+/// carries no hardware change and is applied; once the dose is over, the next
+/// change carries the hardware change again and the Node applies it.
+#[tokio::test]
+async fn a_stop_during_a_dose_is_applied_and_the_hardware_change_follows() {
+    let Some(broker) = support::broker("stop_during_dose_with_hardware").await else {
+        return;
+    };
+    let hub = Hub::start(&broker).await;
+    let node =
+        support::SimulatedNode::start(&broker, "node-02", &["--sensors", "soil,tank,leak"]).await;
+    let db = hub.db.clone();
+    let applied = |db: rhizo_storage::HubDb| async move {
+        sqlx::query_scalar::<_, Option<i64>>(
+            "SELECT applied_config_version FROM nodes WHERE node_id='node-02'",
+        )
+        .fetch_optional(db.pool())
+        .await
+        .ok()
+        .flatten()
+        .flatten()
+        .unwrap_or(0)
+    };
+    // The Hub has the Node's status, features included.
+    assert!(
+        eventually_async(Duration::from_secs(10), || {
+            let db = db.clone();
+            async move {
+                sqlx::query_scalar::<_, Option<String>>("SELECT json_extract(status_json,'$.commands') FROM nodes WHERE node_id='node-02'")
+                    .fetch_optional(db.pool())
+                    .await
+                    .ok()
+                    .flatten()
+                    .flatten()
+                    .is_some_and(|c| c.contains("config.hardware"))
+            }
+        })
+        .await
+    );
+    node.core().hold_dose_open_for_test(true);
+    let now = hub.clock.now();
+    let sht45 = rhizo_mqtt_contract::payload::PeripheralConfig {
+        sht45: Some(true),
+        ..Default::default()
+    };
+    let block =
+        rhizo_hub::control::config::set_peripherals(&hub.commander, "node-02", sht45, None, now)
+            .await
+            .unwrap()
+            .unwrap();
+    let state = |db: rhizo_storage::HubDb, v: u32| async move {
+        sqlx::query_scalar::<_, String>(
+            "SELECT state FROM node_config_versions WHERE node_id='node-02' AND version=?",
+        )
+        .bind(i64::from(v))
+        .fetch_optional(db.pool())
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+    };
+    assert!(
+        eventually_async(Duration::from_secs(10), || {
+            let db = db.clone();
+            async move { state(db, block).await == "rejected" }
+        })
+        .await,
+        "the Node refused the hardware change during the dose"
+    );
+    let stop = rhizo_hub::control::config::stop_pump(&hub.commander, "node-02", now)
+        .await
+        .unwrap();
+    assert!(
+        eventually_async(Duration::from_secs(10), || {
+            let db = db.clone();
+            async move { applied(db).await == i64::from(stop) }
+        })
+        .await,
+        "the stop was applied during the dose"
+    );
+    assert!(!node.core().config().pump.enabled);
+    node.core().hold_dose_open_for_test(false);
+    let next = rhizo_hub::control::config::set_interval(&hub.commander, "node-02", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        eventually_async(Duration::from_secs(10), || {
+            let db = db.clone();
+            async move { applied(db).await == i64::from(next) }
+        })
+        .await,
+        "the next change, with the hardware change, was applied"
+    );
+    let confirmed: Option<i64> = sqlx::query_scalar(
+        "SELECT peripherals_confirmed_version FROM nodes WHERE node_id='node-02'",
+    )
+    .fetch_one(db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        confirmed,
+        Some(i64::from(next)),
+        "the hardware change reached the Node"
+    );
+    node.stop_cleanly().await;
 }

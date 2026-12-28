@@ -10,6 +10,7 @@ pub mod config;
 pub mod inputs;
 pub mod intents;
 pub mod irrigation;
+pub mod lifecycle;
 pub mod reconcile;
 pub mod threshold;
 pub mod tick;
