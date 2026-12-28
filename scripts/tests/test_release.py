@@ -58,6 +58,9 @@ class ReleaseTests(unittest.TestCase):
             root = tomllib.loads((release.ROOT / "Cargo.toml").read_text(encoding="utf-8"))
             files = [Path(m) / "Cargo.toml" for m in root["workspace"]["members"]]
             files += [w / f for w in release.WORKSPACES for f in ("Cargo.toml", "Cargo.lock")]
+            # The vendored crates the locks name, as the repository has them.
+            files += [m.relative_to(release.ROOT)
+                      for m in (release.ROOT / "firmware/vendor").glob("*/Cargo.toml")]
             for path in files:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes((release.ROOT / path).read_bytes())
@@ -68,8 +71,11 @@ class ReleaseTests(unittest.TestCase):
             for path, text in plan.items():
                 if path.name == "Cargo.lock":
                     expected = tomllib.loads(path.read_text(encoding="utf-8"))
+                    # A vendored crate (firmware/vendor/) keeps its own version.
+                    vendored = {tomllib.loads(m.read_text(encoding="utf-8"))["package"]["name"]
+                                for m in (release.ROOT / "firmware/vendor").glob("*/Cargo.toml")}
                     for package in expected["package"]:
-                        if "source" not in package:
+                        if "source" not in package and package["name"] not in vendored:
                             package["version"] = target
                     self.assertEqual(tomllib.loads(text), expected)
 

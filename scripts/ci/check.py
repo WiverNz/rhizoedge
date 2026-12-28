@@ -242,7 +242,8 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
     node_app = touched('firmware/node-app/') or bool(path_uses(NODE_APP, dirs, dev=False) & affected) \
         or host_wide
     esp_inputs = node_app or uses(ESP32)
-    rp_inputs = node_app or uses(RP2350)
+    # The RP2350 image also builds the vendored crates it patches in.
+    rp_inputs = node_app or uses(RP2350) or touched('firmware/vendor/')
     if touched('firmware/esp32-node/') or (esp_inputs and level == 'standard') or full:
         if level != 'quick' or touched('firmware/esp32-node/'):
             plan.add('esp32', 'ESP32-C3 image', [PY, 'scripts/firmware/esp-flash.py', 'build'])

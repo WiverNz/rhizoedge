@@ -70,6 +70,13 @@ def metadata(current, target):
         changes[path] = pattern.sub(after, text)
 
     local = set.union(*required.values())
+    # Third-party crates vendored with a fix (firmware/vendor/, see their
+    # VENDORED.md) are path packages in a lock too; they keep their own
+    # version and are never bumped. Matched by name and exact version.
+    vendored = set()
+    for manifest in sorted((ROOT / "firmware/vendor").glob("*/Cargo.toml")):
+        entry = tomllib.loads(manifest.read_text(encoding="utf-8"))["package"]
+        vendored.add((entry["name"], entry["version"]))
     for folder in WORKSPACES:
         path = folder / "Cargo.lock"
         text = path.read_text(encoding="utf-8")
@@ -82,6 +89,8 @@ def metadata(current, target):
             if "source" in package:
                 continue
             name = package["name"]
+            if (name, package["version"]) in vendored:
+                continue
             if name not in local or package["version"] != current or name in names:
                 raise ValueError(f"Unexpected local package in {path}: {name} {package['version']}")
             names.add(name)

@@ -39,7 +39,9 @@ embassy-time = "0.5.2"
 embassy-sync = "0.9.0"
 embassy-futures = "0.1.2"
 embassy-net = { version = "0.9.1", features = ["tcp", "dhcpv4", "dns", "proto-ipv4", "medium-ethernet"] }
-embassy-usb = "0.6"
+# Without the default `usbd-hid` (and its `ssmarshal`, which future Rust
+# rejects): the console is CDC-ACM only.
+embassy-usb = { version = "0.6", default-features = false }
 cyw43 = "0.7.0"
 cyw43-pio = "0.10.0"
 cyw43-firmware = { version = "0.1.0", features = ["wifi"] }
@@ -69,3 +71,9 @@ missing_docs = "warn"
 unwrap_used = "deny"
 expect_used = "deny"
 todo = "warn"
+
+# proc-macro-error2 2.0.1 re-exports a private `extern crate` (E0365, a
+# future-incompatibility warning in every release build); no fixed release
+# exists. A copy with the one-line upstream fix: ../vendor/proc-macro-error2.
+[patch.crates-io]
+proc-macro-error2 = { path = "../vendor/proc-macro-error2" }
