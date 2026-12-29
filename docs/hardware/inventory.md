@@ -88,7 +88,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | Joy-IT DEBO BREAD POWER breadboard supply | 2 | ordered | ORDER-28 | 3.3 V / 5 V breadboard rails | - | - |
 | Joy-IT DEBO DCDC DOWN 6, Joy-IT SBC-BUCK4 (10-40 V in, IP64) step-down | 1 each | ordered | ORDER-29, ORDER-30 | Logic rail from the 12 V or 24 V supply | - | set and measure output unloaded before use |
 | SparkFun COM-15208 TPS63070 buck-boost (second unit) | 1 | ordered | ORDER-49 | 2 in total with POWER-02 | - | - |
-| IMAXX H7120 inline mini blade fuse holder, 32 V | 2 | ordered | ORDER-37 | Fusing pump and lamp supplies | - | - |
+| IMAXX H7120 inline mini blade fuse holder, 32 V | 2 | ordered | `bladeFuseHolder` ORDER-37 | Fusing pump and lamp supplies | - | - |
 | FK1 mini blade fuse 3 A / [Littelfuse 0297003.WXT MINI](https://www.littelfuse.com/assetdocs/littelfuse_datasheet_297_mini32v.pdf?assetguid=42c9dd21-a88e-4328-8e67-2f832444faf1) blade fuse 3 A | 5 / 5 | ordered | ORDER-38, ORDER-48 | Fuses; both MINI, verify H7120 fit on receipt | - | - |
 
 ## Prototyping material
@@ -121,7 +121,7 @@ No firmware involved. For the soldered carrier described in the
 | Chip Quik SMDSWLF.020 lead-free solder 0.5 mm, CQ4LF flux pen | 1 each | ordered | ORDER-51, ORDER-50 | Soldering |
 | Adafruit 3718 PCB holder, DigiKey DKS-SLDCLN tip cleaner, Adafruit 3536 silicone mat, ZD-153 fume extractor | 1 each | ordered | ORDER-52, -53, -54, -40 | Soldering workplace |
 | Delock 86278 heat-shrink assortment, 230 pieces | 1 | ordered | ORDER-39 | Insulating joints |
-| WAGO 221-412 / 221-413 / 221-415 lever connectors, 2/3/5 conductors | 15 / 10 / 2 | ordered | ORDER-33, ORDER-45, ORDER-34 | Splicing supply and load wires |
+| WAGO 221-412 / 221-413 / 221-415 lever connectors, 2/3/5 conductors | 15 / 10 / 2 | ordered | `leverSplice2` ORDER-33, `leverSplice` ORDER-45, `leverSplice5` ORDER-34 | Splicing supply and load wires |
 | DG381 3,5-2 / Phoenix Contact 5442248 PCB terminals, 2 pin, 3.5 mm | 4 / 4 | ordered | ORDER-32, ORDER-46 | Power wiring on the carrier; check the current rating before pump or lamp current |
 | Stranded wire 4 x 0.50 mm², black/green/red/blue, 10 m | 1 | ordered | ORDER-35 | Supply and load wiring |
 | Cliff FC681493 panel DC socket 5.5 x 2.5 mm, 5 A / 12 V | 2 | ordered | ORDER-31 | Enclosure power inlet. Does not mate with 5.5 x 2.1 mm plugs (COP20FS) |

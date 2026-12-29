@@ -47,6 +47,8 @@
     {"part": "seeed-110061506", "category": "power", "name": "Seeed Studio 110061506", "manufacturer": "Seeed Studio", "bench_type": "dc12"},
     {"part": "tensility-10-03671", "category": "power", "name": "Tensility 10-03671 DC jack 5.5 x 2.5 mm", "manufacturer": "Tensility", "bench_type": "dcJackCable25", "support": ["planned"]},
     {"part": "delock-65421", "category": "power", "name": "Delock 65421 DC socket 5.5 x 2.1 mm to screw terminal", "manufacturer": "Delock", "bench_type": "dcJackScrew", "support": ["planned"]},
+    {"part": "imaxx-h7120", "category": "power", "name": "IMAXX H7120 inline mini blade fuse holder", "manufacturer": "IMAXX", "bench_type": "bladeFuseHolder", "support": ["planned"]},
+    {"part": "wago-221-412", "category": "other", "name": "WAGO 221-412 two-conductor splice", "manufacturer": "WAGO", "bench_type": "leverSplice2", "support": ["planned"]},
     {"part": "bq25185", "category": "power", "name": "Adafruit 6091 bq25185", "manufacturer": "Adafruit", "bench_type": "bq25185", "support": ["planned"]},
     {"part": "tps63070", "category": "power", "name": "SparkFun COM-15208 TPS63070", "manufacturer": "SparkFun", "bench_type": "tps63070", "support": ["planned"]},
     {"part": "solar-p126", "category": "power", "name": "Adafruit 5366 Voltaic P126", "manufacturer": "Voltaic", "bench_type": "solar", "support": ["planned"]},

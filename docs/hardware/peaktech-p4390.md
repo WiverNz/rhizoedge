@@ -143,7 +143,7 @@ cargo build -p bench-dmm
 ./target/debug/bench-dmm watch --seconds 60 # decoded readings as they change
 ./target/debug/bench-dmm raw --seconds 30   # changed raw frames
 ./target/debug/bench-dmm record --seconds 10 --label b1-globtek \
-  --from "jack5:center" --to "jack5:sleeve" --criterion "5-6 V including uncertainty" --step m11-pump-first-dose:10
+  --from "jack5:center" --to "jack5:sleeve" --criterion "5-6 V including uncertainty" --step m11-pump-first-dose:7
 ./target/debug/bench-dmm report local/evidence/p4390/<UTC>-b1-globtek
 ./target/debug/bench-dmm bridge             # feed Bench Wiring, reconnects by itself
 ```
@@ -261,18 +261,18 @@ Contacts are the ones the person confirms at the bench.
 
 | Check | Step | Meter | Power | Criterion | `record` arguments |
 | --- | --- | --- | --- | --- | --- |
-| GlobTek output, polarity | m11-pump-first-dose:10 (B1) | V DC | on, no load | 5-6 V including uncertainty, positive sign | `--label b1-globtek --criterion "5-6 V including uncertainty, positive"` |
-| LS03 float, both positions | m11-pump-first-dose:5 (B2) | Ω | bench on, float wires connected to nothing (`probed: unpowered`) | down OL, up near zero; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
-| SEN0454 relay, no supply | m11-pump-first-dose:6 (B3a) | Ω | bench on, detector unpowered (`probed: unpowered`) | COM/NC/NO isolation as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned--ordered) | `--label b3a-sen0454-<pair>` |
-| SEN0454 relay wires, 12 V on | m11-pump-first-dose:8 (B3b) | V DC | on | magnitude below 0.1 V against black and across each relay pair | `--label b3b-sen0454-volts --criterion "magnitude below 0.1 V"` |
-| SEN0454 dry and wet | m11-pump-first-dose:9 (B3c) | V DC | standalone AA and 10 kΩ, no ESP | below 0.1 V only when powered and dry, cell voltage wet and without detector supply | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
-| DFR0457 off-state | m11-pump-first-dose:12 (B5) | V DC | on, control open | below 0.2 V | `--label b5-dfr0457-vout --criterion "VOUT < 0.2 V"` |
-| Back-feed through D | m11-pump-first-dose:20 (C2), then 21 (C2b) | V DC | switch off, GlobTek disconnected then connected | magnitude below 0.5 V including scope peaks | `--label c2-dfr0523-plus`, then `--label c2b-dfr0523-plus` |
+| GlobTek output, polarity | m11-pump-first-dose:7 (B1) | V DC | on, no load | 5-6 V including uncertainty, positive sign | `--label b1-globtek --criterion "5-6 V including uncertainty, positive"` |
+| LS03 float, both positions | m11-pump-first-dose:2 (B2) | Ω | bench on, float wires connected to nothing (`probed: unpowered`) | down OL, up near zero; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
+| SEN0454 relay, no supply | m11-pump-first-dose:3 (B3a) | Ω | bench on, detector unpowered (`probed: unpowered`) | blue-green open and both isolated from both supply wires as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned--ordered) | `--label b3a-sen0454-<pair>` |
+| SEN0454 relay wires, 12 V on | m11-pump-first-dose:5 (B3b) | V DC | on | magnitude below 0.1 V from blue and green to black and across blue-green, dry and wet | `--label b3b-sen0454-volts --criterion "magnitude below 0.1 V"` |
+| SEN0454 dry and wet | m11-pump-first-dose:6 (B3c) | V DC | standalone AA and 10 kΩ, no ESP | below 0.1 V only when powered and dry, cell voltage wet and without detector supply | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
+| DFR0457 off-state | m11-pump-first-dose:9 (B5) | V DC | on, control open | below 0.2 V | `--label b5-dfr0457-vout --criterion "VOUT < 0.2 V"` |
+| Back-feed through D | m11-pump-first-dose:15 (C2), then 16 (C2b) | V DC | switch off, GlobTek disconnected then connected | magnitude below 0.5 V including scope peaks | `--label c2-dfr0523-plus`, then `--label c2b-dfr0523-plus` |
 | TPS63070 output, no load | power-tps63070-logic:1 (T1) | V DC | on, no load | 4.9-5.1 V | `--label t1-tps63070 --criterion "4.9 V to 5.1 V"` |
 
 For B2 and B3a the board remains on USB, hence the warning about power
 elsewhere. Confirm both the loose contacts and zero voltage before selecting
-Ω. Use `probed: unpowered` only for those isolated tests. For B3s (step 7)
+Ω. Use `probed: unpowered` only for those isolated tests. For B3s (step 4)
 verify the unloaded Seeed polarity and voltage before connecting SEN0454.
 Use DC V throughout B3b and B3c, including loss of 12 V with the cell still
 attached. Save one series per pair and condition. Remove the cell and test

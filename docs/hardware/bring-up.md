@@ -14,6 +14,13 @@ Before any of it:
    part types named below.
 3. Wire with power off. Measure before power. Change one thing at a time.
 
+**Writing a Bench Wiring guide.** Start with the actual bench. Group related
+connections in one step. Give each new wire one action with both ends, the
+connector or hole and a short expected result. First name its ID in `targets`
+on that action so Guide reveals it there. Keep later wires out of earlier
+steps with `layout.removed`. Separate power-up and checks from assembly.
+Check the JSON and API. The owner reviews the screen.
+
 Never connect 5 V, 12 V or 24 V to a GPIO. Never carry pump or lamp current
 through a breadboard, Dupont jumpers or 2.54 mm terminals. A diagram, a build
 or a simulator run is not physical verification; record evidence.
@@ -283,7 +290,9 @@ Checklist:
 ### SEN0454 leak detector (`sen0454`, owned + ordered)
 
 - Supply 12 V red/black. **Wire colours differ between DFRobot sources: check
-  every wire on the unit.**
+  the supply and the intended contact pair on the unit.** Insulate unused yellow.
+  With all supplies disconnected expect OL across blue-green and from each
+  to both supply wires. Stop if the actual wiring differs.
 - Follow [B3a-c](../wiring/m11-pump-first-dose.json). Test resistance only on
   the disconnected sensor. Screen for voltage in DC V before testing the relay
   with an isolated cell, 10 kΩ and DC V. Do not ground the sensor supply to ESP.
