@@ -102,7 +102,7 @@ Board facts that decide the plan:
 | Address | Node | Role |
 | --- | --- | --- |
 | 0x3C | SH1106 OLED | bench accessory only (below) |
-| 0x40 | INA260 with A1 = A0 = GND (0x40-0x4F selectable) | power telemetry, including battery voltage (0-36 V bus input), which replaces an ADC divider and its pin |
+| 0x40 | INA260 with A1 = A0 = GND (Adafruit #4226 jumpers offer 0x40, 0x41, 0x44 and 0x45. Reserve 0x44 for SHT45) | power telemetry, including battery voltage (0-36 V bus input), which replaces an ADC divider and its pin |
 | 0x2A | Adafruit NAU7802 4538 (driver in software, not hardware verified) | the M16 scale: reservoir, plant, calibration or dose role. One per bus (fixed address); a second load cell on channel B of a rev C board. A plain HX711 needs two GPIOs this board does not have. See [M16 scales](../reports/M16-scales.md). |
 | 0x64-0x67 | DFRobot KIT0176 (driver in software, not hardware verified) | a ready 1 kg scale with its own MCU, address by A0/A1, up to four per bus, always on. |
 | 0x20-0x27 | TCA9534-class expander (proposal) | non-safety status lines, e.g. charger STAT1/STAT2 or regulator PG. Avoid PCF8574A, whose 0x38-0x3F range contains 0x3C. |

@@ -1,7 +1,7 @@
 # Rhizo Edge - hardware inventory
 
 **The source of truth for what hardware the project owns, has ordered or plans
-to use, and how far each item is integrated.** Updated 2026-12-24.
+to use, and how far each item is integrated.** Updated 2026-12-29.
 
 - **Pinouts, contact functions and electrical limits** live in the Bench Wiring
   catalog (`GET http://localhost:8765/api/catalog`, see [AGENTS.md](../../AGENTS.md)
@@ -12,6 +12,12 @@ to use, and how far each item is integrated.** Updated 2026-12-24.
 - **Bench assembly history and procurement notes**:
   [home-node-hardware-guide.md](home-node-hardware-guide.md).
 - No personal, payment, shipping or order data is recorded here.
+
+On 2026-12-29 the owner reported delivery of DigiKey ORDER-01..07 and
+the six Reichelt items below. All 10 DigiKey units and all six Reichelt
+lines match the documented quantities. All are available for future prototypes.
+None of these additions is connected, assigned or physically verified.
+The original MON-01, ACT-02 and LEAK-01 each account for one earlier unit.
 
 Status: **owned** (on hand), **received** (delivered, not yet checked against
 the order), **ordered** (paid, not yet delivered), **planned** (intended, not
@@ -51,12 +57,12 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | Item | Qty | Status | BW | Interface, supply | Integration | Software | Physical |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
 | DFRobot SEN0601 soil moisture, temperature, EC | 3 | owned | `sen0601` SENSOR-01 | RS485 Modbus RTU via DFR0845, 9600 8N1, addr 1 factory; 5-30 V | Adapter table entry `sen0601`, up to 3 addresses, calibration, Hub, UI charts | tests passed | **physically verified** for one sensor (M10, 2026-12-20). Multi-sensor bus: not verified |
-| DFRobot SEN0641 PAR (PPFD 0-2500 µmol/m²/s) | 1 | ordered | `sen0641` ORDER-01 | RS485 Modbus RTU, **4800 baud addr 1 factory**; 5-30 V, <10 mA | Driver `env::sen0641`, shared RS485 bus, kind `ppfd`, Hub DLI, UI panel, simulator | tests passed, simulator verified | awaiting hardware. Must be set to 9600 baud and a free address first |
-| Adafruit 4162 VEML7700 lux | 1 | ordered | `veml7700` ORDER-03 | I2C 0x10 fixed; 3-5 V | Driver `env::veml7700`, kind `illuminance`, Hub, UI, simulator | tests passed, simulator verified | awaiting hardware. Resolution constant to confirm |
-| Adafruit 5665 SHT45 air temperature and humidity | 1 | ordered | `sht45` ORDER-02 | I2C 0x44 fixed; 3-5 V | Driver `env::sht45`, kinds `ambient_temperature`, `ambient_humidity`, Hub VPD, UI, simulator | tests passed, simulator verified | awaiting hardware |
-| Adafruit 4226 INA260 current, voltage, power | 3 (1 owned + 2 ordered) | owned + ordered | `ina260` MON-01, ORDER-04 | I2C 0x40-0x45 (A0/A1 jumpers); bus 0-36 V, ±15 A | Driver `env::ina260`, up to 4, kinds `load_*`, Hub energy, UI, simulator | tests passed, simulator verified | awaiting hardware (the owned unit is unwired) |
-| DFRobot SEN0454 water leak detector | 2 (1 owned + 1 ordered) | owned + ordered | `sen0454` LEAK-01, ORDER-06 | Relay COM/NO/NC; supply 7-18 V | Leak contact input, inversion option, `leak_state`, pump veto and in-run stop, simulator | tests passed, simulator verified | not verified. Wire colours differ between sources |
-| DFRobot SEN0368 non-contact level switch | 2 | ordered | `sen0368` ORDER-07 | Switch output, level not documented; supply 5-12 V | Reservoir minimum (tank contact) and high (`tank_high`) inputs, inversion option, simulator | tests passed, simulator verified | awaiting hardware. **Needs a level interface before a 3.3 V GPIO** |
+| DFRobot SEN0641 PAR (PPFD 0-2500 µmol/m²/s) | 1 | owned | `sen0641` ORDER-01 | RS485 Modbus RTU, **4800 baud addr 1 factory**; 5-30 V, <10 mA | Driver `env::sen0641`, shared RS485 bus, kind `ppfd`, Hub DLI, UI panel, simulator | tests passed, simulator verified | unwired, unverified. Must be set to 9600 baud and a free address first |
+| Adafruit 4162 VEML7700 lux | 1 | owned | `veml7700` ORDER-03 | I2C 0x10 fixed; 3-5 V | Driver `env::veml7700`, kind `illuminance`, Hub, UI, simulator | tests passed, simulator verified | unwired, unverified. Resolution constant to confirm |
+| Adafruit 5665 SHT45 air temperature and humidity | 1 | owned | `sht45` ORDER-02 | I2C 0x44 fixed; 3-5 V | Driver `env::sht45`, kinds `ambient_temperature`, `ambient_humidity`, Hub VPD, UI, simulator | tests passed, simulator verified | unwired, unverified |
+| Adafruit 4226 INA260 current, voltage, power | 3 | owned | `ina260` MON-01, ORDER-04 | I2C 0x40/0x41/0x44/0x45 (A0/A1 jumpers); bus 0-36 V, ±15 A | Driver `env::ina260`, up to 4, kinds `load_*`, Hub energy, UI, simulator | tests passed, simulator verified | unwired, unverified |
+| DFRobot SEN0454 water leak detector | 2 | owned | `sen0454` LEAK-01, ORDER-06 | Relay COM/NO/NC; supply 7-18 V | Leak contact input, inversion option, `leak_state`, pump veto and in-run stop, simulator | tests passed, simulator verified | not verified. Wire colours differ between sources |
+| DFRobot SEN0368 non-contact level switch | 2 | owned | `sen0368` ORDER-07 | Switch output, level not documented; supply 5-12 V | Reservoir minimum (tank contact) and high (`tank_high`) inputs, inversion option, simulator | tests passed, simulator verified | unwired, unverified. **Needs a level interface before a 3.3 V GPIO** |
 | Standex-Meder LS03-1A66-PA-500W float switch | 1 | owned | `float` LEVEL-01 | Reed contact | Tank contact input, `tank_level` 0/100 | tests passed | not verified |
 | Binghe SH1106 1.3" OLED, 128x64, white | 3 | owned | `sh1106` UI-01 | I2C 0x3C or 0x3D (jumper); 3.3 V | `node-app::display` SH1106 driver and six-line status screen, monitoring only; `provision oled 0x3c`; ESP32-C3, ESP32-C6 and Pico images | tests passed, build verified | 0x3C answered on one module with the bench probe (`examples/oled_probe.rs`). The image's display path: not verified |
 
@@ -65,7 +71,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | Item | Qty | Status | BW | Interface, supply | Integration | Software | Physical |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
 | DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Hub manual and automatic, simulator; optional switched supply (M11-019) | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010). Owner-reported photos 2026-12-24: driver V1.0, motor NKP-DE-B08D, D / + / - connector, green/red/black harness; mapping and harness rating unverified |
-| DFRobot DFR0457 MOSFET power controller | 3 (1 owned + 2 ordered) | owned + ordered | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot. Pump driver supply switch: `provision pump-switch dfr0457`, GPIO4 on the DevKitM-1, on only during a dose (M11-019, ADR-032). V1.0 schematic: no input pull-down, the power GND terminal must be wired | build verified, tests passed | awaiting hardware; off-state and back-feed through D not measured |
+| DFRobot DFR0457 MOSFET power controller | 3 | owned | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot. Pump driver supply switch: `provision pump-switch dfr0457`, GPIO4 on the DevKitM-1, on only during a dose (M11-019, ADR-032). V1.0 schematic: no input pull-down, the power GND terminal must be wired | build verified, tests passed | unwired, unverified; off-state and back-feed through D not measured |
 | Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | ordered | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm, IP65, 47 cm; 53 µmol/s, 2.85 µmol/J (datasheet 2024-01-08) | Grow Light Component (PRD 170): leased `command.light`, Hub manual, schedule and Adaptive Eco, Hub and Node limits, verification, statistics, UI, simulator with lamp faults | tests passed, simulator verified | awaiting hardware. PWM dimming allowed by the maker's FAQ (100 Hz-3 kHz), not yet measured |
 | DFRobot Gravity SEN0575 tipping-bucket rain gauge | 1 | ordered | `sen0575` ORDER-22 | I2C 0x1D fixed or UART; 3.3-5.5 V, <3 mA; about 0.28 mm per tip; adapter not waterproof | Rain Sensor Component (PRD 190): driver, provisioning, Hub rain state, plant location, rain-aware watering, UI, simulator | tests passed, simulator verified, build verified | awaiting hardware |
 | Secret Jardin Cosmorrow COM20 24 V supply (ordered as COM20R1; the maker lists COM20) | 2 | ordered | `com20` PLAN-02 | 100-220 V in, 24 V DC out, 20 W max, plug 5.5x2.1x10 mm, 0-40 °C; not dimmable | One per lamp, switched on its 24 V side; recorded as the lamp's supply | - | awaiting hardware. Check the label of the delivered unit against the datasheet |
@@ -126,11 +132,49 @@ No firmware involved. For the soldered carrier described in the
 | Stranded wire 4 x 0.50 mm², black/green/red/blue, 10 m | 1 | ordered | ORDER-35 | Supply and load wiring |
 | Cliff FC681493 panel DC socket 5.5 x 2.5 mm, 5 A / 12 V | 2 | ordered | ORDER-31 | Enclosure power inlet. Does not mate with 5.5 x 2.1 mm plugs (COP20FS) |
 | [Tensility 10-03671](https://www.tensility.com/products/10-03671) 5.5 x 2.5 mm DC jack cable | 2 | ordered | `dcJackCable25` ORDER-41 | DC pigtail for the GlobTek 5.95 V plug (M11 pump supply); confirm gender, size, gauge and which lead is the centre on delivery |
-| Delock 65421 DC socket 5.5 x 2.1 mm to screw terminal | 1 | ordered (Reichelt, owner-reported 2026-12-24; not received) | `dcJackScrew` | Seeed 12 V adapter to the SEN0454 supply; not for the 2.5 mm GlobTek plug |
 | Delock 83043 USB 2.0 C to C cable, 5 A, 0.5 m | 1 | ordered | ORDER-36 | USB-PD charger to trigger boards |
 | Adafruit 4210 JST SH 4-pin cable (STEMMA QT / Qwiic) | 4 | ordered | ORDER-47 | I2C sensor wiring |
 
+### Reichelt bench materials and tools
+
+| Item | Qty | Status | BW | Use |
+| --- | ---: | --- | --- | --- |
+| [STECKBOARD 3K5V](https://www.reichelt.de/de/de/shop/produkt/experimentier-steckboard_1920_500_kontakte-67681) | 1 | owned | PROTO-03 | 3 x 640 terminal contacts and 5 x 100 distribution contacts. Expect groups of five separated by a centre gap. With power off, check continuity within each group, across rail breaks and between sections. Label + and return by voltage. Colours do not establish polarity or continuity. Signals only, never DFR0523 power |
+| [TESA 55224 WS](https://www.reichelt.de/de/de/shop/produkt/klettband_selbstklebend_1_m_x_20_mm_weiss-78936) | 1 roll | owned | CASE-03 | White self-adhesive hook-and-loop mounting tape, 1 m x 20 mm |
+| [Delock 65421](https://www.reichelt.de/de/de/shop/produkt/kupplung_aussen_5_5_mm_innen_2_1_mm-127462) | 1 | owned | `dcJackScrew` POWER-07 | [Female 5.5 x 2.1 mm DC jack to two screw terminals](https://cdn-reichelt.de/documents/datenblatt/C160/DS_DELOCK65421.pdf), 5 mm pitch. See polarity check below |
+| [WERA 05030104001](https://www.reichelt.de/de/de/shop/produkt/schraubendreher_kraftform_micro_schlitz_2_5_mm-169212) | 1 | owned | TOOL-01 | Kraftform Micro 2.5 mm slotted screwdriver for matching unpowered terminals. No live-work insulation assumed |
+| [Delock 19519](https://www.reichelt.de/de/de/shop/produkt/klett-kabelbinder_l_150_x_b_12_mm_weiss_10_stueck-316408) | 1 pack | owned | CASE-04 | 10 reusable white hook-and-loop cable ties, 150 x 12 mm, for cable organisation |
+
+For POWER-07 check fit and continuity unpowered. A centre-positive plug
+should map centre to + and sleeve to -. Before attaching a load, measure
+unloaded DC volts with red on + and black on -. Stop on reversed polarity,
+unexpected voltage or loose fit. No cable cutting needed. Exclude the
+2.5 mm GlobTek plug and any pump peak current without confirmed ratings.
+
+## Socket test equipment
+
+Keep the socket tester out of low-voltage diagrams.
+
+| Item | Qty | Status | BW | Use |
+| --- | ---: | --- | --- | --- |
+| [BENNING SDT 1 (020053, listed as BENNING STD 1)](https://www.benning.de/sbd/POL/produkte/pruef-und-messtechnik/pruefgeraete-spannungspruefer/steckdosentester-sdt-1.html) | 1 | owned | TEST-05 | Socket, PE and 30 mA RCD tester. Read the [operating manual](https://www.benning.de/sbd/GER/produkte/pruef-und-messtechnik/pruefgeraete-spannungspruefer/steckdosentester-sdt-1.html?cid=196042&file=files%2Fbenning%2Fglobal_content%2Fdownloads%2Finstruction_manuals%2Fbenning_sdt_1_manual.pdf) before use |
+
+SDT 1 is for qualified personnel on dry, earthed 230 V sockets for under
+two minutes. Inspect and check on a known good socket before and after use.
+PE + L indicates phase right (30 mA trip test orientation), N + PE phase
+left. The manual flags all dark as possible open L, L alone as open N,
+PE alone as open PE, N alone with warning as possible L/PE reversal and
+all lit as a wiring fault. The LCD PE warning indicates possible hazardous
+touch voltage. Any abnormal indication or failure to trip requires stopping
+and calling an electrician. The test interrupts power. Insulation underfoot
+can mask a PE hazard. It cannot detect N/PE reversal, prove absence of
+voltage, measure trip time or certify the installation.
+
 ## I2C and RS485 address plan
+
+Proposed only. Preserve the running SEN0601 at 9600 8N1, address 1.
+Check actual bus occupants and jumper states individually before sharing.
+See [bring-up](bring-up.md) for manufacturer links and pre-power checks.
 
 | Bus | Device | Address | Conflict |
 | --- | --- | --- | --- |
@@ -153,12 +197,12 @@ No firmware involved. For the soldered carrier described in the
 - **Physical verification** of every item marked so, in the order in
   [bring-up.md](bring-up.md#recommended-order).
 - **PWM dimming** of the COP20FS: allowed by the maker's FAQ; measure before enabling `dim` on a channel.
-- **USB PD source**: no USB-C PD charger or power bank with a 15 V PDO is in the
-  inventory. The single-USB-C Water Node (ADR-032, M13-056) needs one of at least 30 W.
+- **USB PD source**: the [INIU P41-E2 specifications](power.md#power-06-manufacturer-specifications)
+  list 15 V at 3 A. This profile is unverified on POWER-06. The single-USB-C Water Node (ADR-032, M13-056) needs one of at least 30 W.
 - **Independent pump stop**: the DFR0457 is driven by the same MCU. A stop the firmware
   cannot hold on (retriggerable timer in the enable line) is not in stock; needed before
   unattended watering, not for the supervised dose.
-- **Lamp wiring parts**: 5.5 x 2.1 mm DC pigtails and wire rated for 1 A at 24 V are not in the inventory ([bring-up](bring-up.md#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20)).
+- **Lamp wiring parts**: one Delock 65421 jack is on hand. No 5.5 x 2.1 mm DC pigtails are listed. ORDER-35 wire is pending and its rating for 1 A at 24 V is unconfirmed ([bring-up](bring-up.md#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20)).
 - **Plant camera**: an Arducam Mega 3MP SPI camera (B0400, ORDER-23) is ordered and backordered, for the SPI camera driver of [M13-048](../issues/M13/048-esp32-camera-driver.md), besides the cameras of the two ESP32-S3 boards ([PRD 180](../prd/180-plant-camera-and-vision.md#hardware-proposals)). A second PAR sensor: proposal only.
 - **VEML7700 resolution** constant against the delivered part's datasheet.
 - **SEN0368 output level** and the interface circuit to a 3.3 V GPIO.

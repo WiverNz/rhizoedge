@@ -263,7 +263,7 @@ Contacts are the ones the person confirms at the bench.
 | --- | --- | --- | --- | --- | --- |
 | GlobTek output, polarity | m11-pump-first-dose:7 (B1) | V DC | on, no load | 5-6 V including uncertainty, positive sign | `--label b1-globtek --criterion "5-6 V including uncertainty, positive"` |
 | LS03 float, both positions | m11-pump-first-dose:2 (B2) | Ω | bench on, float wires connected to nothing (`probed: unpowered`) | down OL, up near zero; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
-| SEN0454 relay, no supply | m11-pump-first-dose:3 (B3a) | Ω | bench on, detector unpowered (`probed: unpowered`) | blue-green open and both isolated from both supply wires as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned--ordered) | `--label b3a-sen0454-<pair>` |
+| SEN0454 relay, no supply | m11-pump-first-dose:3 (B3a) | Ω | bench on, detector unpowered (`probed: unpowered`) | blue-green open and both isolated from both supply wires as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned) | `--label b3a-sen0454-<pair>` |
 | SEN0454 relay wires, 12 V on | m11-pump-first-dose:5 (B3b) | V DC | on | magnitude below 0.1 V from blue and green to black and across blue-green, dry and wet | `--label b3b-sen0454-volts --criterion "magnitude below 0.1 V"` |
 | SEN0454 dry and wet | m11-pump-first-dose:6 (B3c) | V DC | standalone AA and 10 kΩ, no ESP | below 0.1 V only when powered and dry, cell voltage wet and without detector supply | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
 | DFR0457 off-state | m11-pump-first-dose:9 (B5) | V DC | on, control open | below 0.2 V | `--label b5-dfr0457-vout --criterion "VOUT < 0.2 V"` |

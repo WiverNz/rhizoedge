@@ -70,16 +70,16 @@ confirms the display, and only then the step is marked.
 | Part | Check | Meter, power | Expected (inside = pass) | Where |
 | --- | --- | --- | --- | --- |
 | SEN0601 | A/B not swapped, address | none | plausible first reading on `soil-1` | [SEN0601](#sen0601-soil-probe-sen0601-owned-one-verified) |
-| SEN0641 | 9600 baud and own address set on the FIT0737 | none | answers at its address on the shared bus | [SEN0641](#sen0641-par-sen0641-ordered) |
-| SEN0641 | supply at its cable | V DC, on | 10.5-14 V | [SEN0641](#sen0641-par-sen0641-ordered) |
+| SEN0641 | 9600 baud and own address set on the FIT0737 | none | answers at its address on the shared bus | [SEN0641](#sen0641-par-sen0641-owned) |
+| SEN0641 | supply at its cable | V DC, on | 10.5-14 V | [SEN0641](#sen0641-par-sen0641-owned) |
 | SHT45, VEML7700, INA260, HUSB238, SEN0575 | VIN at the module | V DC, on | 3.2-3.4 V | part section |
 | Any I2C part | SDA and SCL idle against GND | V DC, on, bus idle | 3.1-3.4 V; above 3.6 V: pulled to 5 V, disconnect; below 3.0 V: pull-ups missing | part section |
 | SH1106 | pin order read on the PCB, photo | none | matches the drawing (VCC or GND first) | [SH1106](#sh1106-oled-sh1106-owned) |
 | SEN0575 | mode switch | none | on I2C | [SEN0575](#sen0575-rain-gauge-sen0575-planned) |
-| SEN0454 | supply | V DC, on | 7-18 V (11.4-12.6 V from the 12 V adapter) | [SEN0454](#sen0454-leak-detector-sen0454-owned--ordered) |
+| SEN0454 | supply | V DC, on | 7-18 V (11.4-12.6 V from the 12 V adapter) | [SEN0454](#sen0454-leak-detector-sen0454-owned) |
 | SEN0454 | wire colours, switch state | Ω disconnected in B3a, DC V only in B3b-B3c | closed only when powered and dry, open wet or without power | `m11-pump-first-dose` |
-| SEN0368 | IO2 in both states, not yet on a GPIO | V DC, on | both at most 3.6 V, low at most 0.4 V, high at least 2.4 V; otherwise a level interface first | [SEN0368](#sen0368-level-switch-sen0368-ordered) |
-| SEN0368 | VIN | V DC, on | 5-12 V | [SEN0368](#sen0368-level-switch-sen0368-ordered) |
+| SEN0368 | IO2 in both states, not yet on a GPIO | V DC, on | both at most 3.6 V, low at most 0.4 V, high at least 2.4 V; otherwise a level interface first | [SEN0368](#sen0368-level-switch-sen0368-owned) |
+| SEN0368 | VIN | V DC, on | 5-12 V | [SEN0368](#sen0368-level-switch-sen0368-owned) |
 | LS03 | both float positions | Ω, disconnected | down OL, up near zero | `m11-pump-first-dose` B2 |
 | DFR0457 | VOUT with control open | V DC, on | below 0.2 V | `m11-pump-first-dose` B5 |
 | DFR0457 | control at 3.3 V switches | with a lamp, from the lamp page | VOUT within 0.5 V of VIN | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
@@ -193,18 +193,35 @@ the board's TX (resolved: T to TX, R to RX).
   `uncalibrated` until `provision soil-cal …`.
 - Calibrate: two-point VWC per sensor (`firmware/README.md`).
 
-### SEN0641 PAR (`sen0641`, ordered)
+### SEN0641 PAR (`sen0641`, owned)
+
+[Pinout](https://wiki.dfrobot.com/sen0641/),
+[Modbus registers](https://wiki.dfrobot.com/sen0641/docs/20337) and
+[additional DFRobot reference](https://wiki.dfrobot.com/sen0641/docs/20336).
+This measures incident photons in the 400-700 nm band as PPFD for plants.
+Check brown VCC (one photo looks orange), black GND and the cable markings
+before power. Keep the isolated RS485 side separate from logic ground.
+The working SEN0601 already uses address 1 at 9600 8N1. Leave it unchanged.
 
 - Supply 5-30 V (12 V); RS485 A yellow, B blue (verify on the cable).
-- First, alone on the FIT0737 at **4800 baud**: write register 0x07D1 = 2
-  (9600 baud), then 0x07D0 = 10 (address). Read back with address 0xFF,
-  function 3, register 0x07D0, length 2.
+- First, alone on the FIT0737 at **4800 8N1, address 1**, confirm
+  identity. Only if 10 is free, plan 0x07D0 = 10 and 0x07D1 = 2 (9600).
+  Follow the maker procedure and match the adapter to each change.
+  Require readback at 10 and 9600 8N1 before joining the unpowered bus.
 - `provision par 10`.
 - Expect `ppfd` at point `canopy`, sensor `par-10`; 0 in the dark, about
   240 µmol/m²/s 15 cm under one COP20FS at full output (maker's average).
 - Remove the white cap to measure. No calibration in firmware; range 0-2500.
 
-### VEML7700 (`veml7700`, ordered)
+### VEML7700 (`veml7700`, owned)
+
+[Adafruit #4162](https://www.adafruit.com/product/4162),
+[pinout](https://learn.adafruit.com/adafruit-veml7700/pinouts)
+and [schematics and PCB](https://learn.adafruit.com/adafruit-veml7700/downloads).
+Match the delivered board to the STEMMA QT/Qwiic or original drawing first.
+Check gain and integration time for saturation. Lux weights light for human
+vision. Compare it with SEN0641 PPFD under the same lamp, without treating
+one reading as a conversion of the other.
 
 - Supply 3.3 V at VIN; I2C on the controller's SDA/SCL.
 - `provision veml7700 on`.
@@ -220,7 +237,7 @@ Not bought. Driver, Hub, UI and simulator are ready (PRD 190); nothing is
 verified on hardware. Walkthrough: `docs/wiring/archive/rain-gauge-sen0575.json`.
 
 - I2C at the fixed address 0x1D: one gauge per bus. No clash with SH1106
-  (0x3C/0x3D), VEML7700 (0x10), SHT45 (0x44) or INA260 (0x40-0x4F).
+  (0x3C/0x3D), VEML7700 (0x10), SHT45 (0x44) or INA260 (0x40/0x41/0x44/0x45).
 - Pins: D/T → SDA, C/R → SCL, - → GND, + → 3V3 (3.3-5.5 V allowed; at 3.3 V
   the bus level matches every board). SDA/SCL per board profile:
   ESP32-C3-DevKitM-1 GPIO3/GPIO2, FireBeetle 2 ESP32-C6 GPIO19/GPIO20,
@@ -256,7 +273,19 @@ Checklist:
    "Rain reaches this plant".
 10. Only now mark the catalog entry `hardware_verified` (M13-044).
 
-### SHT45 (`sht45`, ordered)
+### SHT45 (`sht45`, owned)
+
+[Adafruit #5665](https://www.adafruit.com/product/5665),
+[pinout](https://learn.adafruit.com/adafruit-sht40-temperature-humidity-sensor/pinouts),
+[SHT45 schematic](https://github.com/adafruit/Adafruit-SHT40-PCB/blob/main/Adafruit%20SHT45.sch)
+and [datasheet and PCB](https://learn.adafruit.com/adafruit-sht40-temperature-humidity-sensor/downloads).
+Use the SHT45 drawing in the shared library. Both STEMMA QT/Qwiic sockets
+parallel the header. VIN (3-5 V) sets the bus pull-up voltage.
+With power off check common logic GND, SDA data and SCL clock against
+the existing OLED bus. Account for parallel pull-ups (10 kΩ on #5665,
+4.7 kΩ on QT #4162, 10 kΩ per #4226). Check sink current, rise time and
+rail budget before adding boards. Stop if the bus can rise above 3.3 V.
+Confirm breakout supply currents for the actual modes and revisions.
 
 - Supply 3.3 V at VIN; I2C. On the ESP32-C3 SDA is GPIO3, SCL is GPIO2.
 - The header is delivered loose: solder it, or use a STEMMA QT cable with Dupont ends.
@@ -276,7 +305,18 @@ Checklist:
   carries on; plug it back in and it redraws within 30 s.
 - One display per bus: the three modules share an address.
 
-### INA260 (`ina260`, owned + ordered)
+### INA260 (`ina260`, owned)
+
+[Adafruit #4226 pinout](https://learn.adafruit.com/adafruit-ina260-current-voltage-power-sensor-breakout/pinouts)
+and [schematic and PCB](https://learn.adafruit.com/adafruit-ina260-current-voltage-power-sensor-breakout/downloads).
+VCC (2.7-5.5 V), logic GND, SDA and SCL are separate from screw-terminal
+load current. Sensing is non-isolated. Check the ground reference and
+0-36 V bus limit. The chip's ±15 A rating does not qualify the whole path.
+Limit current to the weakest terminal, copper, wire or thermal rating,
+fuse accordingly and keep load current off breadboards and jumper leads.
+Low-side option only after separate review of the VB trace cut and VBus
+connection to supply positive, with VIN+ on load return and VIN- on
+supply return. Leave VB and address jumpers unchanged for now.
 
 - Logic 3.3 V at VCC; I2C. Power path in series on the **high side** of each
   lamp: COM20 + → VIN+ → VIN- → DFR0457 VIN (or lamp +).
@@ -287,12 +327,19 @@ Checklist:
 - Measure: compare voltage with the multimeter; current in series with the
   meter's protected input for one reading.
 
-### SEN0454 leak detector (`sen0454`, owned + ordered)
+### SEN0454 leak detector (`sen0454`, owned)
+
+[DFRobot](https://www.dfrobot.com/product-2316.html) shows blue COM,
+green NO and yellow NC. [Mouser](https://www.mouser.com/pdfDocs/Product-Overview-DFRobot-SEN0454.pdf)
+shows blue COM, green NC and yellow NO. Treat every colour as provisional.
+With the unit fully disconnected, map continuity among all contact pairs
+and require OL from each contact to both supply leads. A meter screen
+alone cannot certify isolation. No GPIO during identification.
 
 - Supply 12 V red/black. **Wire colours differ between DFRobot sources: check
-  the supply and the intended contact pair on the unit.** Insulate unused yellow.
-  With all supplies disconnected expect OL across blue-green and from each
-  to both supply wires. Stop if the actual wiring differs.
+  the supply and the intended contact pair on the unit.** Red is positive,
+  black negative. Insulate unused conductors. B3 assumes blue-green open
+  without power. Stop if the unit differs or any contact carries supply voltage.
 - Follow [B3a-c](../wiring/m11-pump-first-dose.json). Test resistance only on
   the disconnected sensor. Screen for voltage in DC V before testing the relay
   with an isolated cell, 10 kΩ and DC V. Do not ground the sensor supply to ESP.
@@ -303,10 +350,31 @@ Checklist:
 - Check both states and a disconnected detector: dry = `leak_state false`,
   wet or unplugged = `true` and the pump refuses.
 
-### SEN0368 level switch (`sen0368`, ordered)
+### SEN0368 level switch (`sen0368`, owned)
+
+[DFRobot adapter table](https://wiki.dfrobot.com/sen0368/) and
+[wiring and example](https://wiki.dfrobot.com/sen0368/docs/19134).
+Verify both sides by marking before power. The two sides use different colours.
+
+| Pin | Head to adapter terminals | Adapter Gravity lead |
+| --- | --- | --- |
+| 1 | Brown VOUT to head supply | Red VIN |
+| 2 | Blue GND | Black GND |
+| 3 | Black IO1 mode | Blue IO1 |
+| 4 | Yellow IO2 output | Green IO2 |
+
+Check the 3V3/VIN supply selector against the head's 5-12 V requirement
+and both UP/DOWN pull jumpers. The example gives wet high and dry low
+with IO1 high, wet low and dry high with IO1 low. Verify each unit in
+DC volts, red probe IO2 and black GND, allowing 500 ms per change.
+Use a suitable non-metal wall (outer diameter at least 11 mm, nominal
+level error ±1.5 mm). Turn anticlockwise for more sensitivity, clockwise
+for less. Check films and wall thickness. Keep the adapter dry.
+Trial alongside the mechanical float only. The C3 has no spare high
+contact in this profile. Keep the float and all safety requirements.
 
 - Supply 5-12 V. **Measure IO2 in both states before anything touches a
-  GPIO.** If it reaches its supply, interface it (NPN transistor or
+  GPIO.** Stop on unknown or incompatible levels. Adapt as needed (NPN transistor or
   optocoupler pulling the GPIO to ground) so that the safe state pulls low.
 - Use IO1 to choose the sense at the sensor rather than inverting in firmware.
 - Minimum level: `provision tank fitted` (shares the tank contact).
@@ -358,6 +426,15 @@ Checklist:
   pull-ups on the bus, none on the board). The driver never writes to the chip.
 
 ### DFR0457 and COP20FS with COM20 (`dfr0457`, `cop20fs`, `com20`)
+
+[DFRobot pinout](https://wiki.dfrobot.com/dfr0457/) and
+[V1.0 schematic](https://dfimg.dfrobot.com/wiki/17549/DFR0457_mosfet-power-control-module_schematics_V1.0.pdf).
+Verify Gravity PH2.0-3P D and control return, VCC unused on V1.0.
+Keep the optocoupler input return separate from load GND on the module.
+The 20 A maximum depends on cooling (external heatsink above 10 A),
+fusing and rated wiring and connectors. Provide suitable flyback protection
+for inductive loads. Neither spare is assigned to the pump. GPIO4 is
+shared with the optional pump switch and cannot serve both functions.
 
 - COM20 24 V → INA260 → DFR0457 VIN; DFR0457 VOUT → lamp +; lamp − to COM20 −.
   Confirm the COM20 plug polarity with the multimeter.
