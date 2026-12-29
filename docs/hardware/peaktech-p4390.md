@@ -143,7 +143,7 @@ cargo build -p bench-dmm
 ./target/debug/bench-dmm watch --seconds 60 # decoded readings as they change
 ./target/debug/bench-dmm raw --seconds 30   # changed raw frames
 ./target/debug/bench-dmm record --seconds 10 --label b1-globtek \
-  --from "dc595:+" --to "dc595:-" --criterion "5.6 V to 6.0 V" --step m11-pump-first-dose:4
+  --from "jack5:center" --to "jack5:sleeve" --criterion "5-6 V including uncertainty" --step m11-pump-first-dose:10
 ./target/debug/bench-dmm report local/evidence/p4390/<UTC>-b1-globtek
 ./target/debug/bench-dmm bridge             # feed Bench Wiring, reconnects by itself
 ```
@@ -191,7 +191,7 @@ Served by Bench Wiring on `http://localhost:8765` while `bench-dmm bridge` runs:
 | `POST /api/instruments/p4390/series` | Start a series: `label`, `source {kind,id,revision}`, `step`, `from`, `to`, `power` (bench), `probed` (voltage at the probed contacts: `unpowered`, `powered`, `unknown`), `criterion`, `note` |
 | `POST /api/instruments/p4390/series/{id}/stop` | Stop it; returns min/max/avg, counts and problems |
 | `GET /api/instruments/p4390/series/{id}` | JSON with all frames; `?format=csv` for CSV |
-| `POST /api/instruments/p4390/series/{id}/measurement` | Save as an immutable measurement record of that walkthrough revision and step; once per series (409 after). Save before anyone marks a step of that walkthrough: a mark changes the file revision and the save is then refused (412) |
+| `POST /api/instruments/p4390/series/{id}/measurement` | Save the starting revision and step once per series (409 after). Progress marks alone do not block saving. On 412 re-read the walkthrough and reconcile the change. |
 
 A saved series carries a value (the average) or the state `overload` only when
 it is clean: status `complete`, one function, no invalid frame, no
@@ -261,27 +261,22 @@ Contacts are the ones the person confirms at the bench.
 
 | Check | Step | Meter | Power | Criterion | `record` arguments |
 | --- | --- | --- | --- | --- | --- |
-| GlobTek output, polarity | m11-pump-first-dose:4 (B1) | V DC | on, no load | 5.6-6.0 V, positive sign | `--label b1-globtek --criterion "5.6 V to 6.0 V, positive"` |
-| LS03 float, both positions | m11-pump-first-dose:5 (B2) | continuity | bench on, float wires connected to nothing (`probed: unpowered`) | closed in one position, OL in the other; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
-| SEN0454 relay, no supply | m11-pump-first-dose:6 (B3a) | continuity | bench on, detector unpowered (`probed: unpowered`) | COM/NC/NO isolation as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned--ordered) | `--label b3a-sen0454-<pair>` |
-| SEN0454 relay wires, 12 V on | m11-pump-first-dose:7 (B3b) | V DC | on | 0-0.1 V against black and across each relay pair | `--label b3b-sen0454-volts --criterion "0 V to 0.1 V"` |
-| SEN0454 dry and wet | m11-pump-first-dose:8 (B3c) | continuity | detector on; isolated dry contacts only, each pair checked below 0.1 V first | dry and wet states stated by the owner | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
-| DFR0457 off-state | m11-pump-first-dose:10 (B5) | V DC | on, control open | below 0.2 V | `--label b5-dfr0457-vout --criterion "VOUT < 0.2 V"` |
-| Back-feed through D | m11-pump-first-dose:13 (C2) | V DC | on, switch off | below 0.5 V | `--label c2-dfr0523-plus --criterion "DFR0523 + < 0.5 V"` |
+| GlobTek output, polarity | m11-pump-first-dose:10 (B1) | V DC | on, no load | 5-6 V including uncertainty, positive sign | `--label b1-globtek --criterion "5-6 V including uncertainty, positive"` |
+| LS03 float, both positions | m11-pump-first-dose:5 (B2) | Ω | bench on, float wires connected to nothing (`probed: unpowered`) | down OL, up near zero; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
+| SEN0454 relay, no supply | m11-pump-first-dose:6 (B3a) | Ω | bench on, detector unpowered (`probed: unpowered`) | COM/NC/NO isolation as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned--ordered) | `--label b3a-sen0454-<pair>` |
+| SEN0454 relay wires, 12 V on | m11-pump-first-dose:8 (B3b) | V DC | on | magnitude below 0.1 V against black and across each relay pair | `--label b3b-sen0454-volts --criterion "magnitude below 0.1 V"` |
+| SEN0454 dry and wet | m11-pump-first-dose:9 (B3c) | V DC | standalone AA and 10 kΩ, no ESP | below 0.1 V only when powered and dry, cell voltage wet and without detector supply | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
+| DFR0457 off-state | m11-pump-first-dose:12 (B5) | V DC | on, control open | below 0.2 V | `--label b5-dfr0457-vout --criterion "VOUT < 0.2 V"` |
+| Back-feed through D | m11-pump-first-dose:20 (C2), then 21 (C2b) | V DC | switch off, GlobTek disconnected then connected | magnitude below 0.5 V including scope peaks | `--label c2-dfr0523-plus`, then `--label c2b-dfr0523-plus` |
 | TPS63070 output, no load | power-tps63070-logic:1 (T1) | V DC | on, no load | 4.9-5.1 V | `--label t1-tps63070 --criterion "4.9 V to 5.1 V"` |
 
-In the walkthrough `power: on` is the bench: board #1 stays on USB. The
-probed contacts are a separate matter, stated in each step:
-
-- B2: the float is connected to nothing, B3a: the detector has no supply. No
-  voltage can reach the probes. Bench Wiring warns "power is on elsewhere".
-- B3c is the one continuity test with a powered device, allowed only on its
-  isolated dry relay contacts: B3a showed blue, green and yellow do not
-  connect to red or black; B3b showed no voltage on them against black and
-  across each pair; immediately before each pair the meter on DC V reads
-  below 0.1 V across it; only then continuity. Relay wires stay loose and
-  touch nothing. Any voltage: stop. Never test continuity on red/black or on
-  a relay wire connected to anything.
+For B2 and B3a the board remains on USB, hence the warning about power
+elsewhere. Confirm both the loose contacts and zero voltage before selecting
+Ω. Use `probed: unpowered` only for those isolated tests. For B3s (step 7)
+verify the unloaded Seeed polarity and voltage before connecting SEN0454.
+Use DC V throughout B3b and B3c, including loss of 12 V with the cell still
+attached. Save one series per pair and condition. Remove the cell and test
+resistor before B4. Never test resistance on an energized circuit.
 
 The DFR0457 steps C3 and D2 (EN reset) are scope checks, not meter checks.
 

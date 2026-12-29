@@ -89,7 +89,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | Joy-IT DEBO DCDC DOWN 6, Joy-IT SBC-BUCK4 (10-40 V in, IP64) step-down | 1 each | ordered | ORDER-29, ORDER-30 | Logic rail from the 12 V or 24 V supply | - | set and measure output unloaded before use |
 | SparkFun COM-15208 TPS63070 buck-boost (second unit) | 1 | ordered | ORDER-49 | 2 in total with POWER-02 | - | - |
 | IMAXX H7120 inline mini blade fuse holder, 32 V | 2 | ordered | ORDER-37 | Fusing pump and lamp supplies | - | - |
-| FK1 mini blade fuse 3 A / Littelfuse 0297003.WXT standard (ATO) blade fuse 3 A | 5 / 5 | ordered | ORDER-38, ORDER-48 | Fuses; **only the mini FK1 fit the H7120 holders** | - | - |
+| FK1 mini blade fuse 3 A / [Littelfuse 0297003.WXT MINI](https://www.littelfuse.com/assetdocs/littelfuse_datasheet_297_mini32v.pdf?assetguid=42c9dd21-a88e-4328-8e67-2f832444faf1) blade fuse 3 A | 5 / 5 | ordered | ORDER-38, ORDER-48 | Fuses; both MINI, verify H7120 fit on receipt | - | - |
 
 ## Prototyping material
 
@@ -125,7 +125,7 @@ No firmware involved. For the soldered carrier described in the
 | DG381 3,5-2 / Phoenix Contact 5442248 PCB terminals, 2 pin, 3.5 mm | 4 / 4 | ordered | ORDER-32, ORDER-46 | Power wiring on the carrier; check the current rating before pump or lamp current |
 | Stranded wire 4 x 0.50 mm², black/green/red/blue, 10 m | 1 | ordered | ORDER-35 | Supply and load wiring |
 | Cliff FC681493 panel DC socket 5.5 x 2.5 mm, 5 A / 12 V | 2 | ordered | ORDER-31 | Enclosure power inlet. Does not mate with 5.5 x 2.1 mm plugs (COP20FS) |
-| Tensility 10-03671 2.5 mm DC jack cable | 2 | ordered | ORDER-41 | DC pigtail for the GlobTek 5.95 V plug (M11 pump supply); confirm gender, size, gauge and which lead is the centre on delivery |
+| [Tensility 10-03671](https://www.tensility.com/products/10-03671) 5.5 x 2.5 mm DC jack cable | 2 | ordered | `dcJackCable25` ORDER-41 | DC pigtail for the GlobTek 5.95 V plug (M11 pump supply); confirm gender, size, gauge and which lead is the centre on delivery |
 | Delock 65421 DC socket 5.5 x 2.1 mm to screw terminal | 1 | ordered (Reichelt, owner-reported 2026-12-24; not received) | `dcJackScrew` | Seeed 12 V adapter to the SEN0454 supply; not for the 2.5 mm GlobTek plug |
 | Delock 83043 USB 2.0 C to C cable, 5 A, 0.5 m | 1 | ordered | ORDER-36 | USB-PD charger to trigger boards |
 | Adafruit 4210 JST SH 4-pin cable (STEMMA QT / Qwiic) | 4 | ordered | ORDER-47 | I2C sensor wiring |

@@ -128,6 +128,8 @@ pub enum Phase {
     },
     /// Stopped at the planned end; the supply goes off after the hold.
     Holding {
+        /// When the planned stop was commanded.
+        since: u64,
         /// The time the pump was driven forward.
         elapsed: u32,
     },
@@ -207,9 +209,8 @@ impl Drive {
         }
     }
 
-    /// Advances the run at monotonic time `now`. `permitted` is asked exactly
-    /// where [`drive_supplied`] always asked it: before the start, on every
-    /// settling and running poll, and once after settling.
+    /// Advances the run at monotonic time `now`. Check permission until the
+    /// supply is cut, including the dose deadline and the stop pulse hold.
     pub fn step(
         &mut self,
         output: &mut impl PumpOutput,
@@ -245,7 +246,12 @@ impl Drive {
             }
             Phase::Settling { .. } => self.settling(output, supply, now, permitted),
             Phase::Running { started } => self.running(output, supply, now, started, permitted),
-            Phase::Holding { elapsed } => {
+            Phase::Holding { since, elapsed } => {
+                let held = now.saturating_sub(since);
+                if held < u64::from(STOP_BEFORE_CUT_MS) && permitted() {
+                    return Step::Wait(POLL_MS.min(STOP_BEFORE_CUT_MS - held as u32));
+                }
+                // Stop pulses are already present.
                 supply.off();
                 self.finish(Ok(elapsed))
             }
@@ -299,10 +305,10 @@ impl Drive {
         permitted: &mut impl FnMut() -> bool,
     ) -> Step {
         let elapsed = u32::try_from(now.saturating_sub(started)).unwrap_or(u32::MAX);
+        if (elapsed < self.ms || self.settle > 0) && !permitted() {
+            return self.lost(output, supply, elapsed);
+        }
         if elapsed < self.ms {
-            if !permitted() {
-                return self.lost(output, supply, elapsed);
-            }
             return Step::Wait(POLL_MS.min(self.ms - elapsed));
         }
         if let Err(error) = output.stop() {
@@ -311,8 +317,11 @@ impl Drive {
             return self.finish(Err(error));
         }
         if self.settle > 0 {
-            self.phase = Phase::Holding { elapsed };
-            return Step::Wait(STOP_BEFORE_CUT_MS);
+            self.phase = Phase::Holding {
+                since: now,
+                elapsed,
+            };
+            return Step::Wait(POLL_MS.min(STOP_BEFORE_CUT_MS));
         }
         supply.off();
         self.finish(Ok(elapsed))
@@ -842,9 +851,15 @@ mod tests {
         assert!(o.running);
         assert_eq!(
             d.step(&mut o, &mut s, 1_300, &mut || true),
-            Step::Wait(STOP_BEFORE_CUT_MS)
+            Step::Wait(POLL_MS)
         );
-        assert_eq!(d.phase(), Phase::Holding { elapsed: 1_000 });
+        assert_eq!(
+            d.phase(),
+            Phase::Holding {
+                since: 1_300,
+                elapsed: 1_000
+            }
+        );
         assert!(!o.running && s.on, "pulses stopped first, then the supply");
         assert_eq!(
             d.step(&mut o, &mut s, 1_360, &mut || true),
@@ -857,6 +872,20 @@ mod tests {
             Step::Done(Ok(1_000))
         );
         assert_eq!((o.starts, s.ons), (1, 1));
+    }
+
+    #[test]
+    fn permission_loss_at_the_deadline_or_during_the_hold_cuts_on_the_next_poll() {
+        for lost_at in [1_300, 1_301, 1_350] {
+            let (mut output, mut supply) = (Output::default(), Supply::default());
+            let (result, end) = run_supplied(&mut output, &mut supply, 1_000, |t| t < lost_at);
+            assert_eq!(result, Ok(1_000));
+            assert_eq!(
+                end,
+                lost_at.div_ceil(u64::from(POLL_MS)) * u64::from(POLL_MS)
+            );
+            assert!(!output.running && !supply.on);
+        }
     }
 
     #[test]
@@ -1005,7 +1034,7 @@ mod tests {
     }
 
     /// `drive_supplied` as it was before the step-wise drive (8a90227),
-    /// kept verbatim as the reference the new one must reproduce.
+    /// with the switched deadline and hold updated for permission polling.
     fn legacy_drive_supplied(
         output: &mut impl PumpOutput,
         supply: &mut impl PumpSupply,
@@ -1061,12 +1090,24 @@ mod tests {
             sleep_ms(POLL_MS.min(ms - elapsed));
             elapsed = u32::try_from(now_ms().saturating_sub(started)).unwrap_or(u32::MAX);
         }
+        if settle > 0 && !permitted() {
+            cut(output, supply)?;
+            return Ok(elapsed);
+        }
         if let Err(error) = output.stop() {
             supply.off();
             return Err(error);
         }
         if settle > 0 {
-            sleep_ms(STOP_BEFORE_CUT_MS);
+            let since = now_ms();
+            let mut held = 0;
+            while held < STOP_BEFORE_CUT_MS {
+                sleep_ms(POLL_MS.min(STOP_BEFORE_CUT_MS - held));
+                held = u32::try_from(now_ms().saturating_sub(since)).unwrap_or(u32::MAX);
+                if held < STOP_BEFORE_CUT_MS && !permitted() {
+                    break;
+                }
+            }
         }
         supply.off();
         Ok(elapsed)
@@ -1174,7 +1215,7 @@ mod tests {
     fn the_new_drive_repeats_the_old_loop_call_for_call() {
         // Outcome and the full call trace (every output and supply call,
         // every permission question and every sleep, in order) against the
-        // loop as it was before the step-wise drive, for refusals at every
+        // reference loop, for refusals at every
         // point, late sleeps, and each driver failure.
         for case in cases() {
             let old = trace(case, |o, s, now, sleep, ok| {

@@ -6,12 +6,12 @@
     "ru": "M11 · первая работа насоса DFR0523 под наблюдением"
   },
   "verification": {
-    "en": "Planned DFR0457 wiring · nothing new connected or verified",
-    "ru": "План с DFR0457 · ничего нового не подключено и не проверено"
+    "en": "Plan. A1-A3 photos received. No M11 electrical checks confirmed.",
+    "ru": "План. Фото A1-A3 есть. Электрические проверки M11 не подтверждены."
   },
   "description": {
-    "en": "Permanent M11 guide. Starts from the canonical bench state of 2026-12-20 (unchanged). New parts are drawn without wires until the owner confirms each connection. Source of truth for the M11 assembly.",
-    "ru": "Постоянный путеводитель M11. Основа: каноническое состояние стенда от 2026-12-20 (без изменений). Новые компоненты нарисованы без проводов, пока владелец не подтвердит каждое подключение. Источник истины для сборки M11."
+    "en": "M11 plan based on /api/state/current of 2026-12-27. Start with B0 and B2. Each step shows its target layout. Check actual conditions before acting.",
+    "ru": "План M11 по снимку /api/state/current от 27.12.2026. Сначала B0 и B2. Каждый шаг показывает целевую сборку только для этого этапа. Сверить фактическое состояние перед действием."
   },
   "power": "on",
   "devices": [
@@ -101,8 +101,8 @@
       "y": 852,
       "ratio": 10,
       "label": {
-        "en": "CH1 · GPIO5",
-        "ru": "CH1 · GPIO5"
+        "en": "CH1 · h35, from C1s h40",
+        "ru": "CH1 · h35, с C1s h40"
       },
       "rotation": 270,
       "clipPosition": [
@@ -117,8 +117,8 @@
       "y": 852,
       "ratio": 10,
       "label": {
-        "en": "CH2 · 3V3",
-        "ru": "CH2 · 3V3"
+        "en": "CH2 · a45, from C1s a50",
+        "ru": "CH2 · a45, с C1s a50"
       },
       "rotation": 270,
       "clipPosition": [
@@ -132,8 +132,8 @@
       "x": -174,
       "y": 504,
       "label": {
-        "en": "USB · on",
-        "ru": "USB · включено"
+        "en": "USB · power per step",
+        "ru": "USB · питание по шагу"
       },
       "usbPower": "on"
     },
@@ -238,23 +238,23 @@
       "x": 1960,
       "y": 620,
       "label": {
-        "en": "DFR0523 pump + driver · NOT CONNECTED",
-        "ru": "DFR0523 насос + драйвер · НЕ ПОДКЛЮЧЁН"
+        "en": "DFR0523 pump + driver",
+        "ru": "DFR0523 насос + драйвер"
       },
       "description": {
-        "en": "ACT-01. Seen in photos 2026-12-24: driver board \"Gravity Peristaltic Pump V1.0\" on motor NKP-DE-B08D (U: 6 V), Gravity connector D / + / −; supplied harness green/red/black ending in a 3-way female Dupont housing. Motor current flows through this harness and its PH2.0 connector by design; the Dupont end is not used for power. Colour to pin mapping not yet checked with the meter. Behaviour without pulses unknown; with the DFR0457 the driver has no supply outside a dose.",
-        "ru": "ACT-01. Видно на фото 2026-12-24: плата драйвера «Gravity Peristaltic Pump V1.0» на моторе NKP-DE-B08D (U: 6 В), разъём Gravity D / + / −; в комплекте жгут зелёный/красный/чёрный с 3-контактной колодкой Dupont «мама». Ток мотора по конструкции идёт через этот жгут и разъём PH2.0; конец Dupont для силовой цепи не используется. Соответствие цветов и выводов мультиметром ещё не проверено. Поведение без импульсов неизвестно; с DFR0457 вне дозы у драйвера нет питания."
+        "en": "Photo A1. V1.0, soldered motor. Check D / + / -. Harness ratings, D thresholds at 3.3 V and back-feed unconfirmed.",
+        "ru": "Фото A1. V1.0, мотор припаян. D / + / - проверить. Допуск жгута, пороги D при 3,3 В и обратное питание не подтверждены."
       },
       "rotation": 0
     },
     {
       "id": "psu595",
       "type": "dc595",
-      "x": 1500,
-      "y": -420,
+      "x": 1440,
+      "y": -440,
       "label": {
-        "en": "GlobTek 5.95 V · pump supply · UNPLUGGED",
-        "ru": "GlobTek 5,95 В · питание насоса · НЕ В СЕТИ"
+        "en": "GlobTek 5.95 V",
+        "ru": "GlobTek 5,95 В"
       },
       "description": {
         "en": "POWER-03. Label seen in photo 2026-12-24: TR9CB3000LCP-N(R6B), model GT-46200-1806-0.5-T3, 5.95 V / 3 A / 18 W. Polarity symbol not legible in the photo; centre positive is owner-reported. Plug size not measured (5.5 × 2.5 mm expected). Voltage and polarity not yet measured. Mates with the Tensility 10-03671 pigtail (ordered, not received).",
@@ -268,8 +268,8 @@
       "x": 200,
       "y": 60,
       "label": {
-        "en": "LS03 float switch (tank) · NOT CONNECTED",
-        "ru": "Поплавок LS03 (бак) · НЕ ПОДКЛЮЧЁН"
+        "en": "LS03 float switch (tank)",
+        "ru": "Поплавок LS03 (бак)"
       },
       "description": {
         "en": "LEVEL-01. Planned to GPIO1 and GND (closes to GND when safe). Contact state per orientation not measured. Seen in photo 2026-12-24: side-mount body with hinged float, threaded gland with nut and O-ring, grey cable with two tinned wires (white, violet). Body moulding: MEDER electronic, LS03-1A66-PA-500W; DigiKey 374-1002-ND \"SPST NC/NO\": open or closed depends on mounting orientation, settled by B2.",
@@ -282,12 +282,12 @@
       "x": -320,
       "y": -380,
       "label": {
-        "en": "SEN0454 leak detector · NOT CONNECTED",
-        "ru": "SEN0454 датчик протечки · НЕ ПОДКЛЮЧЁН"
+        "en": "SEN0454 leak detector",
+        "ru": "SEN0454 датчик протечки"
       },
       "description": {
-        "en": "LEAK-01. Seen in photos 2026-12-24: SEN0454 (DigiKey 1738-SEN0454-ND, date code 260327), white body with two electrodes, black cable with five tinned wires red, black, blue, green, yellow. Colours match the documented set (red +7-18 V, black 0 V, blue COM, green NO, yellow NC), but no marking on the unit confirms them: B3 checks every wire with the meter. Planned relay contact to GPIO0 and GND (closes to GND when safe). Isolation of the relay contacts and the unpowered state not measured.",
-        "ru": "LEAK-01. На фото 2026-12-24: SEN0454 (DigiKey 1738-SEN0454-ND, код даты 260327), белый корпус с двумя электродами, чёрный кабель с пятью лужёными проводами: красный, чёрный, синий, зелёный, жёлтый. Цвета совпадают с документированными (красный +7-18 В, чёрный 0 В, синий COM, зелёный NO, жёлтый NC), но маркировки на самом датчике нет: B3 проверяет каждый провод мультиметром. План: контакт реле на GPIO0 и GND (замкнут на GND в безопасном состоянии). Изоляция контактов реле и состояние без питания не измерены."
+        "en": "Photo A3. COM/NO/NC here mark blue/green/yellow candidates per DFRobot. Check B3a-c. Do not select by colour or NC alone.",
+        "ru": "Фото A3. Значки COM/NO/NC здесь обозначают синий/зелёный/жёлтый кандидаты по DFRobot. Проверить B3a-c. Нельзя выбирать по цвету или слову NC."
       }
     },
     {
@@ -296,8 +296,8 @@
       "x": -1240,
       "y": -360,
       "label": {
-        "en": "Seeed 12 V · leak detector only · UNPLUGGED",
-        "ru": "Seeed 12 В · только датчик протечки · НЕ В СЕТИ"
+        "en": "Seeed 12 V",
+        "ru": "Seeed 12 В"
       },
       "description": {
         "en": "POWER-04. Label seen in photo 2026-12-24: ASSA67E-120200 (Seeed 110061506), 12.0 V / 2.0 A / 24 W, centre-positive symbol. Plug size not measured (5.5 × 2.1 mm expected). Mating socket: Delock 65421 screw-terminal socket, ordered at Reichelt, not received. Never to DFR0523, ESP32 or a GPIO.",
@@ -310,8 +310,8 @@
       "x": -460,
       "y": 60,
       "label": {
-        "en": "PeakTech P 4390 · not connected",
-        "ru": "PeakTech P 4390 · не подключён"
+        "en": "PeakTech P 4390",
+        "ru": "PeakTech P 4390"
       }
     },
     {
@@ -320,8 +320,8 @@
       "x": 1300,
       "y": 540,
       "label": {
-        "en": "DFR0457 · pump supply switch · NOT CONNECTED",
-        "ru": "DFR0457 · ключ питания насоса · НЕ ПОДКЛЮЧЁН"
+        "en": "DFR0457",
+        "ru": "DFR0457"
       },
       "description": {
         "en": "ACT-02 (owned). V1.0 schematic: high-side P-MOSFET, gate pulled to VIN by R3 33 kΩ, EL357N optocoupler pulls it on through R2 3.3 kΩ; control input 470 Ω to the opto LED plus 2 kΩ indicator LED, no pull-down of its own. The opto transistor returns to the power GND terminal: that terminal must be wired. Off-state on this unit not yet measured. Same MCU as the pulses: not an independent stop. Seen in photos 2026-12-24: board marked \"MOSFET Power Controller (V1.0)\", HM70P04K, screw terminals VIN / GND / VOUT, input resistors marked 471 (470 Ω) and 202 (2 kΩ) as in the schematic; Gravity harness green/red/black supplied.",
@@ -332,46 +332,49 @@
     {
       "id": "fuse",
       "type": "fuse",
-      "x": 1700,
-      "y": 330,
+      "x": 1570,
+      "y": 399,
       "label": {
-        "en": "IMAXX H7120 + FK1 3 A · ORDERED",
-        "ru": "IMAXX H7120 + FK1 3 А · ЗАКАЗАН"
+        "en": "IMAXX H7120 + FK1 3 A",
+        "ru": "IMAXX H7120 + FK1 3 А"
       },
       "description": {
-        "en": "ORDER-37/38. Drawn with the generic 5 × 20 mm holder. Protects the wiring against a short; it does not stop a pump that keeps running.",
-        "ru": "ORDER-37/38. Нарисован общий держатель 5 × 20 мм. Защищает провода от КЗ; насос, который продолжает работать, он не остановит."
+        "en": "Generic drawing. Verify MINI 3 A marking and voltage rating. Wiring protection given sufficient fault current. No emergency stop.",
+        "ru": "Символ условный. Проверить маркировку MINI 3 А и допуск по напряжению. Защита проводки при достаточном токе КЗ. Не аварийный стоп."
       },
-      "rotation": 180
+      "rotation": 180,
+      "rating": {
+        "amps": 3
+      }
     },
     {
       "id": "wagoG",
       "type": "leverSplice",
-      "x": 1760,
-      "y": 900,
+      "x": 2110,
+      "y": 420,
       "label": {
-        "en": "WAGO 221-413 · pump return · ORDERED",
-        "ru": "WAGO 221-413 · минус насоса · ЗАКАЗАН"
+        "en": "WAGO G · pump return",
+        "ru": "WAGO G · минус насоса"
       },
       "rotation": 0
     },
     {
       "id": "wagoR",
       "type": "leverSplice",
-      "x": 1060,
-      "y": 800,
+      "x": 1350,
+      "y": 815,
       "label": {
-        "en": "WAGO 221-413 · signal reference · ORDERED",
-        "ru": "WAGO 221-413 · опорная земля сигнала · ЗАКАЗАН"
+        "en": "WAGO R · signal reference",
+        "ru": "WAGO R · опорная земля"
       },
       "rotation": 180
     },
     {
       "id": "RD",
       "type": "resistor",
-      "x": 540,
-      "y": 506,
-      "rotation": 270,
+      "x": 419,
+      "y": 538,
+      "rotation": 90,
       "ohms": 1000,
       "mount": "board",
       "leadHoles": [
@@ -390,13 +393,13 @@
     {
       "id": "RG",
       "type": "resistor",
-      "x": 900,
+      "x": 627,
       "y": 506,
-      "rotation": 270,
+      "rotation": 90,
       "ohms": 10000,
       "mount": "board",
       "leadHoles": [
-        "g25",
+        "g22",
         "g27"
       ],
       "label": {
@@ -411,24 +414,26 @@
     {
       "id": "P3",
       "type": "probe",
-      "x": 780,
-      "y": 880,
+      "x": 740,
+      "y": 910,
       "ratio": 10,
       "label": {
         "en": "CH3 · GPIO4 enable (if a third probe exists)",
         "ru": "CH3 · разрешение GPIO4 (если есть третий щуп)"
-      }
+      },
+      "rotation": 270
     },
     {
       "id": "P4",
       "type": "probe",
-      "x": 1450,
-      "y": 1000,
+      "x": 1670,
+      "y": 914,
       "ratio": 10,
       "label": {
         "en": "CH4 · driver + (if a fourth probe exists)",
         "ru": "CH4 · + драйвера (если есть четвёртый щуп)"
-      }
+      },
+      "rotation": 270
     },
     {
       "id": "gnd27",
@@ -453,6 +458,47 @@
         "en": "Male-to-male jumper · i27 (CH4 ground, planned)",
         "ru": "Перемычка папа-папа · i27 (земля CH4, план)"
       }
+    },
+    {
+      "id": "jack5",
+      "type": "dcJackCable25",
+      "x": 1640,
+      "y": 245,
+      "label": {
+        "en": "Tensility 10-03671 · 5.5 x 2.5",
+        "ru": "Tensility 10-03671 · 5,5 x 2,5"
+      }
+    },
+    {
+      "id": "jack12",
+      "type": "dcJackScrew",
+      "x": -827,
+      "y": -37,
+      "label": {
+        "en": "Delock 65421 · 5.5 x 2.1",
+        "ru": "Delock 65421 · 5,5 x 2,1"
+      }
+    },
+    {
+      "id": "AA",
+      "type": "battery",
+      "x": -230,
+      "y": -650,
+      "label": {
+        "en": "Relay test · 1.5 V AA",
+        "ru": "Проба реле · AA 1,5 В"
+      }
+    },
+    {
+      "id": "RT",
+      "type": "resistor",
+      "x": 165,
+      "y": -646,
+      "label": {
+        "en": "Test · 10 kΩ",
+        "ru": "Тест · 10 кОм"
+      },
+      "ohms": 10000
     }
   ],
   "wires": [
@@ -760,8 +806,8 @@
       "color": "#94a3b8",
       "kind": "circuit",
       "label": {
-        "en": "Single Delock 83901 2 m cable, no extension (user-reported), PC USB → board #1",
-        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя), USB ПК → плата №1"
+        "en": "Board 1 USB. Confirm source, PC or power bank. Single supply.",
+        "ru": "USB платы №1. Проверить источник, ПК или аккумулятор. Одно питание."
       },
       "evidence": "observed"
     },
@@ -1020,13 +1066,23 @@
     {
       "id": "m11-pos-fuse",
       "kind": "circuit",
-      "from": "psu595:+",
+      "from": "jack5:center",
       "to": "fuse:1",
       "color": "#d62728",
       "label": {
         "en": "+ (plug centre) via the Tensility 10-03671 pigtail lead → fuse",
         "ru": "+ (центр штекера) через провод пигтейла Tensility 10-03671 → предохранитель"
-      }
+      },
+      "via": [
+        [
+          2070,
+          275
+        ],
+        [
+          2070,
+          437
+        ]
+      ]
     },
     {
       "id": "m11-fuse-vin",
@@ -1037,7 +1093,21 @@
       "label": {
         "en": "Fuse → DFR0457 VIN, 0.5 mm²",
         "ru": "Предохранитель → DFR0457 VIN, 0,5 мм²"
-      }
+      },
+      "via": [
+        [
+          1578,
+          493
+        ],
+        [
+          1610,
+          493
+        ],
+        [
+          1610,
+          693
+        ]
+      ]
     },
     {
       "id": "m11-vout-pump",
@@ -1048,12 +1118,18 @@
       "label": {
         "en": "DFR0457 VOUT → DFR0523 + (red harness wire, to confirm)",
         "ru": "DFR0457 VOUT → DFR0523 + (красный провод жгута, уточнить)"
-      }
+      },
+      "via": [
+        [
+          2056,
+          592
+        ]
+      ]
     },
     {
       "id": "m11-neg",
       "kind": "circuit",
-      "from": "psu595:-",
+      "from": "jack5:sleeve",
       "to": "wagoG:3",
       "color": "#111111",
       "label": {
@@ -1062,16 +1138,16 @@
       },
       "via": [
         [
-          2650,
-          68
+          2220,
+          311
         ],
         [
-          2650,
-          1050
+          2220,
+          568
         ],
         [
-          1856,
-          1050
+          2206,
+          568
         ]
       ]
     },
@@ -1084,7 +1160,17 @@
       "label": {
         "en": "DFR0523 − (black harness wire, to confirm) → WAGO",
         "ru": "DFR0523 − (чёрный провод жгута, уточнить) → WAGO"
-      }
+      },
+      "via": [
+        [
+          2083,
+          551
+        ],
+        [
+          2169,
+          551
+        ]
+      ]
     },
     {
       "id": "m11-link",
@@ -1098,16 +1184,20 @@
       },
       "via": [
         [
-          1782,
-          1075
+          2132,
+          564
         ],
         [
-          1230,
-          1075
+          1650,
+          564
         ],
         [
-          1230,
-          800
+          1650,
+          792
+        ],
+        [
+          1446,
+          792
         ]
       ]
     },
@@ -1123,16 +1213,16 @@
       },
       "via": [
         [
-          1600,
+          1584,
           643
         ],
         [
-          1600,
-          785
+          1584,
+          780
         ],
         [
-          1119,
-          785
+          1409,
+          780
         ]
       ]
     },
@@ -1149,11 +1239,11 @@
       "via": [
         [
           560,
-          768
+          764
         ],
         [
-          1082,
-          768
+          1372,
+          764
         ]
       ]
     },
@@ -1182,28 +1272,20 @@
       "id": "m11-gpio4",
       "kind": "circuit",
       "from": "board:j54",
-      "to": "board:f25",
+      "to": "board:f22",
       "color": "#ff7f0e",
       "label": {
-        "en": "GPIO4 (j54, the only free hole of strip 54) → strip 25, clear of the USB plug",
-        "ru": "GPIO4 (j54, единственное свободное отверстие полосы 54) → полоса 25, в стороне от штекера USB"
+        "en": "GPIO4 (j54, the only free hole of strip 54) → strip 22, clear of the USB plug",
+        "ru": "GPIO4 (j54, единственное свободное отверстие полосы 54) → полоса 22, в стороне от штекера USB"
       },
       "via": [
         [
           176,
-          670
+          675
         ],
         [
-          700,
-          670
-        ],
-        [
-          700,
-          534
-        ],
-        [
-          640,
-          534
+          688,
+          675
         ]
       ]
     },
@@ -1220,35 +1302,27 @@
       "via": [
         [
           160,
-          684
-        ],
-        [
-          720,
-          684
-        ],
-        [
-          720,
-          526
+          690
         ],
         [
           608,
-          526
+          690
         ]
       ]
     },
     {
       "id": "m11-en",
       "kind": "circuit",
-      "from": "board:j25",
+      "from": "board:j22",
       "to": "sw:control",
       "color": "#ff7f0e",
       "label": {
-        "en": "Strip 25 (GPIO4) → DFR0457 control",
-        "ru": "Полоса 25 (GPIO4) → управление DFR0457"
+        "en": "Strip 22 (GPIO4) → DFR0457 control",
+        "ru": "Полоса 22 (GPIO4) → управление DFR0457"
       },
       "via": [
         [
-          640,
+          688,
           724
         ],
         [
@@ -1289,13 +1363,31 @@
     {
       "id": "m11-ch4",
       "kind": "lead",
-      "from": "sw:VOUT",
+      "from": "pump:+",
       "to": "P4:tip",
       "color": "#9467bd",
       "label": {
-        "en": "CH4 tip → driver + (DFR0457 VOUT)",
-        "ru": "Щуп CH4 → + драйвера (VOUT DFR0457)"
-      }
+        "en": "CH4 at driver +",
+        "ru": "CH4 на + драйвера"
+      },
+      "via": [
+        [
+          2056,
+          611
+        ],
+        [
+          1735,
+          611
+        ],
+        [
+          1735,
+          818
+        ],
+        [
+          1770,
+          818
+        ]
+      ]
     },
     {
       "id": "m11-ch4-gnd",
@@ -1317,18 +1409,42 @@
       "label": {
         "en": "RIGOL CH4",
         "ru": "RIGOL CH4"
-      }
+      },
+      "via": [
+        [
+          1275,
+          1100
+        ],
+        [
+          1770,
+          1100
+        ]
+      ]
     },
     {
       "id": "m11-ch3",
       "kind": "lead",
-      "from": "board:i25",
+      "from": "board:i22",
       "to": "P3:tip",
       "color": "#8c564b",
       "label": {
-        "en": "CH3 tip → GPIO4 (i25)",
-        "ru": "Щуп CH3 → GPIO4 (i25)"
-      }
+        "en": "CH3 tip → GPIO4 (i22)",
+        "ru": "Щуп CH3 → GPIO4 (i22)"
+      },
+      "via": [
+        [
+          706,
+          598
+        ],
+        [
+          706,
+          787
+        ],
+        [
+          840,
+          787
+        ]
+      ]
     },
     {
       "id": "m11-ch3-gnd",
@@ -1350,13 +1466,23 @@
       "label": {
         "en": "RIGOL CH3",
         "ru": "RIGOL CH3"
-      }
+      },
+      "via": [
+        [
+          1233,
+          1090
+        ],
+        [
+          840,
+          1090
+        ]
+      ]
     },
     {
       "id": "m11-dmm-red",
       "kind": "lead",
       "from": "DMM:VΩ",
-      "to": "psu595:+",
+      "to": "jack5:center",
       "color": "#d62728",
       "label": {
         "en": "DMM red → pigtail lead thought to be +",
@@ -1367,33 +1493,11 @@
       "id": "m11-dmm-black",
       "kind": "lead",
       "from": "DMM:COM",
-      "to": "psu595:-",
+      "to": "jack5:sleeve",
       "color": "#111111",
       "label": {
         "en": "DMM black → the other pigtail lead",
         "ru": "Чёрный щуп → другой провод пигтейла"
-      }
-    },
-    {
-      "id": "m11-dmm-vout",
-      "kind": "lead",
-      "from": "DMM:VΩ",
-      "to": "sw:VOUT",
-      "color": "#d62728",
-      "label": {
-        "en": "DMM red → DFR0457 VOUT",
-        "ru": "Красный щуп → DFR0457 VOUT"
-      }
-    },
-    {
-      "id": "m11-dmm-gnd",
-      "kind": "lead",
-      "from": "DMM:COM",
-      "to": "wagoG:3",
-      "color": "#111111",
-      "label": {
-        "en": "DMM black → pump return",
-        "ru": "Чёрный щуп → минус насоса"
       }
     },
     {
@@ -1427,7 +1531,21 @@
       "label": {
         "en": "Planned · float white → a53 (J1.10 GPIO1)",
         "ru": "План · поплавок белый → a53 (J1.10 GPIO1)"
-      }
+      },
+      "via": [
+        [
+          141,
+          110
+        ],
+        [
+          141,
+          354
+        ],
+        [
+          192,
+          354
+        ]
+      ]
     },
     {
       "id": "m11-float-gnd",
@@ -1438,84 +1556,363 @@
       "label": {
         "en": "Planned · float violet → a51 (J1.8 GND)",
         "ru": "План · поплавок фиолетовый → a51 (J1.8 GND)"
-      }
+      },
+      "via": [
+        [
+          154,
+          170
+        ],
+        [
+          154,
+          370
+        ],
+        [
+          224,
+          370
+        ]
+      ]
     },
     {
       "id": "m11-leak-com",
       "kind": "circuit",
       "from": "leak:COM",
-      "to": "board:a52",
+      "to": "board:a49",
       "color": "#2450a4",
       "label": {
-        "en": "Planned · leak COM (blue, unverified) → a52 (J1.9 GPIO0)",
-        "ru": "План · протечка COM (синий, не проверен) → a52 (J1.9 GPIO0)"
-      }
+        "en": "Only after B3c. Relay common to a49 GND",
+        "ru": "Только после B3c. Общий контакт реле на a49 GND"
+      },
+      "via": [
+        [
+          114,
+          -230
+        ],
+        [
+          114,
+          322
+        ],
+        [
+          256,
+          322
+        ]
+      ]
     },
     {
-      "id": "m11-dmm-leak-com",
-      "kind": "lead",
+      "id": "plug12",
+      "from": "psu12:plug",
+      "to": "jack12:jack",
+      "color": "#111111",
+      "kind": "circuit",
+      "via": [
+        [
+          -375,
+          -290
+        ],
+        [
+          -375,
+          -77
+        ],
+        [
+          -874,
+          -77
+        ],
+        [
+          -874,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "plug5",
+      "from": "psu595:plug",
+      "to": "jack5:jack",
+      "color": "#111111",
+      "kind": "circuit",
+      "via": [
+        [
+          2000,
+          221
+        ],
+        [
+          1590,
+          221
+        ],
+        [
+          1590,
+          293
+        ]
+      ]
+    },
+    {
+      "id": "red12",
+      "from": "jack12:+",
+      "to": "leak:V+",
+      "color": "#d62728",
+      "kind": "circuit",
+      "via": [
+        [
+          -540,
+          -7
+        ],
+        [
+          -540,
+          -402
+        ],
+        [
+          200,
+          -402
+        ],
+        [
+          200,
+          -320
+        ]
+      ]
+    },
+    {
+      "id": "black12",
+      "from": "jack12:-",
+      "to": "leak:GND",
+      "color": "#111111",
+      "kind": "circuit",
+      "via": [
+        [
+          -515,
+          25
+        ],
+        [
+          -515,
+          -420
+        ],
+        [
+          222,
+          -420
+        ],
+        [
+          222,
+          -275
+        ]
+      ]
+    },
+    {
+      "id": "relay-in",
+      "from": "leak:NO",
+      "to": "board:a52",
+      "color": "#228833",
+      "kind": "circuit",
+      "label": {
+        "en": "Only the pair proven in B3c. Green candidate",
+        "ru": "Только проверенная B3c пара. Зелёный кандидат"
+      },
+      "via": [
+        [
+          98,
+          -185
+        ],
+        [
+          98,
+          338
+        ],
+        [
+          208,
+          338
+        ]
+      ]
+    },
+    {
+      "id": "aa-pos",
+      "from": "AA:+",
+      "to": "RT:1",
+      "color": "#d62728",
+      "kind": "circuit"
+    },
+    {
+      "id": "aa-input",
+      "from": "RT:2",
+      "to": "leak:NO",
+      "color": "#228833",
+      "kind": "circuit",
+      "via": [
+        [
+          186,
+          -185
+        ]
+      ]
+    },
+    {
+      "id": "aa-return",
+      "from": "leak:COM",
+      "to": "AA:-",
+      "color": "#111111",
+      "kind": "circuit",
+      "via": [
+        [
+          170,
+          -230
+        ],
+        [
+          170,
+          -465
+        ],
+        [
+          -216,
+          -465
+        ]
+      ]
+    },
+    {
+      "id": "test-r-leak-COM",
       "from": "DMM:VΩ",
       "to": "leak:COM",
       "color": "#d62728",
-      "label": {
-        "en": "DMM red → leak blue (COM?)",
-        "ru": "Красный щуп → синий провод протечки (COM?)"
-      }
+      "kind": "lead"
     },
     {
-      "id": "m11-dmm-leak-no",
-      "kind": "lead",
+      "id": "test-b-leak-NO",
       "from": "DMM:COM",
       "to": "leak:NO",
       "color": "#111111",
-      "label": {
-        "en": "DMM black → leak green (NO?)",
-        "ru": "Чёрный щуп → зелёный провод протечки (NO?)"
-      }
+      "kind": "lead"
     },
     {
-      "id": "m11-dmm-leak-nc",
-      "kind": "lead",
+      "id": "test-b-leak-NC",
       "from": "DMM:COM",
       "to": "leak:NC",
       "color": "#111111",
-      "label": {
-        "en": "DMM black → leak yellow (NC?)",
-        "ru": "Чёрный щуп → жёлтый провод протечки (NC?)"
-      }
+      "kind": "lead"
     },
     {
-      "id": "m11-dmm-leak-no-r",
-      "kind": "lead",
+      "id": "test-r-leak-NO",
       "from": "DMM:VΩ",
       "to": "leak:NO",
       "color": "#d62728",
-      "label": {
-        "en": "DMM red → leak green (NO?)",
-        "ru": "Красный щуп → зелёный провод протечки (NO?)"
-      }
+      "kind": "lead"
     },
     {
-      "id": "m11-dmm-leak-vplus",
-      "kind": "lead",
+      "id": "test-b-leak-Vplus",
       "from": "DMM:COM",
       "to": "leak:V+",
       "color": "#111111",
-      "label": {
-        "en": "DMM black → leak red (+12 V wire)",
-        "ru": "Чёрный щуп → красный провод протечки (+12 В)"
-      }
+      "kind": "lead"
     },
     {
-      "id": "m11-dmm-leak-gnd",
-      "kind": "lead",
+      "id": "test-b-leak-GND",
       "from": "DMM:COM",
       "to": "leak:GND",
       "color": "#111111",
-      "label": {
-        "en": "DMM black → leak black (0 V wire)",
-        "ru": "Чёрный щуп → чёрный провод протечки (0 В)"
-      }
+      "kind": "lead"
+    },
+    {
+      "id": "test-r-leak-NC",
+      "from": "DMM:VΩ",
+      "to": "leak:NC",
+      "color": "#d62728",
+      "kind": "lead"
+    },
+    {
+      "id": "test-r-jack12-plus",
+      "from": "DMM:VΩ",
+      "to": "jack12:+",
+      "color": "#d62728",
+      "kind": "lead"
+    },
+    {
+      "id": "test-b-jack12--",
+      "from": "DMM:COM",
+      "to": "jack12:-",
+      "color": "#111111",
+      "kind": "lead"
+    },
+    {
+      "id": "test-b-leak-COM",
+      "from": "DMM:COM",
+      "to": "leak:COM",
+      "color": "#111111",
+      "kind": "lead"
+    },
+    {
+      "id": "test-r-sw-VIN",
+      "from": "DMM:VΩ",
+      "to": "sw:VIN",
+      "color": "#d62728",
+      "kind": "lead"
+    },
+    {
+      "id": "test-b-sw-GND",
+      "from": "DMM:COM",
+      "to": "sw:GND",
+      "color": "#111111",
+      "kind": "lead"
+    },
+    {
+      "id": "test-r-sw-VOUT",
+      "from": "DMM:VΩ",
+      "to": "sw:VOUT",
+      "color": "#d62728",
+      "kind": "lead"
+    },
+    {
+      "id": "d-tip",
+      "from": "board:h40",
+      "to": "P1:tip",
+      "color": "#eeeeee",
+      "kind": "lead",
+      "via": [
+        [
+          400,
+          645
+        ],
+        [
+          436,
+          645
+        ],
+        [
+          436,
+          777
+        ],
+        [
+          480,
+          777
+        ]
+      ]
+    },
+    {
+      "id": "en-tip",
+      "from": "board:a50",
+      "to": "P2:tip",
+      "color": "#8c31a0",
+      "kind": "lead",
+      "via": [
+        [
+          240,
+          393
+        ],
+        [
+          74,
+          393
+        ],
+        [
+          74,
+          729
+        ],
+        [
+          642,
+          729
+        ]
+      ]
+    },
+    {
+      "id": "test-r-pump-plus",
+      "from": "DMM:VΩ",
+      "to": "pump:+",
+      "color": "#d62728",
+      "kind": "lead"
+    },
+    {
+      "id": "test-b-pump--",
+      "from": "DMM:COM",
+      "to": "pump:-",
+      "color": "#111111",
+      "kind": "lead"
     }
   ],
   "steps": [
@@ -1525,8 +1922,8 @@
         "ru": "A1 · Сфотографируйте насос DFR0523 и драйвер"
       },
       "instruction": {
-        "en": "Nothing is connected or powered. Pump and driver stay unplugged on the table. ESP32 board #1 stays powered over USB and keeps sending telemetry; do not touch its USB cable or the breadboard.",
-        "ru": "Ничего не подключено и не под напряжением. Насос и драйвер лежат отдельно, не подключены. Плата ESP32 №1 остаётся под питанием от USB и продолжает слать телеметрию; её USB-кабель и breadboard не трогать."
+        "en": "Pump and driver isolated and unpowered. Leave board 1 USB and BB830 alone.",
+        "ru": "Насос и драйвер без питания, отдельно. Не трогать USB платы №1 и BB830."
       },
       "expected": {
         "en": "Readable photos of both driver sides, its connector, the motor terminals and every supplied cable. Received 2026-12-24: driver V1.0 with D / + / − silkscreen, motor NKP-DE-B08D 6 V, 3-pin harness green/red/black ending in a 3-way female Dupont housing.",
@@ -1537,7 +1934,12 @@
         "ru": "Ничего не подключать. Ничего не отпаивать."
       },
       "power": "on",
-      "leads": [],
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
       "completed": true,
       "actions": [
         {
@@ -1613,22 +2015,58 @@
       ],
       "layout": {
         "removed": [
+          "plug12",
+          "red12",
+          "black12",
           "m11-float-gpio1",
           "m11-float-gnd",
           "m11-leak-com",
+          "relay-in",
           "m11-pos-fuse",
           "m11-fuse-vin",
           "m11-neg",
           "m11-link",
           "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          }
         ]
       },
       "completableBy": "person"
@@ -1651,7 +2089,12 @@
         "ru": "Адаптер в розетку не включать."
       },
       "power": "on",
-      "leads": [],
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
       "completed": true,
       "actions": [
         {
@@ -1691,22 +2134,58 @@
       ],
       "layout": {
         "removed": [
+          "plug12",
+          "red12",
+          "black12",
           "m11-float-gpio1",
           "m11-float-gnd",
           "m11-leak-com",
+          "relay-in",
           "m11-pos-fuse",
           "m11-fuse-vin",
           "m11-neg",
           "m11-link",
           "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          }
         ]
       },
       "completableBy": "person"
@@ -1729,7 +2208,12 @@
         "ru": "Ничего не включать."
       },
       "power": "on",
-      "leads": [],
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
       "completed": true,
       "actions": [
         {
@@ -1786,675 +2270,1407 @@
       ],
       "layout": {
         "removed": [
+          "plug12",
+          "red12",
+          "black12",
           "m11-float-gpio1",
           "m11-float-gnd",
           "m11-leak-com",
+          "relay-in",
           "m11-pos-fuse",
           "m11-fuse-vin",
           "m11-neg",
           "m11-link",
           "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          }
         ]
       },
       "completableBy": "person"
     },
     {
       "title": {
-        "en": "B1 · GlobTek voltage and polarity at the pigtail",
-        "ru": "B1 · Напряжение и полярность GlobTek на пигтейле"
+        "en": "B0 · Check before B2",
+        "ru": "B0 · Сверка перед B2"
       },
       "instruction": {
-        "en": "Pigtail ends apart, nothing else connected. Plug the GlobTek into the pigtail, then into the mains. DMM DC V: red on the lead you think is +, black on the other. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
-        "ru": "Концы пигтейла разведены, больше ничего не подключено. Вставьте штекер GlobTek в пигтейл, затем адаптер в сеть. Мультиметр DC V: красный на провод, который считаем +, чёрный на другой. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
+        "en": "Leave USB, BB830 and SEN0601 alone. Confirm actual board power and probes. Earlier marks for two B3a pairs and B5 lack readings. Reconcile any existing assembly first.",
+        "ru": "Не трогайте USB, BB830 и тракт SEN0601. Уточните фактическое питание платы и положение щупов. В старой версии были отметки двух пар B3a и B5 без результатов. Если что-то уже подключено, сначала сверить со стендом."
       },
       "expected": {
-        "en": "+5.6…+6.0 V unloaded (label 5.95 V). The sign tells which lead is the centre.",
-        "ru": "+5,6…+6,0 В без нагрузки (по этикетке 5,95 В). Знак показывает, какой провод от центра."
+        "en": "Board 1 online. Both adapters disconnected. LS03 separate. B2 needs neither adapters nor B1.",
+        "ru": "Плата №1 онлайн. GlobTek и Seeed отключены. LS03 отдельно. Для B2 переходники и B1 не нужны."
       },
       "stop": {
-        "en": "Above 6.0 V or no reading: unplug from the mains, stop.",
-        "ru": "Выше 6,0 В или нет показаний: выньте из сети, стоп."
+        "en": "If conditions are unconfirmed, connect nothing.",
+        "ru": "Если условия не подтверждены, ничего не подключать."
       },
       "power": "on",
       "leads": [
-        "m11-dmm-red",
-        "m11-dmm-black"
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
       ],
-      "completed": false,
-      "meter": "DMM",
-      "mode": "voltage",
-      "min": 5.6,
-      "max": 6,
-      "unit": "V",
       "layout": {
         "removed": [
+          "plug12",
+          "red12",
+          "black12",
           "m11-float-gpio1",
           "m11-float-gnd",
           "m11-leak-com",
+          "relay-in",
           "m11-pos-fuse",
           "m11-fuse-vin",
           "m11-neg",
           "m11-link",
           "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
         ],
         "devices": [
           {
-            "id": "DMM",
-            "x": 2200,
-            "y": -150
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
           }
         ]
-      }
+      },
+      "completableBy": "person"
     },
     {
       "title": {
-        "en": "B2 · Float switch contacts",
-        "ru": "B2 · Контакты поплавка"
+        "en": "B2 · Loose LS03, two positions",
+        "ru": "B2 · LS03 отдельно, два положения"
       },
       "instruction": {
-        "en": "GlobTek out of the mains (B1 done). Float free on the table, both wires loose and connected to nothing. DMM continuity (or Ω): probes on the white and the violet wire. Hold the body with the thread pointing down, as if screwed into the tank bottom wall. 1) Tip the float down (empty tank). 2) Lift it up (full tank). Note the reading and the position you set in each case. Step power ON means the bench: board #1 stays on USB. The contacts under the probes must carry no voltage; that is what the continuity test needs. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
-        "ru": "GlobTek вынут из сети (B1 выполнен). Поплавок лежит отдельно, оба провода свободны и ни к чему не подключены. Мультиметр в прозвонке (или Ω): щупы на белый и фиолетовый провода. Держите корпус как при монтаже в боковой стенке бака. 1) Поплавок откинут вниз (бак пуст). 2) Поплавок поднят вверх (бак полон). Запишите показание и положение, которое вы установили, в каждом случае. Питание шага «ВКЛ» относится к стенду: плата #1 остаётся на USB. На контактах под щупами напряжения быть не должно - это и требуется для прозвонки. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
+        "en": "Bench USB on, float completely isolated. Side mounting, thread horizontal. Both wires free. Check 0 V DC first, lift probes and select Ω. USB on P 4390 display. Confirm and record each position separately, no typing readings.",
+        "ru": "Стенд под USB, поплавок полностью отсоединён. Корпус как на боковой стенке, резьба горизонтальна. Белый и фиолетовый ни с чем не соединены. Сначала убедиться в 0 В DC, затем снять щупы и выбрать Ω. USB на дисплее P 4390. Для каждого положения отдельное подтверждение и серия, без ввода показаний."
       },
       "expected": {
-        "en": "One position reads about 0 Ω (beep), the other OL. The firmware needs the contact closed when water is present (float up). If it is closed when the float is down, the float is turned 180° in its mount (LS03 SPST NC/NO by orientation); repeat to confirm.",
-        "ru": "В одном положении около 0 Ом (писк), в другом OL. Прошивке нужен контакт, замкнутый при наличии воды (поплавок вверху). Если он замкнут при поплавке внизу, поплавок разворачивается на 180° в креплении (LS03 SPST NC/NO в зависимости от ориентации); повторить для подтверждения."
+        "en": "Down OL, up near 0 Ω allowing for leads. Broken wire must mean empty.",
+        "ru": "Вниз OL, вверх около 0 Ω с учётом щупов. Обрыв должен означать пустой бак."
       },
       "stop": {
-        "en": "Closed or open in both positions, or a value between 1 Ω and 1 MΩ: stop.",
-        "ru": "Замкнут или разомкнут в обоих положениях, или значение между 1 Ом и 1 МОм: стоп."
+        "en": "Same, intermediate or reversed readings - stop. If reversed check whether the body can be mounted rotated 180° and retest both. No software inversion.",
+        "ru": "Одинаковые, промежуточные или обратные показания - стоп. При обратной логике проверить допустимый разворот корпуса на 180° и повторить оба положения. Без программной инверсии."
       },
       "power": "on",
       "leads": [
         "m11-dmm-float1",
-        "m11-dmm-float2"
+        "m11-dmm-float2",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
       ],
-      "completed": false,
+      "layout": {
+        "removed": [
+          "plug12",
+          "red12",
+          "black12",
+          "m11-float-gpio1",
+          "m11-float-gnd",
+          "m11-leak-com",
+          "relay-in",
+          "m11-pos-fuse",
+          "m11-fuse-vin",
+          "m11-neg",
+          "m11-link",
+          "m11-sw-gnd",
+          "m11-gpio4",
+          "m11-gnd62",
+          "m11-en",
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          }
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "Down · empty",
+            "ru": "Вниз · пусто"
+          },
+          "instruction": {
+            "en": "Lower float. Red to white, black to violet. Lift after recording.",
+            "ru": "Опустите поплавок. Красный на белый, чёрный на фиолетовый. После серии снимите щупы."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "m11-dmm-float1",
+            "m11-dmm-float2",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Up · water present",
+            "ru": "Вверх · вода есть"
+          },
+          "instruction": {
+            "en": "Raise float. Red to white, black to violet again.",
+            "ru": "Поднимите поплавок. Снова красный на белый, чёрный на фиолетовый."
+          },
+          "expected": {
+            "en": "Near 0 Ω",
+            "ru": "Около 0 Ω"
+          },
+          "leads": [
+            "m11-dmm-float1",
+            "m11-dmm-float2",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        }
+      ],
       "meter": "DMM",
-      "mode": "continuity",
+      "mode": "resistance"
+    },
+    {
+      "title": {
+        "en": "B3a · SEN0454 fully disconnected",
+        "ru": "B3a · SEN0454 полностью отключён"
+      },
+      "instruction": {
+        "en": "All five wires free. Seeed unplugged, no AA or ESP. Verify zero DC across pairs, lift probes and select Ω. COM/NO/NC on the drawing are candidates. Sources disagree on colours.",
+        "ru": "Все пять концов свободны. Seeed вне сети, нет AA и связей с ESP. Проверить 0 В DC на парах, снять щупы, выбрать Ω. COM/NO/NC на рисунке пока гипотеза. Цвета источников расходятся."
+      },
+      "expected": {
+        "en": "One pair closed without power. All six paths to power read OL. Only an isolation screen.",
+        "ru": "Без питания замкнута одна пара. Все шесть проверок к питанию дают OL. Это лишь первичный контроль изоляции."
+      },
+      "stop": {
+        "en": "If mapping differs, do not power until identified and diagram corrected. Never guess.",
+        "ru": "Если карта отличается, не подавать питание до идентификации и исправления рисунка. Не переставлять провода наугад."
+      },
+      "power": "on",
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "layout": {
+        "removed": [
+          "plug12",
+          "red12",
+          "black12",
+          "m11-float-gpio1",
+          "m11-float-gnd",
+          "m11-leak-com",
+          "relay-in",
+          "m11-pos-fuse",
+          "m11-fuse-vin",
+          "m11-neg",
+          "m11-link",
+          "m11-sw-gnd",
+          "m11-gpio4",
+          "m11-gnd62",
+          "m11-en",
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "DMM",
+            "x": 410,
+            "y": -435
+          }
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "blue - green",
+            "ru": "синий - зелёный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on blue - green.",
+            "ru": "Красный и чёрный щупы соответственно на синий - зелёный."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-NO",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "blue - yellow",
+            "ru": "синий - жёлтый"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on blue - yellow.",
+            "ru": "Красный и чёрный щупы соответственно на синий - жёлтый."
+          },
+          "expected": {
+            "en": "Near 0 Ω",
+            "ru": "Около 0 Ω"
+          },
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-NC",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "green - yellow",
+            "ru": "зелёный - жёлтый"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on green - yellow.",
+            "ru": "Красный и чёрный щупы соответственно на зелёный - жёлтый."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-NC",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "blue - red",
+            "ru": "синий - красный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on blue - red.",
+            "ru": "Красный и чёрный щупы соответственно на синий - красный."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-Vplus",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "blue - black",
+            "ru": "синий - чёрный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on blue - black.",
+            "ru": "Красный и чёрный щупы соответственно на синий - чёрный."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "green - red",
+            "ru": "зелёный - красный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on green - red.",
+            "ru": "Красный и чёрный щупы соответственно на зелёный - красный."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-Vplus",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "green - black",
+            "ru": "зелёный - чёрный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on green - black.",
+            "ru": "Красный и чёрный щупы соответственно на зелёный - чёрный."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "yellow - red",
+            "ru": "жёлтый - красный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on yellow - red.",
+            "ru": "Красный и чёрный щупы соответственно на жёлтый - красный."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "test-r-leak-NC",
+            "test-b-leak-Vplus",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "yellow - black",
+            "ru": "жёлтый - чёрный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on yellow - black.",
+            "ru": "Красный и чёрный щупы соответственно на жёлтый - чёрный."
+          },
+          "expected": {
+            "en": "OL",
+            "ru": "OL"
+          },
+          "leads": [
+            "test-r-leak-NC",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        }
+      ],
+      "meter": "DMM",
+      "mode": "resistance"
+    },
+    {
+      "title": {
+        "en": "B3s · Unloaded Seeed",
+        "ru": "B3s · Seeed без нагрузки"
+      },
+      "instruction": {
+        "en": "Confirm receipt and fit of Delock 65421. With power off mate Seeed to 5.5 x 2.1 jack. Screws unloaded. DC V, red on + screw, black on minus. Secure insulated probes before powering.",
+        "ru": "Только после получения и проверки Delock 65421. Вне сети состыковать Seeed и гнездо 5,5 x 2,1. Винты свободны. DC V, красный на + винт, чёрный на минус. Закрепить изолированные щупы, включить Seeed."
+      },
+      "expected": {
+        "en": "Positive near 12 V within 7-18 V. Disconnect and wait for zero before wiring.",
+        "ru": "Положительное напряжение около 12 В в пределах 7-18 В. Отключить и дождаться 0 В перед монтажом."
+      },
+      "stop": {
+        "en": "Disconnect 12 V on any fault. Keep away from GPIO. Never use continuity under power.",
+        "ru": "Снять 12 В при любой ошибке. Не подключать к GPIO. Не прозванивать под питанием."
+      },
+      "power": "on",
+      "leads": [
+        "test-r-jack12-plus",
+        "test-b-jack12--",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "layout": {
+        "removed": [
+          "red12",
+          "black12",
+          "m11-float-gpio1",
+          "m11-float-gnd",
+          "m11-leak-com",
+          "relay-in",
+          "m11-pos-fuse",
+          "m11-fuse-vin",
+          "m11-neg",
+          "m11-link",
+          "m11-sw-gnd",
+          "m11-gpio4",
+          "m11-gnd62",
+          "m11-en",
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "DMM",
+            "x": -490,
+            "y": -65
+          }
+        ]
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "B3b · Relay voltage screen",
+        "ru": "B3b · Проверка напряжения реле"
+      },
+      "instruction": {
+        "en": "Confirm supply pinout first. With Delock dead wire SEN0454 red to + and black to minus. Separate blue, green and yellow, no AA or ESP. Secure ends. Power Seeed. DC V only. Test dry then with a drop bridging both electrodes away from electronics.",
+        "ru": "Только при подтверждённой распиновке питания. На обесточенном Delock красный SEN0454 на +, чёрный на минус. Синий, зелёный, жёлтый раздельно, без AA и ESP. Закрепить концы. Включить Seeed. Только DC V. Проверить сухо и затем с каплей на обоих электродах вдали от электроники."
+      },
+      "expected": {
+        "en": "Magnitude below 0.1 V on every pair in both states. Disconnect Seeed, verify zero and dry.",
+        "ru": "На каждой паре в обоих состояниях менее 0,1 В по модулю. Выключить Seeed, проверить 0 В, высушить."
+      },
+      "stop": {
+        "en": "Disconnect 12 V on any fault. Keep away from GPIO. Never use continuity under power.",
+        "ru": "Снять 12 В при любой ошибке. Не подключать к GPIO. Не прозванивать под питанием."
+      },
+      "power": "on",
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
       "layout": {
         "removed": [
           "m11-float-gpio1",
           "m11-float-gnd",
           "m11-leak-com",
+          "relay-in",
           "m11-pos-fuse",
           "m11-fuse-vin",
           "m11-neg",
           "m11-link",
           "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "DMM",
+            "x": 410,
+            "y": -435
+          }
         ]
-      }
-    },
-    {
-      "title": {
-        "en": "B3a · Leak relay wires, no supply",
-        "ru": "B3a · Провода реле протечки, без питания"
       },
-      "instruction": {
-        "en": "SEN0454 not powered: its 12 V adapter out of the mains and the red/black wires not connected to it. All five wires loose with the ends apart. DMM continuity. One pair per action. Step power ON means the bench: board #1 stays on USB. The contacts under the probes must carry no voltage; that is what the continuity test needs. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
-        "ru": "SEN0454 без питания: его адаптер 12 В вынут из сети, красный и чёрный провода к нему не подключены. Все пять проводов свободны, концы разведены. Мультиметр в прозвонке. Одна пара на действие. Питание шага «ВКЛ» относится к стенду: плата #1 остаётся на USB. На контактах под щупами напряжения быть не должно - это и требуется для прозвонки. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
-      },
-      "expected": {
-        "en": "Blue is COM; exactly one of green/yellow is closed to it without supply; no relay wire touches red or black.",
-        "ru": "Синий - COM; без питания с ним замкнут ровно один из зелёного/жёлтого; ни один провод реле не соединён с красным или чёрным."
-      },
-      "stop": {
-        "en": "A relay wire connected to red or black, both or neither of green/yellow closed to blue: stop.",
-        "ru": "Провод реле соединён с красным или чёрным, или с синим замкнуты оба / ни одного из зелёного и жёлтого: стоп."
-      },
-      "power": "on",
-      "leads": [],
-      "meter": "DMM",
-      "mode": "continuity",
+      "completableBy": "person",
       "actions": [
         {
           "title": {
-            "en": "Blue - green",
-            "ru": "Синий - зелёный"
+            "en": "Dry · blue - black",
+            "ru": "Сухо · синий - чёрный"
           },
           "instruction": {
-            "en": "Red probe on blue, black probe on green.",
-            "ru": "Красный щуп на синий, чёрный на зелёный."
+            "en": "Red and black probes respectively on blue - black.",
+            "ru": "Красный и чёрный щупы соответственно на синий - чёрный."
           },
           "expected": {
-            "en": "Beep or OL: note it.",
-            "ru": "Писк или OL: записать."
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
           },
           "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-no"
-          ],
-          "completed": true
-        },
-        {
-          "title": {
-            "en": "Blue - yellow",
-            "ru": "Синий - жёлтый"
-          },
-          "instruction": {
-            "en": "Red probe on blue, black probe on yellow.",
-            "ru": "Красный щуп на синий, чёрный на жёлтый."
-          },
-          "expected": {
-            "en": "The opposite of blue - green.",
-            "ru": "Противоположно паре синий - зелёный."
-          },
-          "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-nc"
-          ],
-          "completed": true
-        },
-        {
-          "title": {
-            "en": "Green - yellow",
-            "ru": "Зелёный - жёлтый"
-          },
-          "instruction": {
-            "en": "Red probe on green, black probe on yellow.",
-            "ru": "Красный щуп на зелёный, чёрный на жёлтый."
-          },
-          "expected": {
-            "en": "OL (open)",
-            "ru": "OL (разомкнуто)"
-          },
-          "leads": [
-            "m11-dmm-leak-no-r",
-            "m11-dmm-leak-nc"
+            "test-r-leak-COM",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
           ]
         },
         {
           "title": {
-            "en": "Blue - red",
-            "ru": "Синий - красный"
+            "en": "Dry · green - black",
+            "ru": "Сухо · зелёный - чёрный"
           },
           "instruction": {
-            "en": "Red probe on blue, black probe on the red wire.",
-            "ru": "Красный щуп на синий, чёрный на красный провод."
+            "en": "Red and black probes respectively on green - black.",
+            "ru": "Красный и чёрный щупы соответственно на зелёный - чёрный."
           },
           "expected": {
-            "en": "OL (open)",
-            "ru": "OL (разомкнуто)"
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
           },
           "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-vplus"
+            "test-r-leak-NO",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
           ]
         },
         {
           "title": {
-            "en": "Blue - black",
-            "ru": "Синий - чёрный"
+            "en": "Dry · yellow - black",
+            "ru": "Сухо · жёлтый - чёрный"
           },
           "instruction": {
-            "en": "Red probe on blue, black probe on the black wire.",
-            "ru": "Красный щуп на синий, чёрный на чёрный провод."
+            "en": "Red and black probes respectively on yellow - black.",
+            "ru": "Красный и чёрный щупы соответственно на жёлтый - чёрный."
           },
           "expected": {
-            "en": "OL (open)",
-            "ru": "OL (разомкнуто)"
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
           },
           "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-gnd"
+            "test-r-leak-NC",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
           ]
         },
         {
           "title": {
-            "en": "Green and yellow - red and black",
-            "ru": "Зелёный и жёлтый - красный и чёрный"
+            "en": "Dry · blue - green",
+            "ru": "Сухо · синий - зелёный"
           },
           "instruction": {
-            "en": "Four checks: green-red, green-black, yellow-red, yellow-black.",
-            "ru": "Четыре проверки: зелёный-красный, зелёный-чёрный, жёлтый-красный, жёлтый-чёрный."
+            "en": "Red and black probes respectively on blue - green.",
+            "ru": "Красный и чёрный щупы соответственно на синий - зелёный."
           },
           "expected": {
-            "en": "OL in all four.",
-            "ru": "OL во всех четырёх."
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
           },
-          "targets": [
-            "leak:NO",
-            "leak:NC",
-            "leak:V+",
-            "leak:GND"
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-NO",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Dry · blue - yellow",
+            "ru": "Сухо · синий - жёлтый"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on blue - yellow.",
+            "ru": "Красный и чёрный щупы соответственно на синий - жёлтый."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-NC",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Dry · green - yellow",
+            "ru": "Сухо · зелёный - жёлтый"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on green - yellow.",
+            "ru": "Красный и чёрный щупы соответственно на зелёный - жёлтый."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-NC",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet · blue - black",
+            "ru": "Мокро · синий - чёрный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on blue - black.",
+            "ru": "Красный и чёрный щупы соответственно на синий - чёрный."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet · green - black",
+            "ru": "Мокро · зелёный - чёрный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on green - black.",
+            "ru": "Красный и чёрный щупы соответственно на зелёный - чёрный."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet · yellow - black",
+            "ru": "Мокро · жёлтый - чёрный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on yellow - black.",
+            "ru": "Красный и чёрный щупы соответственно на жёлтый - чёрный."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-NC",
+            "test-b-leak-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet · blue - green",
+            "ru": "Мокро · синий - зелёный"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on blue - green.",
+            "ru": "Красный и чёрный щупы соответственно на синий - зелёный."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-NO",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet · blue - yellow",
+            "ru": "Мокро · синий - жёлтый"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on blue - yellow.",
+            "ru": "Красный и чёрный щупы соответственно на синий - жёлтый."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-COM",
+            "test-b-leak-NC",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet · green - yellow",
+            "ru": "Мокро · зелёный - жёлтый"
+          },
+          "instruction": {
+            "en": "Red and black probes respectively on green - yellow.",
+            "ru": "Красный и чёрный щупы соответственно на зелёный - жёлтый."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-NC",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
           ]
         }
+      ],
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "B3c · Dry, wet and 12 V loss",
+        "ru": "B3c · Сухо, вода и потеря 12 В"
+      },
+      "instruction": {
+        "en": "Measure loose AA first in DC V, record U (near 1.5 V). Use holder or insulated clips and verified 10 kΩ RT. Disconnect test supplies. Insulate yellow. No bond to Seeed minus or ESP. DC V only.",
+        "ru": "Сначала отдельно измерить AA в DC V и запомнить U (около 1,5 В). Использовать держатель или изолированные зажимы и проверенный RT 10 кОм. Отключить все источники пробы. Жёлтый изолировать. Не связывать с минусом Seeed и ESP. Только DC V."
+      },
+      "expected": {
+        "en": "Pair closed only when powered and dry. Then remove AA and 12 V and dismantle test circuit completely.",
+        "ru": "Пара замкнута только при наличии 12 В и сухих электродах. Затем снять AA и 12 В, отсоединить пробную цепь полностью."
+      },
+      "stop": {
+        "en": "If dry equals unpowered, passive contacts cannot prove power. Stop pending power supervision or a fail-safe output. No shorting or inversion.",
+        "ru": "Если сухо и без питания одинаковы, пассивная пара не доказывает питание. Стоп до контроля питания или другого отказобезопасного выхода. Никаких перемычек и инверсии."
+      },
+      "power": "on",
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
       ],
       "layout": {
         "removed": [
           "m11-float-gpio1",
           "m11-float-gnd",
           "m11-leak-com",
+          "relay-in",
           "m11-pos-fuse",
           "m11-fuse-vin",
           "m11-neg",
           "m11-link",
           "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "plug5"
         ],
         "devices": [
           {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          },
+          {
             "id": "DMM",
-            "x": 380,
-            "y": -430
+            "x": 410,
+            "y": -435
           }
         ]
-      }
-    },
-    {
-      "title": {
-        "en": "B3b · No voltage on the relay wires, 12 V on (after Delock 65421)",
-        "ru": "B3b · Нет напряжения на проводах реле, 12 В включено (после Delock 65421)"
       },
-      "instruction": {
-        "en": "Only once the Delock 65421 has arrived. Seeed 12 V out of the mains: red → Delock +, black → Delock −. Relay wires loose, ends apart. Mains on, detector dry. DMM DC V, black probe on the black wire; red probe on blue, then green, then yellow. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
-        "ru": "Только после получения Delock 65421. Seeed 12 В вне сети: красный → + Delock, чёрный → − Delock. Провода реле свободны, концы разведены. Адаптер в сеть, датчик сухой. Мультиметр DC V, чёрный щуп на чёрный провод; красный щуп на синий, затем зелёный, затем жёлтый. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
-      },
-      "expected": {
-        "en": "Below 0.1 V on all three against black and across both relay pairs: the relay contacts are dry contacts.",
-        "ru": "Ниже 0,1 В на всех трёх относительно чёрного и между контактами обеих пар: контакты реле «сухие»."
-      },
-      "stop": {
-        "en": "Any voltage on a relay wire: unplug the 12 V, stop. Nothing of it goes near the ESP32.",
-        "ru": "Любое напряжение на проводе реле: выньте 12 В из сети, стоп. Ничего из этого не подводить к ESP32."
-      },
-      "power": "on",
-      "leads": [],
-      "completed": false,
-      "meter": "DMM",
-      "mode": "voltage",
-      "min": 0,
-      "max": 0.1,
-      "unit": "V",
+      "completableBy": "person",
       "actions": [
         {
           "title": {
-            "en": "Blue",
-            "ru": "Синий"
+            "en": "Test circuit",
+            "ru": "Пробная цепь"
           },
           "instruction": {
-            "en": "Red probe on blue.",
-            "ru": "Красный щуп на синий."
-          },
-          "expected": {
-            "en": "Below 0.1 V",
-            "ru": "Ниже 0,1 В"
-          },
-          "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-gnd"
-          ]
-        },
-        {
-          "title": {
-            "en": "Green and yellow",
-            "ru": "Зелёный и жёлтый"
-          },
-          "instruction": {
-            "en": "Red probe on green, then on yellow.",
-            "ru": "Красный щуп на зелёный, затем на жёлтый."
-          },
-          "expected": {
-            "en": "Below 0.1 V on both",
-            "ru": "Ниже 0,1 В на обоих"
+            "en": "Lift probes. AA minus to blue. AA plus via RT to green. Only after B3a and B3b.",
+            "ru": "Снять щупы. Минус AA к синему. Плюс AA через RT к зелёному. Только после B3a и B3b."
           },
           "targets": [
-            "leak:NO",
-            "leak:NC",
-            "leak:GND"
+            "aa-pos",
+            "aa-input",
+            "aa-return"
           ]
         },
         {
           "title": {
-            "en": "Across the relay pairs",
-            "ru": "Между контактами реле"
+            "en": "No 12 V",
+            "ru": "Без 12 В"
           },
           "instruction": {
-            "en": "Red probe on blue, black probe on green; then black probe on yellow.",
-            "ru": "Красный щуп на синий, чёрный на зелёный; затем чёрный на жёлтый."
+            "en": "DC V. Red to green, black to blue. Seeed off.",
+            "ru": "DC V. Красный на зелёный, чёрный на синий. Seeed выключен."
           },
           "expected": {
-            "en": "Magnitude below 0.1 V on both pairs: B3c may test them for continuity.",
-            "ru": "По модулю ниже 0,1 В на обеих парах: в B3c их можно прозванивать."
+            "en": "AA voltage",
+            "ru": "Напряжение AA"
           },
           "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-no"
+            "test-r-leak-NO",
+            "test-b-leak-COM",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Dry",
+            "ru": "Сухо"
+          },
+          "instruction": {
+            "en": "DC V. Red to green, black to blue. Turn on Seeed.",
+            "ru": "DC V. Красный на зелёный, чёрный на синий. Включить Seeed."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-COM",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet",
+            "ru": "Вода"
+          },
+          "instruction": {
+            "en": "DC V. Red to green, black to blue. Bridge electrodes with a drop.",
+            "ru": "DC V. Красный на зелёный, чёрный на синий. Капля на оба электрода."
+          },
+          "expected": {
+            "en": "AA voltage",
+            "ru": "Напряжение AA"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-COM",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Dry again",
+            "ru": "Снова сухо"
+          },
+          "instruction": {
+            "en": "DC V. Red to green, black to blue. Remove water and dry.",
+            "ru": "DC V. Красный на зелёный, чёрный на синий. Удалить воду, высушить."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V",
+            "ru": "Менее 0,1 В по модулю"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-COM",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Power loss",
+            "ru": "Потеря питания"
+          },
+          "instruction": {
+            "en": "DC V. Red to green, black to blue. Unplug Seeed, leave AA for this reading.",
+            "ru": "DC V. Красный на зелёный, чёрный на синий. Отключить Seeed, AA оставить на время замера."
+          },
+          "expected": {
+            "en": "AA voltage",
+            "ru": "Напряжение AA"
+          },
+          "leads": [
+            "test-r-leak-NO",
+            "test-b-leak-COM",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
           ]
         }
       ],
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "B1 · Unloaded GlobTek",
+        "ru": "B1 · GlobTek без нагрузки"
+      },
+      "instruction": {
+        "en": "Both adapters unplugged. Verify receipt, 5.5 x 2.5 fit and center/sleeve mapping of loose Tensility 10-03671. Keep separate from Delock. Secure wires separately, DC V red to center, black to sleeve. Then power.",
+        "ru": "Оба адаптера вне сети. Подтвердить получение Tensility 10-03671, посадку 5,5 x 2,5 и соответствие центра и гильзы жилам на отдельном кабеле. Не путать с Delock. Закрепить концы порознь, DC V красный к центру, чёрный к гильзе. Только затем подать питание."
+      },
+      "expected": {
+        "en": "Center positive near 5.95 V. Including uncertainty stay within 5-6 V. Pull DC and unplug supply. Verify zero.",
+        "ru": "Плюс в центре, около 5,95 В. С учётом погрешности весь диапазон внутри 5-6 В. Вынуть DC и снять сетевое питание. Проверить 0 В."
+      },
+      "stop": {
+        "en": "Negative, poor fit or uncertain compliance with 5-6 V - stop and resolve.",
+        "ru": "Минус, плохая посадка или нельзя исключить выход за 5-6 В - стоп до уточнения."
+      },
+      "power": "on",
+      "leads": [
+        "m11-dmm-red",
+        "m11-dmm-black",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
       "layout": {
         "removed": [
+          "plug12",
+          "red12",
+          "black12",
           "m11-float-gpio1",
           "m11-float-gnd",
           "m11-leak-com",
+          "relay-in",
           "m11-pos-fuse",
           "m11-fuse-vin",
           "m11-neg",
           "m11-link",
           "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return"
         ],
         "devices": [
           {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          },
+          {
             "id": "DMM",
-            "x": 380,
-            "y": -430
+            "x": 2320,
+            "y": 15
           }
         ]
-      }
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
     },
     {
       "title": {
-        "en": "B3c · Leak relay dry and wet, 12 V on",
-        "ru": "B3c · Реле протечки сухо и мокро, 12 В включено"
+        "en": "B5a · Isolated power wiring",
+        "ru": "B5a · Силовая часть без напряжения"
       },
       "instruction": {
-        "en": "Only after B3a and B3b passed. The detector stays powered through the Delock 65421; this is the one continuity test with power on, and it is allowed only on its isolated dry relay contacts: B3a showed blue, green and yellow do not connect to red or black, B3b showed no voltage on them, also across each pair. Relay wires loose, ends apart, touching nothing else. Before each continuity pair, with the meter on DC V, the pair reads below 0.1 V; only then switch to continuity. Any voltage: stop. Never test continuity on red/black or on a relay wire that is connected to anything. When recording a series, set the voltage at the probed contacts to \"none, checked\" only after that check. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
-        "ru": "Только после успешных B3a и B3b. Датчик остаётся под питанием через Delock 65421: это единственная прозвонка при включённом питании, и она допустима только на изолированных «сухих» контактах реле. B3a показал, что синий, зелёный и жёлтый не соединены с красным и чёрным, B3b - что на них нет напряжения, в том числе между контактами каждой пары. Провода реле свободны, концы разведены, ни с чем не соприкасаются. Перед прозвонкой каждой пары мультиметр в DC V: между контактами пары меньше 0,1 В; только после этого переключить на прозвонку. Любое напряжение - стоп. Никогда не прозванивать красный/чёрный или провод реле, к чему-либо подключённый. При записи серии отмечайте «напряжения нет, проверено» только после этой проверки. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
+        "en": "GlobTek DC plug removed, Seeed off. Confirm parts in hand. DFR0457 drawn rotated 180°. Read VIN, GND, VOUT markings. Leave VOUT, Gravity and pump free. ESP separate on USB.",
+        "ru": "Штекер GlobTek вынут, Seeed отключён. Только после получения деталей. На рисунке DFR0457 развёрнут на 180°. Сверить VIN, GND, VOUT по надписям. VOUT, Gravity и насос свободны. ESP отдельно, USB остаётся."
       },
       "expected": {
-        "en": "The pair closed only when dry and powered goes to GPIO0 (open when wet and when unpowered). Note its colour.",
-        "ru": "Пара, замкнутая только при сухом датчике с питанием, идёт на GPIO0 (разомкнута при воде и без питания). Записать её цвет."
+        "en": "Center via H7120 and matching 3 A MINI near supply to VIN. Return via two WAGO 221-413. Use 0.5 mm² load links. One conductor per clamp. Check strip length, retention, no shorts and access to DC.",
+        "ru": "Центр через H7120 с подходящим MINI 3 А у источника на VIN. Возврат через два WAGO 221-413. 0,5 мм² для силовых перемычек. Одна жила на зажим. Проверить зачистку, фиксацию, отсутствие КЗ и доступ к DC."
       },
       "stop": {
-        "en": "Any voltage across a relay pair, or no pair closed only when dry and powered: stop, the detector cannot fail safe in this wiring.",
-        "ru": "Любое напряжение между контактами пары реле или нет пары, замкнутой только при сухом датчике с питанием: стоп, в такой схеме датчик не отказывает безопасно."
+        "en": "If conditions are unconfirmed, connect nothing.",
+        "ru": "Если условия не подтверждены, ничего не подключать."
       },
       "power": "on",
-      "leads": [],
-      "completed": false,
-      "meter": "DMM",
-      "mode": "continuity",
-      "actions": [
-        {
-          "title": {
-            "en": "Dry: blue - green",
-            "ru": "Сухо: синий - зелёный"
-          },
-          "instruction": {
-            "en": "Electrodes dry.",
-            "ru": "Электроды сухие."
-          },
-          "expected": {
-            "en": "Beep or OL: note it.",
-            "ru": "Писк или OL: записать."
-          },
-          "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-no"
-          ]
-        },
-        {
-          "title": {
-            "en": "Dry: blue - yellow",
-            "ru": "Сухо: синий - жёлтый"
-          },
-          "instruction": {
-            "en": "Electrodes dry.",
-            "ru": "Электроды сухие."
-          },
-          "expected": {
-            "en": "The opposite of blue - green.",
-            "ru": "Противоположно паре синий - зелёный."
-          },
-          "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-nc"
-          ]
-        },
-        {
-          "title": {
-            "en": "Wet: blue - green",
-            "ru": "Мокро: синий - зелёный"
-          },
-          "instruction": {
-            "en": "A drop of water across both electrodes.",
-            "ru": "Капля воды на оба электрода."
-          },
-          "expected": {
-            "en": "Changed compared with dry.",
-            "ru": "Изменилось по сравнению с сухим."
-          },
-          "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-no"
-          ]
-        },
-        {
-          "title": {
-            "en": "Wet: blue - yellow",
-            "ru": "Мокро: синий - жёлтый"
-          },
-          "instruction": {
-            "en": "Electrodes still wet.",
-            "ru": "Электроды ещё мокрые."
-          },
-          "expected": {
-            "en": "Changed compared with dry.",
-            "ru": "Изменилось по сравнению с сухим."
-          },
-          "leads": [
-            "m11-dmm-leak-com",
-            "m11-dmm-leak-nc"
-          ]
-        }
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
       ],
       "layout": {
         "removed": [
+          "plug12",
+          "red12",
+          "black12",
           "m11-float-gpio1",
           "m11-float-gnd",
           "m11-leak-com",
-          "m11-pos-fuse",
-          "m11-fuse-vin",
-          "m11-neg",
-          "m11-link",
-          "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
+          "relay-in",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5"
         ],
         "devices": [
           {
-            "id": "DMM",
-            "x": 380,
-            "y": -430
-          }
-        ]
-      }
-    },
-    {
-      "title": {
-        "en": "B4 · Interlocks to GPIO1/GPIO0, then provisioning (separate approval)",
-        "ru": "B4 · Блокировки на GPIO1/GPIO0, затем provisioning (отдельное согласие)"
-      },
-      "instruction": {
-        "en": "Only after B2 and B3 passed. Board #1 stays on USB: the inputs are pull-up inputs and the contacts are passive. Use only column a; rows 45-46 are 3V3 and 56-57 are 5V, keep away from them. Float: one wire → a53 (J1.10 GPIO1), the other → a51 (J1.8 GND). Leak: COM (blue) → a52 (J1.9 GPIO0), the contact found in B3c → a49 (J1.6 GND). Red/black of the SEN0454 never go to the breadboard. Tape both cables to the desk. Then, only with separate approval (it changes NVS and needs a reboot; can be done together with C0): provision tank fitted, provision leak fitted, provision commit, one reboot.",
-        "ru": "Только после успешных B2 и B3. Плата №1 остаётся на USB: входы с подтяжкой вверх, контакты пассивные. Только столбец a; ряды 45-46 - 3V3, 56-57 - 5V, держаться от них подальше. Поплавок: один провод → a53 (J1.10 GPIO1), другой → a51 (J1.8 GND). Протечка: COM (синий) → a52 (J1.9 GPIO0), контакт, найденный в B3c → a49 (J1.6 GND). Красный/чёрный SEN0454 на breadboard не идут никогда. Оба кабеля закрепить скотчем к столу. Затем, только с отдельного согласия (меняет NVS и требует перезагрузки; можно совместить с C0): provision tank fitted, provision leak fitted, provision commit, одна перезагрузка."
-      },
-      "expected": {
-        "en": "In the Hub: tank safe with the float up, unsafe with it down; leak dry with the sensor dry and powered, leak with it wet, with its 12 V unplugged and with the COM wire pulled out of a52. SEN0601 telemetry continues.",
-        "ru": "В Hub: tank безопасен при поднятом поплавке, небезопасен при опущенном; leak сухо при сухом датчике с питанием, протечка - при мокром, при отключённых 12 В и при вынутом из a52 проводе COM. Телеметрия SEN0601 продолжается."
-      },
-      "stop": {
-        "en": "Any wrong state in the Hub, or a reset when inserting a wire: pull the wires, do not provision as fitted.",
-        "ru": "Любое неверное состояние в Hub или перезагрузка при вставке провода: вынуть провода, не провизионировать как fitted."
-      },
-      "power": "on",
-      "leads": [],
-      "completed": false,
-      "actions": [
-        {
-          "title": {
-            "en": "Float white → a53",
-            "ru": "Поплавок белый → a53"
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
           },
-          "instruction": {
-            "en": "White float wire into a53 (J1.10 GPIO1).",
-            "ru": "Белый провод поплавка в a53 (J1.10 GPIO1)."
-          },
-          "targets": [
-            "m11-float-gpio1"
-          ]
-        },
-        {
-          "title": {
-            "en": "Float violet → a51",
-            "ru": "Поплавок фиолетовый → a51"
-          },
-          "instruction": {
-            "en": "Violet float wire into a51 (J1.8 GND).",
-            "ru": "Фиолетовый провод поплавка в a51 (J1.8 GND)."
-          },
-          "targets": [
-            "m11-float-gnd"
-          ]
-        },
-        {
-          "title": {
-            "en": "Leak COM → a52",
-            "ru": "Протечка COM → a52"
-          },
-          "instruction": {
-            "en": "Blue (COM, as found in B3a) into a52 (J1.9 GPIO0).",
-            "ru": "Синий (COM, по B3a) в a52 (J1.9 GPIO0)."
-          },
-          "targets": [
-            "m11-leak-com"
-          ]
-        },
-        {
-          "title": {
-            "en": "Leak contact → a49",
-            "ru": "Контакт протечки → a49"
-          },
-          "instruction": {
-            "en": "The wire found in B3c into a49 (J1.6 GND).",
-            "ru": "Провод, найденный в B3c, в a49 (J1.6 GND)."
-          },
-          "targets": [
-            "leak",
-            "board:a49"
-          ]
-        },
-        {
-          "title": {
-            "en": "Provisioning (separate approval)",
-            "ru": "Provisioning (отдельное согласие)"
-          },
-          "instruction": {
-            "en": "provision tank fitted, provision leak fitted, provision commit, one reboot. Then check every state in the Hub.",
-            "ru": "provision tank fitted, provision leak fitted, provision commit, одна перезагрузка. Затем проверить все состояния в Hub."
-          },
-          "targets": [
-            "esp"
-          ]
-        }
-      ],
-      "layout": {
-        "removed": [
-          "m11-pos-fuse",
-          "m11-fuse-vin",
-          "m11-neg",
-          "m11-link",
-          "m11-sw-gnd",
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
-          "m11-gpio4",
-          "m11-gnd62",
-          "m11-en",
-          "m11-en-gnd"
-        ]
-      },
-      "completableBy": "person"
-    },
-    {
-      "title": {
-        "en": "B5 · DFR0457 off-state without a load",
-        "ru": "B5 · Выключенное состояние DFR0457 без нагрузки"
-      },
-      "instruction": {
-        "en": "Mains off. Pigtail + → fuse → DFR0457 VIN, − → WAGO → DFR0457 GND. VOUT and the control connector stay empty. Mains on. DMM: VOUT against the WAGO. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
-        "ru": "Адаптер вне сети. + пигтейла → предохранитель → VIN DFR0457, − → WAGO → GND DFR0457. VOUT и разъём управления пустые. Включите адаптер. Мультиметр: VOUT относительно WAGO. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
-      },
-      "expected": {
-        "en": "Below 0.2 V with the control input open; the board LED is dark.",
-        "ru": "Ниже 0,2 В при открытом входе управления; светодиод на плате не горит."
-      },
-      "stop": {
-        "en": "VOUT near VIN with nothing on the control: unplug, stop. The part cannot be the pump stop.",
-        "ru": "VOUT около VIN без сигнала управления: выньте из сети, стоп. Эта плата не может быть отключением насоса."
-      },
-      "power": "on",
-      "leads": [],
-      "meter": "DMM",
-      "mode": "voltage",
-      "min": 0,
-      "max": 0.2,
-      "unit": "V",
-      "layout": {
-        "removed": [
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
-          "m11-gpio4",
-          "m11-gnd62",
-          "m11-en",
-          "m11-en-gnd"
-        ],
-        "devices": [
           {
-            "id": "DMM",
-            "x": 1600,
-            "y": 1130
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
           }
         ]
       },
+      "completableBy": "person",
       "actions": [
         {
           "title": {
@@ -2462,13 +3678,12 @@
             "ru": "+ пигтейла → предохранитель"
           },
           "instruction": {
-            "en": "Mains off. The pigtail lead found + in B1 into the fuse holder input.",
-            "ru": "Адаптер вне сети. Провод пигтейла, найденный + в B1, во вход держателя предохранителя."
+            "en": "B1 center lead to H7120 input with DC plug removed",
+            "ru": "Центр кабеля B1 к входу H7120, только при вынутом штекере"
           },
           "targets": [
             "m11-pos-fuse"
-          ],
-          "completed": true
+          ]
         },
         {
           "title": {
@@ -2476,13 +3691,12 @@
             "ru": "Предохранитель → VIN DFR0457"
           },
           "instruction": {
-            "en": "Fuse holder output into the VIN screw terminal, 0.5 mm².",
-            "ru": "Выход держателя предохранителя в винтовую клемму VIN, 0,5 мм²."
+            "en": "H7120 output to VIN, 0.5 mm²",
+            "ru": "Выход H7120 к VIN, 0,5 мм²"
           },
           "targets": [
             "m11-fuse-vin"
-          ],
-          "completed": true
+          ]
         },
         {
           "title": {
@@ -2490,13 +3704,12 @@
             "ru": "− пигтейла → WAGO насоса"
           },
           "instruction": {
-            "en": "The other pigtail lead into the pump WAGO.",
-            "ru": "Другой провод пигтейла в WAGO насоса."
+            "en": "B1 sleeve lead to G:3",
+            "ru": "Гильза кабеля B1 в G:3"
           },
           "targets": [
             "m11-neg"
-          ],
-          "completed": true
+          ]
         },
         {
           "title": {
@@ -2504,13 +3717,12 @@
             "ru": "WAGO насоса → опорный WAGO"
           },
           "instruction": {
-            "en": "Short 0.5 mm² link between the two WAGOs.",
-            "ru": "Короткая перемычка 0,5 мм² между двумя WAGO."
+            "en": "G:1 to R:1, 0.5 mm² link",
+            "ru": "G:1 в R:1, перемычка 0,5 мм²"
           },
           "targets": [
             "m11-link"
-          ],
-          "completed": true
+          ]
         },
         {
           "title": {
@@ -2518,94 +3730,321 @@
             "ru": "Опорный WAGO → GND DFR0457"
           },
           "instruction": {
-            "en": "Into the GND screw terminal: the optocoupler returns through it.",
-            "ru": "В винтовую клемму GND: через неё работает оптопара."
+            "en": "R:2 to switch power GND terminal",
+            "ru": "R:2 на силовую клемму GND ключа"
           },
           "targets": [
             "m11-sw-gnd"
-          ],
-          "completed": true
-        },
-        {
-          "title": {
-            "en": "Measure VOUT, mains on",
-            "ru": "Замер VOUT, адаптер в сети"
-          },
-          "instruction": {
-            "en": "VOUT and the control connector empty. Mains on. DMM DC V: red on VOUT, black on the pump WAGO.",
-            "ru": "VOUT и разъём управления пустые. Адаптер в сеть. Мультиметр DC V: красный на VOUT, чёрный на WAGO насоса."
-          },
-          "leads": [
-            "m11-dmm-vout",
-            "m11-dmm-gnd"
-          ],
-          "completed": true
+          ]
         }
-      ],
-      "completed": true
+      ]
     },
     {
       "title": {
-        "en": "C0 · Firmware with the pump switch (separate approval)",
-        "ru": "C0 · Прошивка с ключом насоса (отдельное согласие)"
+        "en": "B5 · DFR0457, open control and output",
+        "ru": "B5 · DFR0457, вход и выход свободны"
       },
       "instruction": {
-        "en": "Needs the owner's explicit go-ahead: flash the image with M11-019 to board #1, then over serial `provision pump-switch dfr0457`, `provision commit`. Light 2 is then unavailable. Not done yet.",
-        "ru": "Нужно явное согласие владельца: прошить плату №1 сборкой с M11-019, затем по serial `provision pump-switch dfr0457`, `provision commit`. Свет 2 после этого недоступен. Пока не выполнено."
+        "en": "No load or ESP. DC V on VIN and power GND first. Energize GlobTek. Isolate between probe moves. Repeat on VOUT with empty Gravity. Pull DC after reading and wait for zero.",
+        "ru": "Без нагрузки и ESP. Сначала DC V на VIN и силовой GND. Включить GlobTek. Между перестановками снять питание. Повторить на VOUT при пустом Gravity. После замера вынуть DC, дождаться 0 В."
       },
       "expected": {
-        "en": "Boot log: `pump supply switch on GPIO 4 (active high), off`. The Hub shows the pump supply as switched.",
-        "ru": "В логе загрузки: `pump supply switch on GPIO 4 (active high), off`. Hub показывает питание насоса как отключаемое."
+        "en": "VIN as B1. Absolute VOUT below 0.2 V, LED dark. Check on this unit.",
+        "ru": "VIN как в B1. Модуль VOUT ниже 0,2 В, индикатор погашен. Это проверка конкретной платы."
       },
       "stop": {
-        "en": "Any other boot log line about the pump switch, or the pump reported faulted: stop.",
-        "ru": "Другая строка о ключе в логе загрузки или насос в состоянии fault: стоп."
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
       },
       "power": "on",
-      "leads": [],
-      "completed": false,
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
       "layout": {
         "removed": [
-          "m11-vout-pump",
-          "m11-pump-neg",
-          "m11-ref",
-          "m11-d",
+          "plug12",
+          "red12",
+          "black12",
+          "m11-float-gpio1",
+          "m11-float-gnd",
+          "m11-leak-com",
+          "relay-in",
           "m11-gpio4",
           "m11-gnd62",
           "m11-en",
-          "m11-en-gnd"
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "DMM",
+            "x": 1760,
+            "y": 1140
+          }
         ]
       },
-      "completableBy": "person"
-    },
-    {
-      "title": {
-        "en": "C1 · Control wiring, adapter unplugged",
-        "ru": "C1 · Провода управления, адаптер вне сети"
-      },
-      "instruction": {
-        "en": "GlobTek out of the mains, pump disarmed. One connection per action; check each before the next. The DFR0457 power side (B5) is already wired.",
-        "ru": "GlobTek вне сети, насос разоружён. Одно соединение на действие; проверить каждое перед следующим. Силовая сторона DFR0457 (B5) уже подключена."
-      },
-      "expected": {
-        "en": "No motor current through the breadboard: only D, the enable and the thin reference wire touch it.",
-        "ru": "Ток мотора не идёт через breadboard: к нему подходят только D, разрешение и тонкий опорный провод."
-      },
-      "stop": {
-        "en": "A harness colour does not match D / + / − on the connector: stop and send a photo.",
-        "ru": "Цвет провода жгута не совпадает с D / + / − на разъёме: стоп, пришлите фото."
-      },
-      "power": "on",
-      "leads": [],
+      "completableBy": "person",
       "actions": [
         {
           "title": {
-            "en": "RD 1 kΩ: i35 - i40",
-            "ru": "RD 1 кОм: i35 - i40"
+            "en": "Input",
+            "ru": "Вход"
           },
           "instruction": {
-            "en": "Resistor between i35 (GPIO5 strip) and i40.",
-            "ru": "Резистор между i35 (полоса GPIO5) и i40."
+            "en": "Red to sw:VIN, black to sw:GND.",
+            "ru": "Красный на sw:VIN, чёрный на sw:GND."
+          },
+          "expected": {
+            "en": "As B1",
+            "ru": "Как в B1"
+          },
+          "leads": [
+            "test-r-sw-VIN",
+            "test-b-sw-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Output",
+            "ru": "Выход"
+          },
+          "instruction": {
+            "en": "Red to sw:VOUT, black to sw:GND.",
+            "ru": "Красный на sw:VOUT, чёрный на sw:GND."
+          },
+          "expected": {
+            "en": "Magnitude below 0.2 V",
+            "ru": "Менее 0,2 В по модулю"
+          },
+          "leads": [
+            "test-r-sw-VOUT",
+            "test-b-sw-GND",
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2"
+          ]
+        }
+      ],
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "B4 · Unpowered interlock assembly",
+        "ru": "B4 · Монтаж блокировок без питания"
+      },
+      "instruction": {
+        "en": "Approve downtime. Remove USB, both DC plugs and probes. Check zero DC on 3V3, 5V, VIN and SEN0454 supply to respective returns. USB left, 63 to 1, J1 in b, J3 in i from 58 to 44. Each number has separate a-e and f-j groups. Verify markings, clearance and continuity to named pins only unpowered.",
+        "ru": "Согласовать перерыв. Отключить USB и оба DC, снять щупы. DC V проверить 0 В на 3V3, 5V, VIN и питании SEN0454 к своим минусам. USB слева, номера 63 к 1, J1 в b, J3 в i, от 58 до 44. В каждом номере a-e и f-j две разные группы. Сверить маркировку, занятость и связь с указанными выводами только без питания."
+      },
+      "expected": {
+        "en": "Only after B2 and B3c. Adapt to suitable individual BB830 pins and secure cables. Do not insert stranded ends or female sockets in holes. Insulate yellow.",
+        "ru": "Только после B2 и B3c. Переход на подходящие одиночные штыри для BB830, закрепить кабели. Не вставлять гибкие концы и гнёзда в отверстия. Жёлтый изолирован."
+      },
+      "stop": {
+        "en": "If conditions are unconfirmed, connect nothing.",
+        "ru": "Если условия не подтверждены, ничего не подключать."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "plug12",
+          "m11-gpio4",
+          "m11-gnd62",
+          "m11-en",
+          "m11-en-gnd",
+          "m11-ref",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5",
+          "wire-white",
+          "wire-purple",
+          "esp-micro-usb"
+        ],
+        "devices": [
+          {
+            "id": "RD",
+            "x": 1020,
+            "y": -250,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "RG",
+            "x": 1020,
+            "y": -130,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "gnd27",
+            "x": 1120,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "gnd27b",
+            "x": 1180,
+            "y": -160,
+            "mount": null
+          },
+          {
+            "id": "usb-cable",
+            "usbPower": "off"
+          }
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "White LS03 via pin to a53 (J1.10 IO1)",
+            "ru": "Белый LS03 через штырь в a53 (J1.10 IO1)"
+          },
+          "instruction": {
+            "en": "White LS03 via pin to a53 (J1.10 IO1).",
+            "ru": "Белый LS03 через штырь в a53 (J1.10 IO1)."
+          },
+          "targets": [
+            "m11-float-gpio1"
+          ]
+        },
+        {
+          "title": {
+            "en": "Violet to a51 (J1.8 GND)",
+            "ru": "Фиолетовый в a51 (J1.8 GND)"
+          },
+          "instruction": {
+            "en": "Violet to a51 (J1.8 GND).",
+            "ru": "Фиолетовый в a51 (J1.8 GND)."
+          },
+          "targets": [
+            "m11-float-gnd"
+          ]
+        },
+        {
+          "title": {
+            "en": "Verified blue common to a49 (J1.6 GND)",
+            "ru": "Проверенный общий синий в a49 (J1.6 GND)"
+          },
+          "instruction": {
+            "en": "Verified blue common to a49 (J1.6 GND).",
+            "ru": "Проверенный общий синий в a49 (J1.6 GND)."
+          },
+          "targets": [
+            "m11-leak-com"
+          ]
+        },
+        {
+          "title": {
+            "en": "Verified green to a52 (J1.9 IO0)",
+            "ru": "Проверенный зелёный в a52 (J1.9 IO0)"
+          },
+          "instruction": {
+            "en": "Verified green to a52 (J1.9 IO0).",
+            "ru": "Проверенный зелёный в a52 (J1.9 IO0)."
+          },
+          "targets": [
+            "relay-in"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "C1 · Logic unpowered, pump separate",
+        "ru": "C1 · Логика без питания, насос отдельно"
+      },
+      "instruction": {
+        "en": "All sources disconnected as B4. Measure loose RD and RG in Ω, check R1 g35-g30 and map disconnected harnesses end to end. Preserve UART j56/j57 and GND j58. P1.1 signal, P1.2 unused, P1.3 ground.",
+        "ru": "Все источники отключены как B4. До установки измерить RD и RG отдельно в Ω, проверить R1 g35-g30 и прозвонить снятые жгуты от разъёма к концу. UART j56/j57 и GND j58 не трогать. P1.1 сигнал, P1.2 свободен, P1.3 земля."
+      },
+      "expected": {
+        "en": "Keep R1 g35-g30. D from j53 via f35 and RD to group 40. Check j54 to i54, j55 to i55, ground j30 to j50 and RG to GND. No short or bridge to isolated side. VOUT and pump free.",
+        "ru": "R1 g35-g30 остаётся. D от j53 через f35 и RD к группе 40. Проверить j54 к i54, j55 к i55, землю j30 к j50, RG к GND. Нет КЗ или связи с изолированной стороной. VOUT и насос свободны."
+      },
+      "stop": {
+        "en": "If conditions are unconfirmed, connect nothing.",
+        "ru": "Если условия не подтверждены, ничего не подключать."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "plug12",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5",
+          "wire-white",
+          "wire-purple",
+          "esp-micro-usb"
+        ],
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "off"
+          }
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "RD 1 kΩ between i35 and i40",
+            "ru": "RD 1 кОм между i35 и i40"
+          },
+          "instruction": {
+            "en": "RD 1 kΩ between i35 and i40.",
+            "ru": "RD 1 кОм между i35 и i40."
           },
           "targets": [
             "RD"
@@ -2613,12 +4052,12 @@
         },
         {
           "title": {
-            "en": "RG 10 kΩ: g25 - g27",
-            "ru": "RG 10 кОм: g25 - g27"
+            "en": "RG 10 kΩ between g22 and g27",
+            "ru": "RG 10 кОм между g22 и g27"
           },
           "instruction": {
-            "en": "Pull-down between g25 (GPIO4 strip) and g27 (GND strip).",
-            "ru": "Подтяжка между g25 (полоса GPIO4) и g27 (полоса GND)."
+            "en": "RG 10 kΩ between g22 and g27.",
+            "ru": "RG 10 кОм между g22 и g27."
           },
           "targets": [
             "RG"
@@ -2626,25 +4065,12 @@
         },
         {
           "title": {
-            "en": "Jumper j54 → f25 (GPIO4)",
-            "ru": "Перемычка j54 → f25 (GPIO4)"
+            "en": "j55 (J3.12 GND) to f27",
+            "ru": "j55 (J3.12 GND) в f27"
           },
           "instruction": {
-            "en": "Orange jumper from j54 (J3.11 GPIO4) to f25.",
-            "ru": "Оранжевая перемычка из j54 (J3.11 GPIO4) в f25."
-          },
-          "targets": [
-            "m11-gpio4"
-          ]
-        },
-        {
-          "title": {
-            "en": "Jumper j55 → f27 (GND)",
-            "ru": "Перемычка j55 → f27 (GND)"
-          },
-          "instruction": {
-            "en": "Black jumper from j55 (J3.12 GND) to f27.",
-            "ru": "Чёрная перемычка из j55 (J3.12 GND) в f27."
+            "en": "j55 (J3.12 GND) to f27.",
+            "ru": "j55 (J3.12 GND) в f27."
           },
           "targets": [
             "m11-gnd62"
@@ -2652,25 +4078,25 @@
         },
         {
           "title": {
-            "en": "j25 → DFR0457 control",
-            "ru": "j25 → управление DFR0457"
+            "en": "j54 (J3.11 IO4) to f22",
+            "ru": "j54 (J3.11 IO4) в f22"
           },
           "instruction": {
-            "en": "Green wire of the DFR0457 Gravity harness (signal) into j25.",
-            "ru": "Зелёный провод жгута Gravity DFR0457 (сигнал) в j25."
+            "en": "j54 (J3.11 IO4) to f22.",
+            "ru": "j54 (J3.11 IO4) в f22."
           },
           "targets": [
-            "m11-en"
+            "m11-gpio4"
           ]
         },
         {
           "title": {
-            "en": "j27 → DFR0457 control GND",
-            "ru": "j27 → GND управления DFR0457"
+            "en": "P1.3 via male pin to j27, insulate P1.2",
+            "ru": "P1.3 через штырь в j27, P1.2 изолировать"
           },
           "instruction": {
-            "en": "Black wire of the same harness into j27. Its red wire stays free.",
-            "ru": "Чёрный провод того же жгута в j27. Красный провод остаётся свободным."
+            "en": "P1.3 via male pin to j27, insulate P1.2.",
+            "ru": "P1.3 через штырь в j27, P1.2 изолировать."
           },
           "targets": [
             "m11-en-gnd"
@@ -2678,38 +4104,589 @@
         },
         {
           "title": {
-            "en": "j40 → DFR0523 D",
-            "ru": "j40 → D DFR0523"
+            "en": "P1.1 via male pin to j22",
+            "ru": "P1.1 через штырь в j22"
           },
           "instruction": {
-            "en": "Green wire of the pump harness (D, check with the meter) into j40, behind RD.",
-            "ru": "Зелёный провод жгута насоса (D, проверить мультиметром) в j40, после RD."
+            "en": "P1.1 via male pin to j22.",
+            "ru": "P1.1 через штырь в j22."
           },
           "targets": [
-            "m11-d"
+            "m11-en"
           ]
         },
         {
           "title": {
-            "en": "j30 → reference WAGO",
-            "ru": "j30 → опорный WAGO"
+            "en": "j30 to WAGO R:3, signal reference only",
+            "ru": "j30 в WAGO R:3, только опорная земля"
           },
           "instruction": {
-            "en": "Thin wire from j30 (ESP32 GND strip) into the reference WAGO. Only signal reference, no motor current.",
-            "ru": "Тонкий провод из j30 (полоса GND ESP32) в опорный WAGO. Только опорная земля сигнала, без тока мотора."
+            "en": "j30 to WAGO R:3, signal reference only.",
+            "ru": "j30 в WAGO R:3, только опорная земля."
           },
           "targets": [
             "m11-ref"
           ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "C0 · Update and configuration",
+        "ru": "C0 · Обновление и конфигурация"
+      },
+      "instruction": {
+        "en": "GlobTek unplugged, pump separate. Separate approval for USB, firmware with hold fix, NVS and reboot. Check esp-status and board 1 identity first. Preserve SEN0601 address 1. No light 2 or SPI camera on GPIO4.",
+        "ru": "GlobTek вынут, насос отдельно. Отдельное согласие на USB, прошивку с исправлением выдержки, NVS и перезапуск. Сначала esp-status и идентификация платы №1. Сохранить SEN0601, адрес 1. GPIO4 нельзя одновременно отдать свету 2 или SPI-камере."
+      },
+      "expected": {
+        "en": "Power Seeed. After boot check Hub disarmed, supply_switch=dfr0457, no fault, non-inverted inputs and fresh SEN0601. Manifest does not prove wiring.",
+        "ru": "Включить Seeed. После загрузки проверить в Hub disarmed, supply_switch=dfr0457, нет fault, входы без инверсии, SEN0601 обновляется. Manifest не подтверждает монтаж."
+      },
+      "stop": {
+        "en": "If conditions are unconfirmed, connect nothing.",
+        "ru": "Если условия не подтверждены, ничего не подключать."
+      },
+      "power": "on",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5",
+          "wire-white",
+          "wire-purple"
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "Check DevKitM-1 build and flash only with approval",
+            "ru": "Проверить сборку DevKitM-1 и прошить только с согласием"
+          },
+          "instruction": {
+            "en": "Check DevKitM-1 build and flash only with approval.",
+            "ru": "Проверить сборку DevKitM-1 и прошить только с согласием."
+          },
+          "targets": [
+            "esp"
+          ]
         },
         {
           "title": {
-            "en": "DFR0457 VOUT → DFR0523 +",
-            "ru": "DFR0457 VOUT → + DFR0523"
+            "en": "After wiring confirmation use provision tank fitted and provision leak fitted",
+            "ru": "После подтверждения монтажа выполнить provision tank fitted и provision leak fitted"
           },
           "instruction": {
-            "en": "Red wire of the pump harness into the VOUT screw terminal. Its Dupont end does not go into a screw terminal: decide cut or adapter before this action.",
-            "ru": "Красный провод жгута насоса в винтовую клемму VOUT. Конец Dupont в клемму не идёт: до этого действия решить - отрезать или переходник."
+            "en": "After wiring confirmation use provision tank fitted and provision leak fitted.",
+            "ru": "После подтверждения монтажа выполнить provision tank fitted и provision leak fitted."
+          },
+          "targets": [
+            "esp"
+          ]
+        },
+        {
+          "title": {
+            "en": "Apply provision pump-switch dfr0457",
+            "ru": "Выполнить provision pump-switch dfr0457"
+          },
+          "instruction": {
+            "en": "Apply provision pump-switch dfr0457.",
+            "ru": "Выполнить provision pump-switch dfr0457."
+          },
+          "targets": [
+            "esp"
+          ]
+        },
+        {
+          "title": {
+            "en": "Agree initial model range in ml/min and limits. provision pump-rate 45 85 only as agreed project range, not calibration",
+            "ru": "Согласовать стартовый диапазон в мл/мин по модели и лимиты. provision pump-rate 45 85 только как согласованный диапазон проекта, не калибровка"
+          },
+          "instruction": {
+            "en": "Agree initial model range in ml/min and limits. provision pump-rate 45 85 only as agreed project range, not calibration.",
+            "ru": "Согласовать стартовый диапазон в мл/мин по модели и лимиты. provision pump-rate 45 85 только как согласованный диапазон проекта, не калибровка."
+          },
+          "targets": [
+            "esp"
+          ]
+        },
+        {
+          "title": {
+            "en": "Review changes, then provision commit and approved reboot",
+            "ru": "Проверить изменения, затем provision commit и согласованный перезапуск"
+          },
+          "instruction": {
+            "en": "Review changes, then provision commit and approved reboot.",
+            "ru": "Проверить изменения, затем provision commit и согласованный перезапуск."
+          },
+          "targets": [
+            "esp"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "B4b · Verify Hub vetoes",
+        "ru": "B4b · Подтвердить запреты в Hub"
+      },
+      "instruction": {
+        "en": "Pump disconnected, GlobTek removed, disarmed. Wait for fresh Node data after each change. Test one at a time and restore safe state between tests. Simulate broken wires by disconnecting only unpowered, restore power for reading with separate approval.",
+        "ru": "Насос отсоединён, GlobTek вынут, взвод запрещён. После каждого изменения дождаться нового сообщения узла. Проверять по одному, между проверками восстановить безопасное состояние. Для имитации обрыва размыкать только при снятом питании и включать для чтения с отдельного согласия."
+      },
+      "expected": {
+        "en": "Only raised LS03 and dry powered SEN0454 yield tank_level=100 and leak_state=false. Unknown inputs must block runs.",
+        "ru": "Только поднятый LS03 и сухой SEN0454 под питанием дают tank_level=100 и leak_state=false. При неизвестных данных запуск запрещён."
+      },
+      "stop": {
+        "en": "If conditions are unconfirmed, connect nothing.",
+        "ru": "Если условия не подтверждены, ничего не подключать."
+      },
+      "power": "on",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5",
+          "wire-white",
+          "wire-purple"
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "Lower float, expect tank_level=0",
+            "ru": "Опустить поплавок, ожидать tank_level=0"
+          },
+          "instruction": {
+            "en": "Lower float, expect tank_level=0.",
+            "ru": "Опустить поплавок, ожидать tank_level=0."
+          },
+          "targets": [
+            "float"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet electrodes, expect leak_state=true",
+            "ru": "Смочить электроды, ожидать leak_state=true"
+          },
+          "instruction": {
+            "en": "Wet electrodes, expect leak_state=true.",
+            "ru": "Смочить электроды, ожидать leak_state=true."
+          },
+          "targets": [
+            "leak"
+          ]
+        },
+        {
+          "title": {
+            "en": "Dry sensor, turn off Seeed, expect leak_state=true",
+            "ru": "Сухой датчик, выключить Seeed, ожидать leak_state=true"
+          },
+          "instruction": {
+            "en": "Dry sensor, turn off Seeed, expect leak_state=true.",
+            "ru": "Сухой датчик, выключить Seeed, ожидать leak_state=true."
+          },
+          "targets": [
+            "plug12"
+          ]
+        },
+        {
+          "title": {
+            "en": "Open a53 loop must give tank_level=0",
+            "ru": "Разомкнутая цепь a53 должна дать tank_level=0"
+          },
+          "instruction": {
+            "en": "Open a53 loop must give tank_level=0.",
+            "ru": "Разомкнутая цепь a53 должна дать tank_level=0."
+          },
+          "targets": [
+            "m11-float-gpio1"
+          ]
+        },
+        {
+          "title": {
+            "en": "Open a52 loop must give leak_state=true",
+            "ru": "Разомкнутая цепь a52 должна дать leak_state=true"
+          },
+          "instruction": {
+            "en": "Open a52 loop must give leak_state=true.",
+            "ru": "Разомкнутая цепь a52 должна дать leak_state=true."
+          },
+          "targets": [
+            "relay-in"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "C1s · Prepare DHO814",
+        "ru": "C1s · Подготовить DHO814"
+      },
+      "instruction": {
+        "en": "Approve USB removal. Pull both DC plugs. Verify zero and common ground j50, h30, h27, i27 and WAGO R. Check PE bonding is safe including USB and GlobTek. BNC grounds common, keep PE. Probes and channels x10, DC, 2 V/div, zero visible, no clipping.",
+        "ru": "Согласовать отключение USB. Оба DC вынуть. Проверить 0 В и общую GND j50, h30, h27, i27 и WAGO R. Проверить допустимость соединения с PE, включая USB и GlobTek. Все BNC общие, PE не отключать. Щупы и каналы x10, DC, 2 В/дел, ноль виден, без ограничения пиков."
+      },
+      "expected": {
+        "en": "Hooks on insulated posts. Grounds only on the common logic GND. Never M±, positive, Seeed or RS485. If short of probes plan sequential captures before powering.",
+        "ru": "Крючки на изолированных штырях. Все земли только на единой логической GND. Никогда на M±, плюсе, Seeed или RS485. При нехватке щупов согласовать последовательные захваты до подачи питания."
+      },
+      "stop": {
+        "en": "If conditions are unconfirmed, connect nothing.",
+        "ru": "Если условия не подтверждены, ничего не подключать."
+      },
+      "power": "off",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip"
+      ],
+      "layout": {
+        "removed": [
+          "plug12",
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5",
+          "wire-white",
+          "wire-purple",
+          "esp-micro-usb"
+        ],
+        "wires": [
+          {
+            "id": "m11-ch4",
+            "from": "sw:VOUT",
+            "via": [
+              [
+                1735,
+                592
+              ],
+              [
+                1735,
+                818
+              ],
+              [
+                1770,
+                818
+              ]
+            ]
+          }
+        ],
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "off"
+          }
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "CH1/2 grounds on black h30 jumper, CH3 ground on h27 post, CH4 on i27",
+            "ru": "CH1/2 земля через чёрную перемычку h30, CH3 на штырь h27, CH4 на i27"
+          },
+          "instruction": {
+            "en": "CH1/2 grounds on black h30 jumper, CH3 ground on h27 post, CH4 on i27.",
+            "ru": "CH1/2 земля через чёрную перемычку h30, CH3 на штырь h27, CH4 на i27."
+          },
+          "targets": [
+            "ground-1",
+            "ground-2",
+            "m11-ch3-gnd",
+            "m11-ch4-gnd"
+          ]
+        },
+        {
+          "title": {
+            "en": "Move CH1 from h35 to h40 past RD",
+            "ru": "CH1 перенести с h35 на h40 после RD"
+          },
+          "instruction": {
+            "en": "Move CH1 from h35 to h40 past RD.",
+            "ru": "CH1 перенести с h35 на h40 после RD."
+          },
+          "targets": [
+            "d-tip"
+          ]
+        },
+        {
+          "title": {
+            "en": "Move CH2 from a45 to a50 (J1.7 RST)",
+            "ru": "CH2 перенести с a45 на a50 (J1.7 RST)"
+          },
+          "instruction": {
+            "en": "Move CH2 from a45 to a50 (J1.7 RST).",
+            "ru": "CH2 перенести с a45 на a50 (J1.7 RST)."
+          },
+          "targets": [
+            "en-tip"
+          ]
+        },
+        {
+          "title": {
+            "en": "CH3 to i22 (IO4)",
+            "ru": "CH3 на i22 (IO4)"
+          },
+          "instruction": {
+            "en": "CH3 to i22 (IO4).",
+            "ru": "CH3 на i22 (IO4)."
+          },
+          "targets": [
+            "m11-ch3"
+          ]
+        },
+        {
+          "title": {
+            "en": "CH4 to VOUT, driver detached",
+            "ru": "CH4 на VOUT, драйвер свободен"
+          },
+          "instruction": {
+            "en": "CH4 to VOUT, driver detached.",
+            "ru": "CH4 на VOUT, драйвер свободен."
+          },
+          "targets": [
+            "m11-ch4"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "C1t · Switch without driver or motor",
+        "ru": "C1t · Ключ без драйвера и мотора"
+      },
+      "instruction": {
+        "en": "Pump entirely separate. With approval power Seeed and USB, verify CH1 stop. Then GlobTek. Check idle and boot first. Switch only by approved bounded command via normal validator, no raw GPIO. Pause at this point until Hub release.",
+        "ru": "Насос полностью отдельно. После согласия включить Seeed и USB, проверить стоп на CH1. Затем GlobTek. Сначала проверить покой и загрузку. Для переключения только разрешённая штатная ограниченная команда через валидатор, без прямой записи GPIO. До разрешения Hub остановиться у этого пункта."
+      },
+      "expected": {
+        "en": "After boot CH1 idle 1500 µs every 20 ms. CH3 low, VOUT below 0.2 V. During permitted test CH3 near 3.3 V, CH4 5-6 V, then both low. Save RAW. Disconnect and disarm.",
+        "ru": "В покое CH1 1500 мкс каждые 20 мс после старта. CH3 LOW, VOUT ниже 0,2 В. На разрешённой пробе CH3 около 3,3 В, CH4 5-6 В, потом оба низкие. Сохранить RAW. Отключить и разоружить."
+      },
+      "stop": {
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip"
+      ],
+      "layout": {
+        "removed": [
+          "m11-vout-pump",
+          "m11-pump-neg",
+          "m11-d",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "wires": [
+          {
+            "id": "m11-ch4",
+            "from": "sw:VOUT",
+            "via": [
+              [
+                1735,
+                592
+              ],
+              [
+                1735,
+                818
+              ],
+              [
+                1770,
+                818
+              ]
+            ]
+          }
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "Capture startup Single CH2 rising 1.5 V, 500 ms/div, 10% pretrigger. Switch off without command",
+            "ru": "Запись запуска Single по фронту CH2 1,5 В, 500 мс/дел, предыстория 10%. Без команды ключ закрыт"
+          },
+          "instruction": {
+            "en": "Power USB only after ARMED. Single CH2 rising 1.5 V, 500 ms/div, 10% pretrigger. Check CH1 and CH3 during boot without GlobTek, then idle with GlobTek.",
+            "ru": "Включать USB только после ARMED. Single по фронту CH2 1,5 В, 500 мс/дел, 10% до старта. Проверить CH1 и CH3 при загрузке без GlobTek, затем покой с GlobTek."
+          },
+          "targets": [
+            "esp",
+            "sw"
+          ]
+        },
+        {
+          "title": {
+            "en": "EN without pump",
+            "ru": "EN без насоса"
+          },
+          "instruction": {
+            "en": "GlobTek on, pump physically detached. One approved EN. Single CH2 falling 1.5 V, 1 s/div, 10% pretrigger.",
+            "ru": "GlobTek включён, насос физически отсоединён. После согласия один EN. Single CH2 спад 1,5 В, 1 с/дел, 10% до события."
+          },
+          "expected": {
+            "en": "CH3 low and VOUT below 0.2 V through reset and boot.",
+            "ru": "CH3 LOW и VOUT ниже 0,2 В при сбросе и загрузке."
+          },
+          "targets": [
+            "esp",
+            "sw",
+            "en-tip",
+            "m11-ch3",
+            "m11-ch4"
+          ]
+        },
+        {
+          "title": {
+            "en": "Check control.pump_nodes release for this Node, no pending jobs or autonomous watering. On pump_check_pending resolve M11-001/017 with owner, never bypass",
+            "ru": "Проверить допуск control.pump_nodes для этого узла, отсутствие иных заданий и автономного полива. При pump_check_pending согласовать проверку M11-001/017, не обходить"
+          },
+          "instruction": {
+            "en": "Check control.pump_nodes release for this Node, no pending jobs or autonomous watering. On pump_check_pending resolve M11-001/017 with owner, never bypass.",
+            "ru": "Проверить допуск control.pump_nodes для этого узла, отсутствие иных заданий и автономного полива. При pump_check_pending согласовать проверку M11-001/017, не обходить."
+          },
+          "targets": [
+            "esp"
+          ],
+          "expected": {
+            "en": "If not released, runs are blocked. Never edit the list just for the test. Review safe M11-017 procedure with owner.",
+            "ru": "Если допуска нет, дальнейший пуск заблокирован. Не менять список ради теста. Проверить с владельцем безопасный сценарий M11-017."
+          }
+        },
+        {
+          "title": {
+            "en": "Once released and approved use new pump.enabled=true config, 3 s cap, valid rate and volume. One unloaded 1 s calibrate. Single CH3 rising 1.5 V, 200 ms/div, 10% pretrigger",
+            "ru": "При допуске и согласии новая конфигурация pump.enabled=true, лимит 3 с, допустимый расход и объём. Один calibrate 1 с без нагрузки. Single CH3 вверх 1,5 В, 200 мс/дел, 10% до фронта"
+          },
+          "instruction": {
+            "en": "Once released and approved use new pump.enabled=true config, 3 s cap, valid rate and volume. One unloaded 1 s calibrate. Single CH3 rising 1.5 V, 200 ms/div, 10% pretrigger.",
+            "ru": "При допуске и согласии новая конфигурация pump.enabled=true, лимит 3 с, допустимый расход и объём. Один calibrate 1 с без нагрузки. Single CH3 вверх 1,5 В, 200 мс/дел, 10% до фронта."
+          },
+          "targets": [
+            "sw"
+          ],
+          "expected": {
+            "en": "CH1 after RD. Stop 1500 µs, then about 600 µs every 20 ms, then stop. CH3 and CH4 turn off at limit. Verify timer and watchdog protection before motor enable.",
+            "ru": "CH1 после RD. Стоп 1500 мкс, затем около 600 мкс каждые 20 мс, затем стоп. CH3 и CH4 выключаются по лимиту. Проверить независимый таймер и watchdog до разрешения мотора."
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "C1p · Fit unpowered driver",
+        "ru": "C1p · Подключить обесточенный драйвер"
+      },
+      "instruction": {
+        "en": "Isolate as B4. Verify both wires and all contacts support 1.8 A continuous and 2.5 A peak. PH2.0 alone does not establish that. Confirm V1.0 D limits, no pull-up to 5-6 V and 3.3 V compatibility via RD. Stop if unresolved.",
+        "ru": "Всё отключить как B4. До соединения подтвердить допуск обеих жил и всех контактов на 1,8 А длительно и пик 2,5 А. PH2.0 сам по себе этого не гарантирует. Уточнить допустимые уровни D для V1.0, отсутствие подтяжки к 5-6 В и совместимость 3,3 В через RD. Без подтверждения стоп."
+      },
+      "expected": {
+        "en": "Verify polarity and no shorts before inserting plug. No power Dupont, cutting or soldering without separate approval. Motor soldered. Tubes open and dry. Pump secured.",
+        "ru": "Проверить полярность и отсутствие КЗ до установки разъёма. Никаких силовых Dupont, отрезания или пайки без отдельного согласия. Мотор припаян. Трубки открыты и сухие. Насос закреплён."
+      },
+      "stop": {
+        "en": "Unresolved current rating, D levels, reverse current or motor transient protection - do not connect. Never guess a diode across the reversing output.",
+        "ru": "Непроверенные ток, уровни D, обратный ток или защита драйвера от выбросов мотора - не подключать. Не ставить диод наугад поперёк реверсивного выхода."
+      },
+      "power": "off",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip"
+      ],
+      "layout": {
+        "removed": [
+          "plug12",
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5",
+          "wire-white",
+          "wire-purple",
+          "esp-micro-usb"
+        ],
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "off"
+          }
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "Driver minus to WAGO G:2, separate power return",
+            "ru": "Минус драйвера в WAGO G:2, отдельный силовой возврат"
+          },
+          "instruction": {
+            "en": "Driver minus to WAGO G:2, separate power return.",
+            "ru": "Минус драйвера в WAGO G:2, отдельный силовой возврат."
+          },
+          "targets": [
+            "m11-pump-neg"
+          ]
+        },
+        {
+          "title": {
+            "en": "Driver positive to VOUT",
+            "ru": "Плюс драйвера на VOUT"
+          },
+          "instruction": {
+            "en": "Driver positive to VOUT.",
+            "ru": "Плюс драйвера на VOUT."
           },
           "targets": [
             "m11-vout-pump"
@@ -2717,74 +4694,103 @@
         },
         {
           "title": {
-            "en": "DFR0523 − → pump WAGO",
-            "ru": "− DFR0523 → WAGO насоса"
+            "en": "D via pin to j40 past RD",
+            "ru": "D через штырь в j40 после RD"
           },
           "instruction": {
-            "en": "Black wire of the pump harness into the pump WAGO.",
-            "ru": "Чёрный провод жгута насоса в WAGO насоса."
+            "en": "D via pin to j40 past RD.",
+            "ru": "D через штырь в j40 после RD."
           },
           "targets": [
-            "m11-pump-neg"
+            "m11-d"
+          ]
+        },
+        {
+          "title": {
+            "en": "Move CH4 to driver +. Keep ground on i27",
+            "ru": "Перенести CH4 на + у драйвера. Оставить землю на i27"
+          },
+          "instruction": {
+            "en": "Move CH4 to driver +. Keep ground on i27.",
+            "ru": "Перенести CH4 на + у драйвера. Оставить землю на i27."
+          },
+          "targets": [
+            "m11-ch4"
           ]
         }
-      ],
-      "completableBy": "person"
+      ]
     },
     {
       "title": {
-        "en": "C2 · Back-powering through D, switch off",
-        "ru": "C2 · Обратное питание через D при выключенном ключе"
+        "en": "C2 · D only, GlobTek removed",
+        "ru": "C2 · Только D, GlobTek отсоединён"
       },
       "instruction": {
-        "en": "Adapter in the mains, pump disarmed, stop pulses on D, DFR0457 off. DMM: DFR0523 + against the pump WAGO. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
-        "ru": "Адаптер в сети, насос не взведён, на D стоп-импульсы, DFR0457 выключен. Мультиметр: + DFR0523 относительно WAGO насоса. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
+        "en": "Disarmed. GlobTek physically unplugged. With power off secure DC V red on driver + and black on driver minus. Restore Seeed and USB. Stop on D, GPIO4 low. DHO814 as C1s, CH4 at driver, Single CH1 rising 1.5 V, 5 ms/div.",
+        "ru": "Насос разоружён. GlobTek физически отсоединён. Пока всё обесточено закрепить DC V красный на + драйвера, чёрный на его минусе. Восстановить Seeed и USB. Стоп на D, GPIO4 LOW. DHO814 по C1s, CH4 у драйвера, Single CH1 вверх 1,5 В, 5 мс/дел."
       },
       "expected": {
-        "en": "Below 0.5 V. Note the value: it is the measured effect of RD.",
-        "ru": "Ниже 0,5 В. Запишите значение: это измеренный эффект RD."
+        "en": "Driver supply magnitude below 0.5 V including CH4 peaks. Check D after RD and no motion. Bench criterion does not prove zero current.",
+        "ru": "На + драйвера по модулю менее 0,5 В, включая пики CH4. Проверить D после RD и отсутствие движения. Критерий стенда не доказывает нулевой ток."
       },
       "stop": {
-        "en": "Above 0.5 V or the motor twitches: unplug, stop.",
-        "ru": "Выше 0,5 В или мотор дёргается: выньте из сети, стоп."
+        "en": "On mismatch, motion or fault disconnect USB immediately. Keep GlobTek out.",
+        "ru": "Отклонение, движение или сбой - немедленно отключить USB. Не вставлять GlobTek."
       },
       "power": "on",
       "leads": [
-        "m11-dmm-vout",
-        "m11-dmm-gnd"
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
       ],
-      "completed": false,
-      "meter": "DMM",
-      "mode": "voltage",
-      "min": 0,
-      "max": 0.5,
-      "unit": "V",
       "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple",
+          "plug5"
+        ],
         "devices": [
           {
             "id": "DMM",
-            "x": 1600,
-            "y": 1130
+            "x": 2200,
+            "y": 1090
           }
         ]
-      }
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
     },
     {
       "title": {
-        "en": "C3 · One EN reset on the scope: D, enable, driver +",
-        "ru": "C3 · Один сброс EN на осциллографе: D, разрешение, + драйвера"
+        "en": "C2b · GlobTek on, switch off",
+        "ru": "C2b · С GlobTek, ключ выключен"
       },
       "instruction": {
-        "en": "Tubes empty, no water. CH1 GPIO5 (existing h35), CH2 3V3 (existing a45), CH3 GPIO4 (i25), CH4 driver + (DFR0457 VOUT). With fewer probes: CH3 and CH4 first. Single trigger on CH1, 10 s record. Press EN once.",
-        "ru": "Трубки пустые, воды нет. CH1 GPIO5 (существующая h35), CH2 3V3 (существующая a45), CH3 GPIO4 (i25), CH4 + драйвера (VOUT DFR0457). Если щупов меньше, сначала CH3 и CH4. Однократный запуск по CH1, запись 10 с. Нажмите EN один раз."
+        "en": "Only after C2 and explicit consent. Leave DC V probes on driver + and minus. Repeat C2 capture with GlobTek DC inserted. Watch motor and keep plug accessible.",
+        "ru": "Только после C2 и отдельного согласия. Щупы DC V остаются на + и минусе драйвера. Повторить захват C2 со вставленным DC GlobTek. Следить за мотором, держать доступ к штекеру."
       },
       "expected": {
-        "en": "CH3 and CH4 stay low through the reset and the boot. A truncated pulse on CH1 is harmless then: the driver has no supply.",
-        "ru": "CH3 и CH4 остаются низкими весь сброс и загрузку. Укороченный импульс на CH1 тогда безвреден: у драйвера нет питания."
+        "en": "Driver supply magnitude below 0.5 V including CH4 peaks. Check D after RD and no motion. Bench criterion does not prove zero current.",
+        "ru": "На + драйвера по модулю менее 0,5 В, включая пики CH4. Проверить D после RD и отсутствие движения. Критерий стенда не доказывает нулевой ток."
       },
       "stop": {
-        "en": "CH3 or CH4 rises, or the motor moves: pull the GlobTek plug, stop.",
-        "ru": "CH3 или CH4 поднимается, или мотор шевелится: выдерните штекер GlobTek, стоп."
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
       },
       "power": "on",
       "leads": [
@@ -2797,104 +4803,48 @@
         "rigol-ch1-bnc",
         "rigol-ch2-bnc",
         "ground-1",
-        "ground-2"
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
       ],
-      "completed": false,
-      "completableBy": "person"
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
     },
     {
       "title": {
-        "en": "D1 · First powered run, dry",
-        "ru": "D1 · Первый запуск под питанием, всухую"
+        "en": "C3 · One idle EN reset",
+        "ru": "C3 · Один EN в покое"
       },
       "instruction": {
-        "en": "Only after C3, with the owner's explicit go for each pump start. Tubes empty, outlet into the empty cup, hand on the GlobTek plug. Automatic watering stays off.",
-        "ru": "Только после C3 и с явного разрешения владельца на каждый запуск насоса. Трубки пустые, выход в пустой стакан, рука на штекере GlobTek. Автополив выключен."
+        "en": "Keep secured DC V probes until shutdown. GlobTek on, pump disarmed. DHO814 as C2b. Single on CH2 RST falling 1.5 V, 1 s/div, 10% pretrigger, verify sample interval and boot coverage. Press EN once only after ARMED and approval.",
+        "ru": "Оставить закреплённые щупы DC V до обесточивания. GlobTek включён, насос разоружён. DHO814 как C2b. Single по спаду CH2 RST 1,5 В, 1 с/дел, 10% предыстории, проверить шаг выборки и охват загрузки. Только после ARMED и согласия нажать EN один раз."
       },
       "expected": {
-        "en": "The motor is still before the start, turns only during the dose and stops on time and on the Stop button.",
-        "ru": "Мотор стоит до запуска, крутится только во время дозы и останавливается вовремя и по кнопке «Стоп»."
+        "en": "Throughout reset CH3 low, CH4 below 0.5 V, no motion. Inspect CH1, return of stop and disarmed. Save RAW. No event capture means no result.",
+        "ru": "За весь сброс CH3 LOW, CH4 ниже 0,5 В, нет движения. Проверить CH1, возврат стопа и disarmed. Сохранить RAW. Нет захвата события - нет результата."
       },
       "stop": {
-        "en": "Motor turns unexpectedly or does not stop: pull the 5.95 V plug at once, stop the experiment.",
-        "ru": "Мотор неожиданно вращается или не останавливается: немедленно вынуть штекер 5,95 В, эксперимент остановить."
-      },
-      "power": "on",
-      "leads": [],
-      "actions": [
-        {
-          "title": {
-            "en": "Idle: motor still",
-            "ru": "Покой: мотор стоит"
-          },
-          "instruction": {
-            "en": "Mains on, pump disarmed. Watch for 10 s.",
-            "ru": "Адаптер в сети, насос разоружён. Наблюдать 10 с."
-          },
-          "expected": {
-            "en": "Motor still, DFR0457 LED dark.",
-            "ru": "Мотор стоит, светодиод DFR0457 не горит."
-          },
-          "targets": [
-            "pump",
-            "sw"
-          ]
-        },
-        {
-          "title": {
-            "en": "2 s dose from the Hub UI",
-            "ru": "Доза 2 с из UI Hub"
-          },
-          "instruction": {
-            "en": "Manual dose of 2 s.",
-            "ru": "Ручная доза 2 с."
-          },
-          "expected": {
-            "en": "About 0.3 s of silence, then about 2 s of turning, then still. Note the times.",
-            "ru": "Около 0,3 с тишины, затем около 2 с вращения, затем стоп. Записать время."
-          },
-          "targets": [
-            "pump",
-            "sw"
-          ]
-        },
-        {
-          "title": {
-            "en": "Stop button",
-            "ru": "Кнопка «Стоп»"
-          },
-          "instruction": {
-            "en": "Manual dose of 10 s, press Stop after about 2 s.",
-            "ru": "Ручная доза 10 с, примерно через 2 с нажать «Стоп»."
-          },
-          "expected": {
-            "en": "The motor stops at once.",
-            "ru": "Мотор сразу останавливается."
-          },
-          "targets": [
-            "pump",
-            "sw"
-          ]
-        }
-      ],
-      "completableBy": "person"
-    },
-    {
-      "title": {
-        "en": "D2 · One EN reset during a dry run, supply on",
-        "ru": "D2 · Один сброс EN во время сухого запуска, питание включено"
-      },
-      "instruction": {
-        "en": "Only after D1 passed, with the owner's explicit go for the pump start. Tubes empty, no water, outlet into the empty cup. Hand on the GlobTek plug. CH3 GPIO4 (i25), CH4 driver + (DFR0457 VOUT), CH1 GPIO5 (h35) if a probe is free. Single trigger on CH3 falling edge, 2 s record. Start the shortest manual dose from the Hub UI (3 s). About 1 s into it, while the motor turns and CH3/CH4 are high, press EN once.",
-        "ru": "Только после успешного D1 и с явного разрешения владельца на запуск насоса. Трубки пустые, воды нет, выход в пустой стакан. Рука на штекере GlobTek. CH3 GPIO4 (i25), CH4 + драйвера (VOUT DFR0457), CH1 GPIO5 (h35), если есть свободный щуп. Однократный запуск по спаду CH3, запись 2 с. Запустите самую короткую ручную дозу из UI Hub (3 с). Примерно через 1 с, пока мотор крутится и CH3/CH4 высокие, нажмите EN один раз."
-      },
-      "expected": {
-        "en": "CH3 falls with the reset; CH4 follows within a few ms; the motor stops. Through the boot CH3 and CH4 stay low and the motor stays still; after the boot the pump is disarmed and does not resume the dose. Record the CH4 fall time.",
-        "ru": "CH3 падает вместе со сбросом; CH4 следует за ним за несколько мс; мотор останавливается. Всю загрузку CH3 и CH4 остаются низкими, мотор стоит; после загрузки насос разоружён и дозу не продолжает. Записать время спада CH4."
-      },
-      "stop": {
-        "en": "CH4 stays up, the motor keeps turning after the reset, or it restarts after the boot: pull the GlobTek plug at once, stop. The DFR0457 then does not cut the driver on reset.",
-        "ru": "CH4 остаётся высоким, мотор крутится после сброса или снова запускается после загрузки: сразу выдернуть штекер GlobTek, стоп. Тогда DFR0457 не отключает драйвер при сбросе."
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
       },
       "power": "on",
       "leads": [
@@ -2907,44 +4857,267 @@
         "rigol-ch1-bnc",
         "rigol-ch2-bnc",
         "ground-1",
-        "ground-2"
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
       ],
-      "completed": false,
-      "completableBy": "person"
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
     },
     {
       "title": {
-        "en": "E1 · First measured dose into the 10 ml cylinder",
-        "ru": "E1 · Первая измеренная доза в мерный цилиндр 10 мл"
+        "en": "D0 · Short run prerequisites",
+        "ru": "D0 · Допуск к коротким пускам"
       },
       "instruction": {
-        "en": "Only after D1 and D2. Inlet tube in a water container, outlet into the 10 ml graduated cylinder. Each start with the owner's explicit go; hand on the GlobTek plug.",
-        "ru": "Только после D1 и D2. Входная трубка в ёмкости с водой, выход в мерный цилиндр 10 мл. Каждый запуск с явного разрешения владельца; рука на штекере GlobTek."
+        "en": "Before each run verify release, healthy inputs and link, no pending commands, auto and offline off. Arm only via approved fresh applied config. Between trials wait at least 60 s and any longer cooldown, respect daily and run caps. Do not reset counters. Secure all probes. During runs hold only the disconnect.",
+        "ru": "Каждый раз заново проверить допуск, исправные входы и связь, отсутствие ожидающих команд, отключённые auto и offline. Взвод только новой принятой конфигурацией после согласия. Между любыми пробами ждать не менее 60 с и большего cooldown, учитывать суточный остаток и лимит дозы. Не обнулять учёт. Все щупы закреплены, ничего не держать руками при пуске, кроме штекера."
       },
       "expected": {
-        "en": "Volume and runtime recorded; flow in ml/s and ml/min computed; the pump stops on the limit and on the float.",
-        "ru": "Записаны объём и время; посчитан расход в мл/с и мл/мин; насос останавливается по лимиту и по поплавку."
+        "en": "Consent per run. Hand on dry GlobTek DC plug. Outlet into cup. Only bounded normal commands. Do not retry refusals or uncertain outcomes.",
+        "ru": "Только с разрешения на каждый пуск. Рука на сухом штекере DC GlobTek. Выход направлен в чашку. Разрешены только штатные ограниченные команды. При отказе или неясном результате не повторять."
       },
       "stop": {
-        "en": "The pump does not stop, or water reaches the leak sensor or the bench: pull the 5.95 V plug.",
-        "ru": "Насос не останавливается или вода попала на датчик протечки или на стенд: вынуть штекер 5,95 В."
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
       },
       "power": "on",
-      "leads": [],
-      "completed": false,
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
+      ],
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "D1 · Brief dry run",
+        "ru": "D1 · Короткий сухой пуск"
+      },
+      "instruction": {
+        "en": "D0 applies. Confirm brief dry operation allowed. DHO814 as C3, Single CH3 rising 1.5 V, 500 ms/div, 10% pretrigger. One Hub calibrate with run_seconds=2. Save RAW and result.",
+        "ru": "Условия D0. Подтвердить допустимость краткого сухого хода. DHO814 как C3, Single CH3 фронт 1,5 В, 500 мс/дел, предыстория 10%. Через Hub одна команда calibrate с run_seconds=2. Сохранить RAW и результат."
+      },
+      "expected": {
+        "en": "Stop before enable. CH4 5-6 V at start and running. About 300 ms stop, 600 µs every 20 ms for about 2 s, then 1500 µs for about 60 ms before cutoff. Verify actual stop and CH4 fall without spikes or heating.",
+        "ru": "Стоп до включения. CH4 5-6 В при пуске и работе. Около 300 мс стоп, 600 мкс каждые 20 мс около 2 с, затем 1500 мкс около 60 мс до отключения. Проверить реальную остановку и спад CH4 без выбросов и нагрева."
+      },
+      "stop": {
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
+      ],
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "D2 · One EN during a run",
+        "ru": "D2 · Один EN во время пуска"
+      },
+      "instruction": {
+        "en": "After D1 repeat D0. Empty tubes. As C3, Single CH2 falling 1.5 V, 1 s/div, 20% pretrigger. Approval for run and reset. Calibrate 3 s, one EN after 1 s of motion.",
+        "ru": "После D1, заново D0. Трубки пусты. Как C3, Single CH2 спад 1,5 В, 1 с/дел, 20% предыстории. Отдельное согласие на пуск и reset. calibrate 3 с, через 1 с вращения один EN."
+      },
+      "expected": {
+        "en": "CH3 drops on reset, CH4 decays promptly, no hold or restart. Record timing and stop. Boot disarmed, no duplicate, resolve uncertain result before next run.",
+        "ru": "CH3 падает при сбросе, CH4 сразу спадает, нет удержания или повторного включения. Зафиксировать время и остановку. Загрузка disarmed, нет повтора, закрыть неопределённый результат до следующего пуска."
+      },
+      "stop": {
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
+      ],
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "D3 · Stop and vetoes",
+        "ru": "D3 · Остановка и блокировки"
+      },
+      "instruction": {
+        "en": "Before water verify loss of control and watchdog protection for this assembly per M11-001/017. If no approved method exists pause and agree one. Reuse valid results. D0 for each run, outlet in cup. Single CH3 falling 1.5 V, 500 ms/div, 50% pretrigger.",
+        "ru": "Перед водой проверить защиту при потере управления и watchdog на этой сборке по M11-001/017. При отсутствии разрешённого способа остановиться и согласовать его. Доказанные проверки не повторять. Для каждого пуска D0, выход в чашку. Single CH3 спад 1,5 В, 500 мс/дел, 50% предыстории."
+      },
+      "expected": {
+        "en": "No start under veto. On permission loss CH3 drops without 60 ms hold, CH4 falls and motor stops. Allow for delivery, 10 ms polling and three consecutive unsafe polls. Verify limits, pause, no duplicate and local stop on communication loss.",
+        "ru": "При запрете нет запуска. При потере разрешения CH3 падает без выдержки 60 мс, CH4 спадает, мотор останавливается. Учитывать доставку, опрос 10 мс и три подряд небезопасных опроса. Подтвердить лимиты, паузу, отсутствие повтора и местную остановку при потере связи."
+      },
+      "stop": {
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
+      ],
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
       "actions": [
         {
           "title": {
-            "en": "Prime",
-            "ru": "Заполнение трубок"
+            "en": "Check B4b vetoes in Hub and local caps before commands",
+            "ru": "Проверить запреты B4b в Hub и локальные пределы до команд"
           },
           "instruction": {
-            "en": "Short doses until water reaches the outlet. Empty the cylinder afterwards. Priming does not count.",
-            "ru": "Короткие дозы, пока вода не дойдёт до выхода. Затем вылить воду из цилиндра. Заполнение не считается."
+            "en": "Check B4b vetoes in Hub and local caps before commands.",
+            "ru": "Проверить запреты B4b в Hub и локальные пределы до команд."
           },
-          "expected": {
-            "en": "Water at the outlet.",
-            "ru": "Вода на выходе."
+          "targets": [
+            "esp"
+          ]
+        },
+        {
+          "title": {
+            "en": "Calibrate 3 s, press Stop in Hub during motion",
+            "ru": "calibrate 3 с, во время движения нажать Стоп в Hub"
+          },
+          "instruction": {
+            "en": "Calibrate 3 s, press Stop in Hub during motion.",
+            "ru": "calibrate 3 с, во время движения нажать Стоп в Hub."
           },
           "targets": [
             "pump"
@@ -2952,16 +5125,94 @@
         },
         {
           "title": {
-            "en": "Measured dose",
-            "ru": "Измеряемая доза"
+            "en": "After restoring permission calibrate 3 s, lower float during motion",
+            "ru": "После восстановления допуска calibrate 3 с, при движении опустить поплавок"
           },
           "instruction": {
-            "en": "One dose of 3 s into the empty cylinder.",
-            "ru": "Одна доза 3 с в пустой цилиндр."
+            "en": "After restoring permission calibrate 3 s, lower float during motion.",
+            "ru": "После восстановления допуска calibrate 3 с, при движении опустить поплавок."
           },
-          "expected": {
-            "en": "Read the volume at eye level. Flow = volume / 3 s. Stop well below 10 ml.",
-            "ru": "Прочитать объём на уровне глаз. Расход = объём / 3 с. С большим запасом ниже 10 мл."
+          "targets": [
+            "float"
+          ]
+        },
+        {
+          "title": {
+            "en": "Separate calibrate 3 s, wet electrodes away from bench during motion",
+            "ru": "Отдельно calibrate 3 с, смочить электроды вдали от стенда при движении"
+          },
+          "instruction": {
+            "en": "Separate calibrate 3 s, wet electrodes away from bench during motion.",
+            "ru": "Отдельно calibrate 3 с, смочить электроды вдали от стенда при движении."
+          },
+          "targets": [
+            "leak"
+          ]
+        }
+      ],
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "E1 · First water into cylinder",
+        "ru": "E1 · Первая вода в цилиндр"
+      },
+      "instruction": {
+        "en": "After D3 remove GlobTek. Intake in water in tank with working float below outlet, secure outlet over 10 ml cylinder in tray. Leak sensor in tray. Keep wet hands off wiring. Restore power only per D0.",
+        "ru": "После D3 отключить GlobTek. Вход в воду в баке с рабочим поплавком ниже выхода, выход закрепить над цилиндром 10 мл в поддоне. Датчик протечки в поддоне. Не трогать электрику мокрыми руками. Восстановить питание только по D0."
+      },
+      "expected": {
+        "en": "No leaks, siphoning, bubbles or overflow. After first dose check Hub min_free_stack_bytes at least 2048, uptime, boot_generation, faulted and logs. Do not open serial at risk of reset.",
+        "ru": "Нет утечек, самотёка, пузырьков или переполнения. После первой дозы проверить в Hub min_free_stack_bytes не ниже 2048, uptime, boot_generation, faulted и логи. Не открывать serial с риском reset."
+      },
+      "stop": {
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
+      ],
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
+      "actions": [
+        {
+          "title": {
+            "en": "Prime with approved short calibrate runs until water emerges. Exclude priming from calibration. Empty cylinder",
+            "ru": "Заполнить трубки короткими разрешёнными calibrate до выхода воды. Не учитывать заполнение в калибровке. Опорожнить цилиндр"
+          },
+          "instruction": {
+            "en": "Prime with approved short calibrate runs until water emerges. Exclude priming from calibration. Empty cylinder.",
+            "ru": "Заполнить трубки короткими разрешёнными calibrate до выхода воды. Не учитывать заполнение в калибровке. Опорожнить цилиндр."
           },
           "targets": [
             "pump"
@@ -2969,23 +5220,158 @@
         },
         {
           "title": {
-            "en": "Float stops the pump",
-            "ru": "Поплавок останавливает насос"
+            "en": "One 3 s calibrate. Read meniscus at eye level after stop and save measured_ml with command_id",
+            "ru": "Одна calibrate 3 с. После остановки считать мениск на уровне глаз и сохранить measured_ml с command_id"
           },
           "instruction": {
-            "en": "Dose of 5 s; after about 1 s tip the float down (empty tank).",
-            "ru": "Доза 5 с; примерно через 1 с опустить поплавок (бак пуст)."
-          },
-          "expected": {
-            "en": "The pump stops at once; the Hub shows the tank unsafe.",
-            "ru": "Насос сразу останавливается; Hub показывает бак небезопасным."
+            "en": "One 3 s calibrate. Read meniscus at eye level after stop and save measured_ml with command_id.",
+            "ru": "Одна calibrate 3 с. После остановки считать мениск на уровне глаз и сохранить measured_ml с command_id."
           },
           "targets": [
-            "float",
             "pump"
           ]
         }
       ],
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "E2 · Minimum calibration",
+        "ru": "E2 · Минимальная калибровка"
+      },
+      "instruction": {
+        "en": "Repeat measured part of E1 twice with D0. Same head and empty cylinder each time. Only completed results with positive Node duration_ms. Enter each actual volume into Hub pump calibration.",
+        "ru": "Повторить измеряемую часть E1 ещё два раза с D0. Одинаковая высота, пустой цилиндр каждый раз. Только completed с положительным duration_ms узла. Внести каждый фактический объём в калибровку насоса Hub."
+      },
+      "expected": {
+        "en": "At least three runs. Total ml / total forward seconds. Relative sample deviation of rates ≤10%, rate within Node range. Apply ml_per_second after approval and check version and pause. No watering on refusal.",
+        "ru": "Минимум три дозы. Сумма мл / сумма секунд движения. Относительное выборочное отклонение расходов ≤10%, расход в диапазоне узла. После одобрения применить ml_per_second, проверить версию и паузу. При отказе не поливать."
+      },
+      "stop": {
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
+      ],
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "F1 · One plant dose",
+        "ru": "F1 · Одна доза растению"
+      },
+      "instruction": {
+        "en": "With GlobTek removed secure outlet over soil, tank below. In Hub confirm plant, soil-1 and pump bindings, threshold, freshness, suitability and small ml dose based on E2. Save baseline. With uncalibrated readings keep automation off and do not claim calibration. Check Hub decision and all vetoes.",
+        "ru": "При снятом GlobTek закрепить выход над почвой, бак ниже. В Hub подтвердить растение, привязки soil-1 и насоса, порог, свежесть, пригодность измерения и малую дозу в мл по E2. Сохранить исходные значения. При uncalibrated не включать автоматику и не выдавать число за калибровку. Проверить решение Hub и все запреты."
+      },
+      "expected": {
+        "en": "Only if needed and approved follow D0 and issue one supervised manual Hub dose. Wait for stop and result. Pull DC and disarm. Never retry uncertainty.",
+        "ru": "Только при необходимости и разрешении владельца выполнить D0 и одну ручную дозу через Hub под наблюдением. Дождаться остановки и результата. Вынуть DC и разоружить. Не повторять при неопределённости."
+      },
+      "stop": {
+        "en": "Any mismatch or motion outside the command - pull GlobTek DC immediately. Isolate all supplies and investigate before retrying.",
+        "ru": "Любое отклонение или движение вне команды - сразу вынуть DC GlobTek. Снять все питания, не повторять до выяснения причины."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "d-tip",
+        "en-tip",
+        "test-r-pump-plus",
+        "test-b-pump--"
+      ],
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "wire-white",
+          "wire-purple"
+        ],
+        "devices": [
+          {
+            "id": "DMM",
+            "x": 2200,
+            "y": 1090
+          }
+        ]
+      },
+      "completableBy": "person",
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "title": {
+        "en": "F2 · Plant response and log",
+        "ru": "F2 · Реакция растения и журнал"
+      },
+      "instruction": {
+        "en": "Remove GlobTek. With approved shutdown remove probes and restore telemetry. Compare moisture, temperature and EC before and after absorption. Save times, quality, command_id, duration_ms, estimated volume and observed delivery separately.",
+        "ru": "Вынуть GlobTek. После согласованного обесточивания снять щупы и восстановить телеметрию. Сравнить свежие точки влажности, температуры и EC до и после впитывания. Сохранить время, качество, command_id, duration_ms, расчётный объём и наблюдение воды отдельно."
+      },
+      "expected": {
+        "en": "Check cooldown, usage, min_free_stack_bytes ≥2048, boot_generation, uptime, brownout, watchdog, runtime errors and no duplicate. Mark missing logs unknown.",
+        "ru": "Проверить паузу, расход, min_free_stack_bytes ≥2048, boot_generation, uptime, brownout, watchdog, runtime errors и отсутствие повторов. Пропущенные логи пометить неизвестными."
+      },
+      "stop": {
+        "en": "No extra water on faults or no response. Save data and check delivery and probe placement.",
+        "ru": "При проблеме или отсутствии реакции не доливать. Сохранить данные и проверить доставку и положение датчика."
+      },
+      "power": "on",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "aa-pos",
+          "aa-input",
+          "aa-return",
+          "plug5",
+          "wire-white",
+          "wire-purple"
+        ]
+      },
       "completableBy": "person"
     }
   ],
@@ -3019,33 +5405,29 @@
       "ru": "ИЗВЕСТНАЯ ПРОБЛЕМА - РИСК ПРИНЯТ (ПРОТОТИП), 2026-12-20: при подаче USB 3V3 кратко превышает 3,6 В. Подробности: docs/hardware/rigol-dho814.md."
     },
     {
-      "en": "NEW PARTS ARE NOT CONNECTED. Wires appear here only after the owner confirms them.",
-      "ru": "НОВЫЕ КОМПОНЕНТЫ НЕ ПОДКЛЮЧЕНЫ. Провода появятся здесь только после подтверждения владельцем."
+      "en": "On mismatch stop. Pull the accessible GlobTek DC plug first, then isolate other supplies. Disconnect and verify 0 V DC before wiring. Leave the isolated DFR0845 side alone.",
+      "ru": "При несоответствии остановиться. Сначала вынуть доступный штекер DC GlobTek, затем снять остальные питания. Перед монтажом отключить источники и проверить 0 В DC. Изолированную сторону DFR0845 не трогать."
     },
     {
-      "en": "Never connect the 12 V adapter to the DFR0523, ESP32 or a GPIO. No pump current through the breadboard or Dupont wires.",
-      "ru": "Никогда не подключать адаптер 12 В к DFR0523, ESP32 или GPIO. Ток насоса не через breadboard и не через Dupont-провода."
+      "en": "Separate consent for telemetry interruption, flashing, NVS, reset, Hub release, arming and each run. Auto off. Supervision required. The same MCU controls the DFR0457.",
+      "ru": "Раздельно подтвердить перерыв телеметрии, прошивку, NVS, reset, разрешение Hub, взвод и каждый пуск. Автополив выключен. Без присмотра запрещено. DFR0457 зависит от того же MCU."
     },
     {
-      "en": "Scope ground clips only on ESP32 GND; never on the isolated RS485 side.",
-      "ru": "Зажимы земли осциллографа только на GND ESP32; никогда на изолированную сторону RS485."
+      "en": "12 V only to SEN0454 power. Pump 5-6 V via fuse and switch. No load contacts on BB830 or Dupont. Drawings do not prove wiring or delivery.",
+      "ru": "12 В только на питание SEN0454. Насос 5-6 В через предохранитель и ключ. Ни одного силового контакта на BB830 или Dupont. Провода на схеме не подтверждают монтаж или поставку."
     },
     {
-      "en": "An EN reset can cut a stop pulse to 531-1339 µs (forward width). With the DFR0457 off the driver has no supply then; C3 checks that. Without the switch: no water.",
-      "ru": "Сброс EN может укоротить стоп-импульс до 531-1339 мкс (ширина «вперёд»). При выключенном DFR0457 у драйвера в этот момент нет питания; это проверяет C3. Без ключа воды нет."
+      "en": "P 4390 USB on, HOLD/REL off. Black COM, red VΩ. Confirm mode, power and points before probing. Agent records each series. Release probes before pressing Space. A mark is not a result.",
+      "ru": "P 4390 в режиме USB, HOLD/REL выключены. Чёрный COM, красный VΩ. Подтвердите режим, питание и точки до щупов. Серию пишет агент. После действия освободите руки и нажмите пробел. Отметка не заменяет результат."
     },
     {
-      "en": "The DFR0457 is driven by the same ESP32: it is not an independent hardware watchdog. A firmware hang with GPIO4 high is limited only by the run guard.",
-      "ru": "DFR0457 управляется тем же ESP32: это не независимый аппаратный watchdog. Зависание прошивки с GPIO4 в высоком уровне ограничивает только программный run guard."
-    },
-    {
-      "en": "New wires in this guide are planned, not connected. Ordered parts (pigtail, fuse holder, WAGO, 0.5 mm² wire) are not received yet.",
-      "ru": "Новые провода в путеводителе запланированы, а не подключены. Заказанные детали (пигтейл, держатель предохранителя, WAGO, провод 0,5 мм²) ещё не получены."
+      "en": "Reset has shortened pulses to 531-1339 µs. Power loss and no motion on reset still need checking. All DHO814 grounds are common, only on verified ESP GND.",
+      "ru": "Сброс уже укорачивал импульс до 531-1339 мкс. Отсутствие питания и движения при сбросе ещё предстоит проверить. Все земли DHO814 общие, только на проверенную GND ESP."
     }
   ],
   "requiredNets": [],
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-23T22:37:47.000Z",
-  "updatedAt": "2026-12-25T18:35:41.000Z"
+  "updatedAt": "2026-12-29T00:25:37.418Z"
 }

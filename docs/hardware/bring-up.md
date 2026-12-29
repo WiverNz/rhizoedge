@@ -70,14 +70,14 @@ confirms the display, and only then the step is marked.
 | SH1106 | pin order read on the PCB, photo | none | matches the drawing (VCC or GND first) | [SH1106](#sh1106-oled-sh1106-owned) |
 | SEN0575 | mode switch | none | on I2C | [SEN0575](#sen0575-rain-gauge-sen0575-planned) |
 | SEN0454 | supply | V DC, on | 7-18 V (11.4-12.6 V from the 12 V adapter) | [SEN0454](#sen0454-leak-detector-sen0454-owned--ordered) |
-| SEN0454 | wire colours, which contact is closed when dry | continuity, as `m11-pump-first-dose` B3a-B3c | the pair named dry is closed dry and open wet | walkthrough |
+| SEN0454 | wire colours, switch state | Ω disconnected in B3a, DC V only in B3b-B3c | closed only when powered and dry, open wet or without power | `m11-pump-first-dose` |
 | SEN0368 | IO2 in both states, not yet on a GPIO | V DC, on | both at most 3.6 V, low at most 0.4 V, high at least 2.4 V; otherwise a level interface first | [SEN0368](#sen0368-level-switch-sen0368-ordered) |
 | SEN0368 | VIN | V DC, on | 5-12 V | [SEN0368](#sen0368-level-switch-sen0368-ordered) |
-| LS03 | both float positions | continuity, unpowered | closed in one, OL in the other | `m11-pump-first-dose` B2 |
+| LS03 | both float positions | Ω, disconnected | down OL, up near zero | `m11-pump-first-dose` B2 |
 | DFR0457 | VOUT with control open | V DC, on | below 0.2 V | `m11-pump-first-dose` B5 |
 | DFR0457 | control at 3.3 V switches | with a lamp, from the lamp page | VOUT within 0.5 V of VIN | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
-| DFR0523 | its supply | V DC, on, no load | 5.6-6.0 V, positive | `m11-pump-first-dose` B1 |
-| DFR0523 | back-feed through D, switch off | V DC, on | DFR0523 + below 0.5 V | `m11-pump-first-dose` C2 |
+| DFR0523 | its supply | V DC, on, no load | near 5.95 V, positive and within 5-6 V including uncertainty | `m11-pump-first-dose` B1 |
+| DFR0523 | back-feed through D, switch off | V DC and scope, GlobTek disconnected then connected | driver supply magnitude below 0.5 V including peaks | `m11-pump-first-dose` C2 and C2b |
 | DFR0523 | cup calibration through the Hub | none | three runs, spread at most 10 % | calibration page |
 | DFR0845 | `+` at the logic side | V DC, on | 3.2-3.4 V | `m10-dfr0845-sen0601` |
 | COM20 | output, no load | V DC, on | 22.8-25.2 V | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
@@ -284,9 +284,12 @@ Checklist:
 
 - Supply 12 V red/black. **Wire colours differ between DFRobot sources: check
   every wire on the unit.**
-- With power off and on, measure that COM/NC/NO are isolated from 12 V and
-  from each other as expected (dry contacts).
-- Wire the contact that is **closed when dry** between GPIO and GND.
+- Follow [B3a-c](../wiring/m11-pump-first-dose.json). Test resistance only on
+  the disconnected sensor. Screen for voltage in DC V before testing the relay
+  with an isolated cell, 10 kΩ and DC V. Do not ground the sensor supply to ESP.
+- Only a pair closed when **powered and dry** and open on water, supply
+  loss and wire break qualifies. Never infer this from NC/NO or invert the input.
+  Stop if no such pair exists. Use GPIO0 and logic GND on DevKitM-1.
 - `provision leak fitted`.
 - Check both states and a disconnected detector: dry = `leak_state false`,
   wet or unplugged = `true` and the pump refuses.
@@ -308,8 +311,10 @@ Checklist:
 
 ### DFR0523 pump (`dfr0523`, owned)
 
-- Supply 5.95 V adapter to + / −, never 12 V; rated wiring and terminals.
-- D to the pump pin through the 10 kΩ pull-down arrangement.
+- For M11 use the switched path below. Never bypass the switch or put
+  12 V on the pump. Verify the complete harness and connector ratings for
+  1.8 A continuous and 2.5 A peak, and D compatibility with 3.3 V.
+- GPIO5 has a 10 kΩ pull-down before the candidate series resistor.
 - `provision pump-rate 45 85`: the range of the fitted pump in ml/min. Without it the
   pump never runs. Narrow it after the calibration into a cup.
 - `provision tank fitted`, `provision leak fitted`; then a config with
@@ -318,8 +323,8 @@ Checklist:
   cut, flashing; expect 50 Hz pulses of 1500 µs (stop) only. Exception: a reset
   inside a pulse cuts it, and a short pulse means forward
   ([measured](rigol-dho814.md#gpio5-pump-signal-no-pump-connected)).
-- Then with pump power, empty tubes and a hand on the plug: one 600 µs pulse and
-  silence. The motor must stop by itself. No water before that
+- Keep the driver disconnected during preliminary switch tests. Confirm
+  signal-loss and watchdog safety before water
   ([test plan](dfr0523-signal-loss-test.md)).
 - **With a switched supply (M11-019, ADR-032):** GlobTek → Tensility 10-03671 pigtail →
   FK1 3 A fuse → DFR0457 VIN; DFR0457 VOUT → DFR0523 +; DFR0523 − and the DFR0457 power GND
@@ -328,9 +333,10 @@ Checklist:
   `provision pump-switch dfr0457`. Checks, one at a time
   ([guide](../wiring/m11-pump-first-dose.json), steps B5, C2, C3): VOUT below 0.2 V with the
   control open; DFR0523 + below 0.5 V with stop pulses and the switch off; one EN reset with
-  GPIO4 and DFR0523 + staying low. Then the truncated pulse finds no supply.
+  GPIO4 and DFR0523 + staying low. Check the rail on the scope, including transients.
 - Then into a cup: `POST /nodes/{id}/commands/calibrate` for a few seconds,
-  measure the volume, set `pump.ml_per_second`.
+  record at least three completed volumes and Node durations. Apply only
+  an accepted rate (relative sample deviation ≤10%, within the Node range).
 - Verify: stop (`POST /nodes/{id}/pump/stop`), maximum run, cooldown, leak
   and tank vetoes, stale and expired commands, MQTT loss mid-dose.
 
