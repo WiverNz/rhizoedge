@@ -97,6 +97,32 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | IMAXX H7120 inline mini blade fuse holder, 32 V | 2 | ordered | `bladeFuseHolder` ORDER-37 | Fusing pump and lamp supplies | - | - |
 | FK1 mini blade fuse 3 A / [Littelfuse 0297003.WXT MINI](https://www.littelfuse.com/assetdocs/littelfuse_datasheet_297_mini32v.pdf?assetguid=42c9dd21-a88e-4328-8e67-2f832444faf1) blade fuse 3 A | 5 / 5 | ordered | ORDER-38, ORDER-48 | Fuses; both MINI, verify H7120 fit on receipt | - | - |
 
+## Weighing, expansion boards and other circuit components
+
+Ordered on 2026-12-28. Delivery and physical verification are pending.
+The four additional Adafruit 4210 cables are included in ORDER-47 below.
+
+| Item | Qty | Status | BW | Use and software |
+| --- | ---: | --- | --- | --- |
+| DFRobot Gravity KIT0176, HX711 with 1 kg load cell | 1 | ordered | `kit0176` ORDER-55 | I2C weighing kit, driver implemented and simulator verified |
+| Adafruit 4538 NAU7802, 24-bit ADC | 2 | ordered (backordered) | `nau7802` ORDER-56 | Load cell interface, driver implemented and simulator verified |
+| SparkFun SEN-14729 TAL220B, 5 kg | 1 | ordered | `tal220b` ORDER-57 | Bar load cell |
+| Adafruit 4541, 5 kg | 1 | ordered | `loadCell4541` ORDER-58 | Four-wire load cell |
+| Adafruit 6376 JST SH debug cable, female | 1 | ordered | ORDER-59 | Debug header adapter |
+| Adafruit 6375 JST SH debug cable, male | 1 | ordered | ORDER-60 | Debug header adapter |
+| DFRobot Gravity DFR0095 | 1 | ordered | ORDER-61 | Digital IR transmitter |
+| Adafruit 1586 NeoPixel Ring, 24 RGB LEDs | 1 | ordered | ORDER-62 | Addressable lighting |
+| Seeed Studio 103100142 Grove Shield for Pi Pico V1.0 | 1 | ordered | ORDER-63 | Pico Grove expansion |
+| DFRobot DFR0848 | 1 | ordered | ORDER-64 | Gravity expansion for Pico |
+| DFRobot DFR0924 | 1 | ordered | ORDER-65 | Terminal block board for Pico |
+| DFRobot DFR0528 UPS HAT for Raspberry Pi Zero | 1 | ordered | `dfr0528` ORDER-66 | Backup power board, gauge driver implemented and simulator verified |
+| MPD BH-18650-W | 1 | ordered | ORDER-67 | 18650 holder with leads, no cell included in the order |
+| Adafruit 5580 MAX17048 | 1 | ordered | ORDER-68 | Li-ion / LiPo fuel gauge |
+| Seeed Studio 103020312 | 1 | ordered | ORDER-69 | Grove Base for XIAO |
+| Seeed Studio 103030356 | 1 | ordered | ORDER-70 | Expansion Base for XIAO |
+| Adafruit 4209 JST SH 4-pin to male headers | 2 | ordered | ORDER-71 | I2C breakout cable |
+| Adafruit 5626 PCA9548, STEMMA QT | 1 | ordered | ORDER-72 | Eight-channel I2C multiplexer |
+
 ## Prototyping material
 
 No firmware involved. For the soldered carrier described in the
@@ -133,13 +159,13 @@ No firmware involved. For the soldered carrier described in the
 | Cliff FC681493 panel DC socket 5.5 x 2.5 mm, 5 A / 12 V | 2 | ordered | ORDER-31 | Enclosure power inlet. Does not mate with 5.5 x 2.1 mm plugs (COP20FS) |
 | [Tensility 10-03671](https://www.tensility.com/products/10-03671) 5.5 x 2.5 mm DC jack cable | 2 | ordered | `dcJackCable25` ORDER-41 | DC pigtail for the GlobTek 5.95 V plug (M11 pump supply); confirm gender, size, gauge and which lead is the centre on delivery |
 | Delock 83043 USB 2.0 C to C cable, 5 A, 0.5 m | 1 | ordered | ORDER-36 | USB-PD charger to trigger boards |
-| Adafruit 4210 JST SH 4-pin cable (STEMMA QT / Qwiic) | 4 | ordered | ORDER-47 | I2C sensor wiring |
+| Adafruit 4210 JST SH 4-pin cable (STEMMA QT / Qwiic) | 8 | ordered | ORDER-47 | I2C sensor wiring |
 
 ### Reichelt bench materials and tools
 
 | Item | Qty | Status | BW | Use |
 | --- | ---: | --- | --- | --- |
-| [STECKBOARD 3K5V](https://www.reichelt.de/de/de/shop/produkt/experimentier-steckboard_1920_500_kontakte-67681) | 1 | owned | PROTO-03 | 3 x 640 terminal contacts and 5 x 100 distribution contacts. Expect groups of five separated by a centre gap. With power off, check continuity within each group, across rail breaks and between sections. Label + and return by voltage. Colours do not establish polarity or continuity. Signals only, never DFR0523 power |
+| [FREI STECKBOARD 3K5V](https://www.reichelt.de/de/de/shop/produkt/experimentier-steckboard_1920_500_kontakte-67681) | 1 | owned | `steckboard3k5v` PROTO-03 | EIC-406 layout, 235 x 185 mm aluminium base. Three 640-hole sections (L/M/R), five 100-hole distribution blocks (D1-D5) and four independent binding posts. With power off, check continuity within each group, across rail breaks and between sections. Label + and return by voltage. Colours do not establish polarity or continuity. Signals only, never DFR0523 power |
 | [TESA 55224 WS](https://www.reichelt.de/de/de/shop/produkt/klettband_selbstklebend_1_m_x_20_mm_weiss-78936) | 1 roll | owned | CASE-03 | White self-adhesive hook-and-loop mounting tape, 1 m x 20 mm |
 | [Delock 65421](https://www.reichelt.de/de/de/shop/produkt/kupplung_aussen_5_5_mm_innen_2_1_mm-127462) | 1 | owned | `dcJackScrew` POWER-07 | [Female 5.5 x 2.1 mm DC jack to two screw terminals](https://cdn-reichelt.de/documents/datenblatt/C160/DS_DELOCK65421.pdf), 5 mm pitch. See polarity check below |
 | [WERA 05030104001](https://www.reichelt.de/de/de/shop/produkt/schraubendreher_kraftform_micro_schlitz_2_5_mm-169212) | 1 | owned | TOOL-01 | Kraftform Micro 2.5 mm slotted screwdriver for matching unpowered terminals. No live-work insulation assumed |
