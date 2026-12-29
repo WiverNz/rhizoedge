@@ -24,13 +24,21 @@ fn date(ctx: Ctx, v: &Value) -> String {
     v.as_i64()
         .map_or_else(|| "-".into(), |ms| ctx.zone.get().full(ms))
 }
-fn object(v: &Value) -> String {
-    ["node_id", "plant_id", "component_id", "metric", "object"]
+fn object(ctx: Ctx, v: &Value) -> impl Fn() -> String + use<> {
+    let label = ["node_id", "plant_id", "component_id", "metric", "object"]
         .iter()
         .map(|k| text(v, k))
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
-        .join(" / ")
+        .join(" / ");
+    let has_node = !text(v, "node_id").is_empty() || !text(v, "object").is_empty();
+    move || {
+        if has_node {
+            crate::model::notice_label(&label, |id| ctx.node_name(id))
+        } else {
+            label.clone()
+        }
+    }
 }
 fn title(v: &Value) -> String {
     let k = text(v, "kind");
@@ -80,7 +88,7 @@ pub fn Summary(ctx: Ctx) -> impl IntoView {
             .filter(|v| v["kind"] == "node.offline")
             .count();
         Some(
-            view! {<p class="banner"><a href="#/notifications">{t("notice_critical")}" "{critical}" · "{t("notice_warning")}" "{active.len()-critical}" · "{t("notice_node.offline")}" "{offline}" · "{title(active[0])}" "{object(active[0])}</a></p>},
+            view! {<p class="banner"><a href="#/notifications">{t("notice_critical")}" "{critical}" · "{t("notice_warning")}" "{active.len()-critical}" · "{t("notice_node.offline")}" "{offline}" · "{title(active[0])}" "{object(ctx, active[0])}</a></p>},
         )
     }
 }
@@ -169,7 +177,7 @@ pub fn Center(ctx: Ctx) -> impl IntoView {
     let elapsed=v["resolved"].as_i64().unwrap_or_else(now)-v["first_at"].as_i64().unwrap_or_default();
     view!{<article class="notice-row">
     <b class:alert=v["severity"]=="critical">{coded("notice",text(&v,"severity"))}" · "{title(&v)}</b>
-    <span>{if v["simulated"]==1{"[SIM] "}else{""}}{object(&v)}</span>
+    <span>{if v["simulated"]==1{"[SIM] "}else{""}}{object(ctx, &v)}</span>
     <small>{date(ctx, &v["first_at"])}" · "{duration_label(elapsed.max(0)/1000)}" · "{coded("notice",text(&v,"state"))}</small>
     {(v["state"]!="resolved").then(||view!{<small>{advice}</small>})}
     {(!node.is_empty()).then(||view!{<a href=Route::NodeDiagnostics(node).href()>{t("notice_check")}</a>})}
@@ -185,7 +193,7 @@ pub fn Center(ctx: Ctx) -> impl IntoView {
     <button on:click=move |_|action("/notifications/read".into(),json!({"all":true}),inbox,status)>{t("notice_all")}</button>
     {move||rows(&messages.get()["items"]).into_iter().map(|v|{
     let id=v["id"].clone();
-    view!{<article class="notice-row"><small>{date(ctx, &v["created"])}</small><b>{title(&v)}" · "{coded("notice",text(&v,"stage"))}</b>{object(&v)}
+    view!{<article class="notice-row"><small>{date(ctx, &v["created"])}</small><b>{title(&v)}" · "{coded("notice",text(&v,"stage"))}</b>{object(ctx, &v)}
     {v["seen"].is_null().then(||view!{<button on:click=move |_|action("/notifications/read".into(),json!({"id":id}),inbox,status)>{t("notice_read")}</button>})}</article>}
     }).collect_view()}
     </section></Show>
@@ -232,7 +240,7 @@ fn Journal(ctx: Ctx, filter: RwSignal<String>, compact: bool) -> impl IntoView {
     {items.is_empty().then(||t("a_none"))}
     {items.into_iter().map(|e|{
     let correlation=text(&e,"correlation_id").to_string();
-    view!{<details class="notice-entry"><summary><small>{date(ctx, &e["occurred_at"])}</small>" · "<b>{coded("notice",text(&e,"severity"))}" · "{title(&e)}</b>" "{if e["simulated"]==true{"[SIM] "}else{""}}{object(&e)}</summary>
+    view!{<details class="notice-entry"><summary><small>{date(ctx, &e["occurred_at"])}</small>" · "<b>{coded("notice",text(&e,"severity"))}" · "{title(&e)}</b>" "{if e["simulated"]==true{"[SIM] "}else{""}}{object(ctx, &e)}</summary>
     {(!correlation.is_empty() && !compact).then(||view!{<button on:click=move |_|reset(format!("correlation_id={}",encode(&correlation)))>{t("notice_related")}</button>})}
     <pre>{serde_json::to_string_pretty(&e).unwrap_or_default()}</pre></details>}
     }).collect_view()}

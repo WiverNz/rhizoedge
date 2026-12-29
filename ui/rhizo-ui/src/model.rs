@@ -290,6 +290,20 @@ pub struct PowerReport {
     pub wake_interval_seconds: Option<u32>,
 }
 
+/// Inbox objects already contain the IDs joined by the Hub, sometimes with a SIM prefix.
+pub fn notice_label(object: &str, name_for: impl FnOnce(&str) -> Option<String>) -> String {
+    let ids = object.strip_prefix("[SIM] ").unwrap_or(object);
+    let id = ids.split(" / ").next().unwrap_or_default();
+    let name = name_for(id);
+    match name.as_deref().map(str::trim) {
+        Some(name) if !name.is_empty() && name != id => {
+            let (head, rest) = object.split_at(object.len() - ids.len() + id.len());
+            format!("{head} ({name}){rest}")
+        }
+        _ => object.to_owned(),
+    }
+}
+
 impl Node {
     pub fn sleeping(&self) -> bool {
         self.connectivity == "sleeping" || self.status == "sleeping"
@@ -944,6 +958,22 @@ pub fn mean(key: &Key, v: f64) -> String {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    #[test]
+    fn notice_names_only_the_matching_node() {
+        let lookup = |id: &str| (id == "node-86d3d4").then(|| "D01-N02 P2 Thor".into());
+        assert_eq!(
+            notice_label("node-86d3d4", lookup),
+            "node-86d3d4 (D01-N02 P2 Thor)"
+        );
+        assert_eq!(
+            notice_label("[SIM] node-86d3d4 / pump", lookup),
+            "[SIM] node-86d3d4 (D01-N02 P2 Thor) / pump"
+        );
+        assert_eq!(notice_label("other", lookup), "other");
+        assert_eq!(notice_label("node", |_| Some(" ".into())), "node");
+        assert_eq!(notice_label("node", |id| Some(id.into())), "node");
+    }
 
     pub fn row(second: i64, value: Option<f64>, quality: &str, origin: &str) -> Sample {
         Sample {

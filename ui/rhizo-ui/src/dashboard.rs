@@ -558,6 +558,15 @@ impl Ctx {
         }
     }
 
+    pub fn node_name(self, id: &str) -> Option<String> {
+        self.nodes.with(|nodes| {
+            nodes
+                .iter()
+                .find(|node| node.node_id == id)
+                .and_then(|node| node.name.clone())
+        })
+    }
+
     fn node(self) -> Option<Node> {
         let id = self.selected.get();
         self.nodes
