@@ -28,6 +28,9 @@ pump or other part attached to a Node, **Cloud** the cloud part.
 - Do not repeat a term the context already gives: `RHIZO_NODE_01_PASSWORD`, not
   `RHIZO_NODE_NODE_01_PASSWORD`.
 - Do not add aliases for old names.
+- Follow [ADR-024](docs/adr/024-hubs-nodes-and-names.md) for optional names
+  in this installation. Keep labels, IDs, species, placement and bindings
+  independent. Qualified display paths are future presentation examples.
 
 ## Focus and autonomy
 

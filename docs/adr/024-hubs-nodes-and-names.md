@@ -4,6 +4,7 @@
 
 Accepted - 2026-12-22. The owner approved the terms. Custom names are
 implemented. Several Hubs are a design rule only, with no code.
+The 2026-12-30 extension records an optional convention for this installation.
 
 ## Context
 
@@ -31,6 +32,51 @@ also need names they can change, while history hangs on permanent IDs.
    `component_names`. At most 60 characters, may repeat, may be empty. They are
    never used in topics, bindings, commands or authorization, and are not sent
    to Nodes. A Component keeps its name while its technical ID stays the same.
+
+### Optional names for this installation
+
+The owner may use any name allowed by the existing rules. These examples
+guide name selection only. They reserve no names and imply no assignments.
+
+| Subject | Naming convention | Examples |
+| --- | --- | --- |
+| Hub | Norse mythological realm | Asgard, Midgard, Vanaheim |
+| Location (room, greenhouse or field) | Mythological place | Breidablik, Folkvangr, Himinbjorg |
+| Node | Norse god | Odin, Thor, Loki, Heimdall |
+| Plant | Mythological figure associated with nature, life or growth | Idunn, Freya, Sif, Eir, Jord, Embla |
+| Component | Function with an optional numeric suffix | Moisture, Moisture-01, Pump-01, Light-01 |
+
+### Current implementation
+
+Rule 6 covers Hub, Node and Component labels. Plant creation separately
+requires a nonblank name and `plant_id`. Our first plant is
+[Idunn](../plants/idunn.md), species *Nephrolepis exaltata*, ID `idunn`.
+The similar spelling is incidental. A rename preserves the ID and history.
+A second fern of the same species can be called Sif and has its own ID.
+
+The Hub records a plant's location category and optional note for rain
+exposure. These fields do not define a directory of named places.
+[Bindings](016-plant-binding-and-policy-model.md) identify the Components
+serving a plant independently of names, species and physical proximity.
+The suffix in `Pump-01` conveys no Node, address or binding.
+
+### Future named locations and qualified display names
+
+A Hub could cover several named locations. One location could host several
+Nodes and plants. A plant could use a moisture probe on Odin and a pump
+on Thor. Keep each association explicit. Neither Node owns the plant,
+and sharing a location grants no control.
+
+Derive a qualified display name from the current Hub, location and individual
+labels when rendering a view. For example, moving Idunn within Asgard could
+change `Asgard / Breidablik / Idunn` to `Asgard / Folkvangr / Idunn`.
+Record the move separately. Keep the name Idunn, species, ID and history,
+and review bindings independently if the serving Components change.
+
+Omit missing context. If labels collide, show the technical ID separately.
+Never persist the path as a name or key, parse it to infer relationships,
+or include a Node in the plant path. Named locations and qualified views
+remain design concepts.
 
 ## Alternatives considered
 

@@ -7,6 +7,8 @@ and deeper validation after practical use. M0-M8 are delivered; M9 remains
 incomplete. M10 is complete for the prototype and M11 is in progress.
 See the [plant register](docs/README.md#living-plants) for individual histories,
 substrates and calibration status before interpreting soil readings.
+Use [ADR-024](docs/adr/024-hubs-nodes-and-names.md) for this installation's
+optional naming convention. Never infer placement or bindings from a name.
 
 Implement small useful changes; investigate only relevant code and contracts.
 Reuse existing Rust/MQTT/SQLite/REST infrastructure and passing evidence. Avoid

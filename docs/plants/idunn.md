@@ -17,6 +17,8 @@ unknown. The individual name follows the project's Norse naming convention.
 | 2026-12-29 | Purchased at OBI | Owner report, nursery pot diameter 170 mm |
 | 2026-12-30 | Repotted into Florus Original, 190 mm | Owner report, [initial configuration](#pot-and-growing-materials). No initial water volume, condition photo or reading recorded here |
 | 2026-12-30 11:15:16 UTC | Registered on the [local Hub](../operations/local-bench.md) | Created a separate plant, saved description and indoor west window location. Read back with no bindings, actuator, preset or thresholds. Automatic watering off |
+| 2026-12-30 | Light manual watering before sensor connection | Owner report. Time and volume unknown. Treat the first readings as post-watering observations |
+| 2026-12-30 | SEN0601 #1 in Idunn's pot | Owner reports readings with the DevKit on USB. Probe position, depth, first in-pot sample time and Hub binding unconfirmed |
 
 Append an event for each repotting, substrate change, move, fertilization,
 watering, probe placement or relocation, calibration and significant change in
@@ -132,7 +134,8 @@ on the same stream. A new plant ID alone cannot separate those readings.
 Use a distinct stream with no prior samples for Idunn. Before binding, verify
 its identity and record the first confirmed in-pot UTC timestamp. Exclude
 bench samples and late uploads. A date filter alone cannot isolate reused
-streams in the latest-value view. No Idunn telemetry has been confirmed.
+streams in the latest-value view. The owner reports live readings from the
+probe in Idunn's pot. Attribution of a Hub stream to Idunn remains unverified.
 
 For recovery, the existing `POST /api/v1/plants` fields are `plant_id=idunn`,
 `name=Idunn`, `species=Nephrolepis exaltata` and the following `soil_type`:
@@ -153,7 +156,7 @@ own ID and log.
    apparent moisture and any standing water. Let Idunn acclimate under
    natural light, filtering direct afternoon sun. Hold extra feeding initially.
    Record changes in exposure, room temperature and humidity when available.
-2. At future SEN0601 placement, document the probe ID, position relative to
+2. Document the installed SEN0601 probe ID, position relative to
    stem, rim and nursery core, orientation and insertion depth. Choose a
    representative root zone with good contact clear of roots, wall and clay
    base. Mark any relocation as a new comparison interval.

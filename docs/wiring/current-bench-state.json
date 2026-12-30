@@ -1,227 +1,257 @@
 {
   "version": 1,
   "title": {
-    "en": "Actual bench photo reconstruction - all visible wires",
-    "ru": "Фактический стенд по фото - все видимые провода"
+    "ru": "Текущий стенд · FREI STECKBOARD 3K5V (EIC-406)",
+    "en": "Current bench · FREI STECKBOARD 3K5V (EIC-406)"
   },
   "verification": {
-    "en": "Unverified · check on the bench",
-    "ru": "Не проверено · сверьте на стенде",
-    "de": "Ungeprüft · am Prüfstand kontrollieren",
-    "es": "Sin verificar · comprueba en el banco"
+    "ru": "Расположение подтверждено владельцем 30.12.2026. Прозвонка после переноса не проводилась в этой сессии.",
+    "en": "Owner confirmed the layout on 2026-12-30. No continuity tests in this session."
   },
-  "power": "on",
+  "power": "off",
   "devices": [
     {
       "id": "board",
-      "type": "bb830",
+      "type": "steckboard3k5v",
       "x": 0,
-      "y": 360,
+      "y": 0,
       "label": {
-        "en": "BB830 · 63 → 1",
-        "ru": "BB830 · 63 → 1"
+        "ru": "FREI STECKBOARD 3K5V · EIC-406",
+        "en": "FREI STECKBOARD 3K5V · EIC-406"
       },
-      "rotation": 180,
-      "reversedMarkings": true
+      "rotation": 0
     },
     {
       "id": "esp",
       "type": "esp",
-      "x": 101,
-      "y": 316,
-      "rotation": 90,
+      "x": 743,
+      "y": 356,
+      "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "ESP32-C3 board #1 · USB left",
-        "ru": "ESP32-C3 плата №1 · USB слева"
+        "ru": "DevKitM-1 · R · B5–B19 / I5–I19",
+        "en": "DevKitM-1 · R · B5–B19 / I5–I19"
       },
       "description": {
-        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF a18466586, flashed 2026-12-20, soil sen0601 address 1). Same holes assumed, no new photo.",
-        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF a18466586, записана 2026-12-20, soil sen0601 адрес 1). Отверстия считаются прежними, нового фото нет."
+        "ru": "USB у ряда 5. Слева J3, справа J1.",
+        "en": "USB at row 5. J3 left, J1 right."
       },
-      "evidence": "unverified",
+      "evidence": "observed",
       "name": "D01-N01 C3 Odin"
     },
     {
       "id": "oled",
       "type": "sh1106",
-      "x": 792,
-      "y": 444,
+      "x": 162,
+      "y": 452,
       "label": {
-        "en": "SH1106 OLED on breadboard (visible blue PCB)",
-        "ru": "SH1106 OLED на breadboard (синяя плата)"
+        "ru": "SH1106 · L · I10–I13",
+        "en": "SH1106 · L · I10–I13"
       },
       "description": {
-        "en": "VCC, GND, SCK (SCL), SDA in B10-B7. Jumpers in A10-A7.",
-        "ru": "VCC, GND, SCK (SCL), SDA в B10-B7. Перемычки в A10-A7."
+        "ru": "Сверху вниз VCC, GND, SCK, SDA. Свободные концы в J3, J5, J2 и J1 соответственно.",
+        "en": "Top to bottom VCC, GND, SCK, SDA. Parked ends in J3, J5, J2 and J1 respectively."
       },
-      "rotation": 0,
+      "rotation": 90,
       "mount": "board",
       "evidence": "observed"
     },
     {
       "id": "R1",
       "type": "resistor",
-      "x": 499,
-      "y": 506,
-      "rotation": 270,
+      "x": 805,
+      "y": 754,
+      "rotation": 0,
       "ohms": 10000,
       "label": {
-        "en": "R1 · 10 kΩ",
-        "ru": "R1 · 10 кОм"
+        "ru": "R1 · 10 kΩ · R · D25–D30",
+        "en": "R1 · 10 kΩ · R · D25–D30"
       },
       "description": {
-        "en": "SparkFun COM-10969, axial, g35 to g30.",
-        "ru": "Осевой резистор SparkFun COM-10969, g35 и g30."
+        "ru": "Секция R. Сторона GPIO5 у ряда 25.",
+        "en": "Section R. GPIO5 end at row 25."
       },
       "mount": "board",
       "leadHoles": [
-        "g35",
-        "g30"
+        "dR25",
+        "dR30"
       ],
       "evidence": "observed"
     },
     {
       "id": "rigol",
       "type": "scope",
-      "x": 984,
-      "y": 37,
+      "x": 1240,
+      "y": 1280,
       "label": {
-        "en": "RIGOL DHO814 - CH1 and CH2 plugged",
-        "ru": "RIGOL DHO814 - CH1 и CH2 подключены"
+        "ru": "RIGOL DHO814 · CH1 / CH2",
+        "en": "RIGOL DHO814 · CH1 / CH2"
+      },
+      "rotation": 0,
+      "settings": {
+        "channel1": "on",
+        "channel2": "on",
+        "ratio1": "10X",
+        "ratio2": "10X"
       }
     },
     {
       "id": "P1",
       "type": "probe",
-      "x": 392,
-      "y": 852,
+      "x": 1154,
+      "y": 883,
       "ratio": 10,
       "label": {
-        "en": "CH1 · GPIO5",
-        "ru": "CH1 · GPIO5"
+        "ru": "CH1 ×10 · GPIO5",
+        "en": "CH1 ×10 · GPIO5"
       },
       "rotation": 270,
       "clipPosition": [
-        136,
-        86
+        199,
+        122
       ]
     },
     {
       "id": "P2",
       "type": "probe",
-      "x": 554,
-      "y": 852,
+      "x": 1294,
+      "y": 704,
       "ratio": 10,
       "label": {
-        "en": "CH2 · 3V3",
-        "ru": "CH2 · 3V3"
+        "ru": "CH2 ×10 · 3V3",
+        "en": "CH2 ×10 · 3V3"
       },
-      "rotation": 270,
+      "rotation": 180,
       "clipPosition": [
-        136,
-        -30
+        146,
+        -44
       ]
     },
     {
       "id": "usb-cable",
       "type": "usb",
-      "x": -174,
-      "y": 504,
+      "x": 792,
+      "y": -190,
       "label": {
-        "en": "USB · on",
-        "ru": "USB · включено"
+        "ru": "USB · без питания",
+        "en": "USB · off"
       },
-      "usbPower": "on"
+      "usbPower": "off",
+      "rotation": 90
     },
     {
       "id": "black-free",
       "type": "post",
-      "x": 552,
-      "y": 773,
+      "x": 1332,
+      "y": 808,
       "label": {
-        "en": "Shared GND",
-        "ru": "Общая GND"
+        "ru": "Один конец GND · CH1 + CH2",
+        "en": "One GND pin · CH1 + CH2"
       },
-      "rotation": 180
+      "rotation": 0
     },
     {
       "id": "tx",
       "type": "post",
-      "x": 136,
-      "y": 610,
-      "rotation": 180,
+      "x": 758,
+      "y": 470,
+      "rotation": 270,
       "mount": "board",
       "label": {
-        "en": "Male-to-male jumper · j56",
-        "ru": "Перемычка папа-папа · j56"
-      }
+        "ru": "TX · R A7",
+        "en": "TX · R A7"
+      },
+      "evidence": "observed"
     },
     {
       "id": "rx",
       "type": "post",
-      "x": 120,
-      "y": 610,
-      "rotation": 180,
+      "x": 758,
+      "y": 454,
+      "rotation": 270,
       "mount": "board",
       "label": {
-        "en": "Male-to-male jumper · j57",
-        "ru": "Перемычка папа-папа · j57"
-      }
+        "ru": "RX · R A6",
+        "en": "RX · R A6"
+      },
+      "evidence": "observed"
     },
     {
       "id": "gnd",
       "type": "post",
-      "x": 104,
-      "y": 610,
-      "rotation": 180,
+      "x": 758,
+      "y": 438,
+      "rotation": 270,
       "mount": "board",
       "label": {
-        "en": "Male-to-male jumper · j58",
-        "ru": "Перемычка папа-папа · j58"
-      }
+        "ru": "GND · R A5",
+        "en": "GND · R A5"
+      },
+      "evidence": "observed"
     },
     {
       "id": "v33",
       "type": "post",
-      "x": 296,
-      "y": 410,
-      "rotation": 0,
+      "x": 958,
+      "y": 630,
+      "rotation": 90,
       "mount": "board",
       "label": {
-        "en": "Male-to-male jumper · a46",
-        "ru": "Перемычка папа-папа · a46"
-      }
+        "ru": "3V3 · R J17",
+        "en": "3V3 · R J17"
+      },
+      "evidence": "observed"
     },
     {
       "id": "iso",
       "type": "dfr0845",
-      "x": -60,
-      "y": 940,
+      "x": 435,
+      "y": -350,
       "label": {
-        "en": "DFR0845 · 120 Ω switch OFF",
-        "ru": "DFR0845 · переключатель 120 Ω OFF"
-      }
+        "ru": "120 Ω OFF",
+        "en": "120 Ω OFF"
+      },
+      "rotation": 0
     },
     {
       "id": "cable",
       "type": "gravityCable",
-      "x": 50,
-      "y": 1170,
+      "x": 545,
+      "y": -120,
       "mount": "iso",
       "label": {
-        "en": "Gravity cable",
-        "ru": "Кабель Gravity"
-      }
+        "ru": "Gravity · T R − +",
+        "en": "Gravity · T R − +"
+      },
+      "rotation": 0,
+      "evidence": "observed"
     },
     {
       "id": "SOIL1",
       "type": "sen0601",
-      "x": -720,
-      "y": 860,
+      "x": -110,
+      "y": -465,
       "label": {
-        "en": "SEN0601 #1 · address 1",
-        "ru": "SEN0601 №1 · адрес 1"
+        "ru": "SEN0601 · №1",
+        "en": "SEN0601 · #1"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "pico2",
+      "type": "rp2350w",
+      "mount": "board",
+      "evidence": "observed",
+      "x": 516,
+      "y": 445,
+      "rotation": 0,
+      "label": {
+        "ru": "Pico 2 WH · M · C5–C24 / H5–H24",
+        "en": "Pico 2 WH · M · C5–C24 / H5–H24"
+      },
+      "description": {
+        "ru": "USB к ряду 5. Без перемычек.",
+        "en": "USB toward row 5. No jumpers."
       }
     }
   ],
@@ -229,254 +259,245 @@
   "wires": [
     {
       "id": "wire-green-io5",
-      "from": "board:j53",
-      "to": "board:f35",
+      "from": "board:aR10",
+      "to": "board:eR25",
       "color": "#16a34a",
       "kind": "circuit",
       "via": [
         [
-          207,
-          687
+          727,
+          534
         ],
         [
-          286,
-          722
+          727,
+          725
         ],
         [
-          494,
-          709
+          867,
+          725
         ],
         [
-          491,
-          568
+          867,
+          774
         ]
       ],
       "label": {
-        "en": "Green · GPIO5 → R1",
-        "ru": "Зелёный · GPIO5 → R1"
+        "ru": "GPIO5 · R A10 → R E25",
+        "en": "GPIO5 · R A10 → R E25"
       },
-      "evidence": "observed",
       "fromConnector": "pin",
-      "toConnector": "pin"
+      "toConnector": "pin",
+      "evidence": "observed"
     },
     {
       "id": "wire-blue-gnd",
-      "from": "board:j50",
-      "to": "board:f30",
+      "from": "board:aR13",
+      "to": "board:eR30",
       "color": "#2563eb",
       "kind": "circuit",
       "via": [
         [
-          265,
-          692
+          746,
+          582
         ],
         [
-          314,
-          742
+          746,
+          890
         ],
         [
-          542,
-          733
+          866,
+          890
         ],
         [
-          549,
-          568
+          866,
+          854
         ]
       ],
       "label": {
-        "en": "Blue · GND → R1",
-        "ru": "Синий · GND → R1"
+        "ru": "GND · R A13 → R E30",
+        "en": "GND · R A13 → R E30"
       },
-      "evidence": "observed",
       "fromConnector": "pin",
-      "toConnector": "pin"
+      "toConnector": "pin",
+      "evidence": "observed"
     },
     {
       "id": "wire-purple",
-      "from": "board:a45",
+      "from": "board:jR18",
       "to": "P2:tip",
       "color": "#8b5cf6",
       "kind": "circuit",
       "via": [
         [
-          328,
-          404
+          1100,
+          662
         ],
         [
-          380,
-          404
-        ],
-        [
-          642,
-          521
+          1100,
+          744
         ]
       ],
       "label": {
-        "en": "Purple · 3V3 → CH2 tip · CH2 read 3.26 V on 2026-12-19",
-        "ru": "Фиолетовый · 3V3 → наконечник CH2 · CH2 показал 3,26 В 2026-12-19"
+        "ru": "3V3 · R J18 → CH2",
+        "en": "3V3 · R J18 → CH2"
       },
-      "evidence": "observed",
       "fromConnector": "pin",
-      "toConnector": "pin"
+      "toConnector": "pin",
+      "evidence": "observed"
     },
     {
       "id": "wire-white",
-      "from": "board:h35",
+      "from": "board:cR25",
       "to": "P1:tip",
       "color": "#dbe4ec",
       "kind": "circuit",
       "label": {
-        "en": "White · GPIO5 (h35) → CH1 tip · moved from a57 with USB out on 2026-12-20 (user-reported); not yet checked on CH1",
-        "ru": "Белый · GPIO5 (h35) → наконечник CH1 · перенесён с a57 при вынутом USB 2026-12-20 (со слов пользователя); на CH1 ещё не проверено"
+        "ru": "GPIO5 · R C25 → CH1",
+        "en": "GPIO5 · R C25 → CH1"
       },
-      "evidence": "observed",
       "fromConnector": "pin",
       "toConnector": "pin",
-      "via": []
+      "via": [
+        [
+          725,
+          774
+        ],
+        [
+          725,
+          913
+        ],
+        [
+          1198,
+          913
+        ],
+        [
+          1198,
+          823
+        ]
+      ],
+      "evidence": "observed"
     },
     {
       "id": "wire-black",
-      "from": "board:h30",
+      "from": "board:cR30",
       "to": "black-free:leg",
       "color": "#1f2937",
       "kind": "circuit",
       "label": {
-        "en": "Black · shared ground contact",
-        "ru": "Чёрный · общий контакт земли"
+        "ru": "GND · R C30 → CH1 + CH2",
+        "en": "GND · R C30 → CH1 + CH2"
       },
-      "evidence": "observed",
       "fromConnector": "pin",
-      "toConnector": "pin"
+      "toConnector": "pin",
+      "via": [
+        [
+          766,
+          854
+        ],
+        [
+          766,
+          1050
+        ],
+        [
+          1340,
+          1050
+        ]
+      ],
+      "evidence": "observed"
     },
     {
       "id": "oled-brown-vcc",
-      "from": "board:a10",
-      "to": "board:a18",
+      "from": "board:jL10",
+      "to": "board:jL3",
       "color": "#a56a45",
       "kind": "circuit",
       "via": [
         [
-          880,
-          366
+          428,
+          534
         ],
         [
-          865,
-          352
-        ],
-        [
-          790,
-          352
-        ],
-        [
-          776,
-          366
+          428,
+          422
         ]
       ],
       "label": {
-        "en": "OLED VCC brown, far connector not verified electrically; visible wire, not electrically verified",
-        "ru": "OLED VCC коричневый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+        "ru": "VCC · L J10 → J3",
+        "en": "VCC · L J10 → J3"
       },
-      "evidence": "inferred",
-      "placementConfirmed": true,
+      "evidence": "observed",
       "fromConnector": "pin",
       "toConnector": "pin"
     },
     {
       "id": "oled-red-gnd",
-      "from": "board:a9",
-      "to": "board:a16",
+      "from": "board:jL11",
+      "to": "board:jL5",
       "color": "#e04553",
       "kind": "circuit",
       "via": [
         [
-          896,
-          353
+          413,
+          550
         ],
         [
-          881,
-          339
-        ],
-        [
-          770,
-          339
-        ],
-        [
-          756,
-          353
+          413,
+          454
         ]
       ],
       "label": {
-        "en": "OLED GND red, far connector not verified electrically; visible wire, not electrically verified",
-        "ru": "OLED GND красный; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+        "ru": "GND · L J11 → J5",
+        "en": "GND · L J11 → J5"
       },
-      "evidence": "inferred",
-      "placementConfirmed": true,
+      "evidence": "observed",
       "fromConnector": "pin",
       "toConnector": "pin"
     },
     {
       "id": "oled-orange-sck",
-      "from": "board:a8",
-      "to": "board:a19",
+      "from": "board:jL12",
+      "to": "board:jL2",
       "color": "#f59e0b",
       "kind": "circuit",
       "via": [
         [
-          912,
-          340
+          443,
+          566
         ],
         [
-          897,
-          326
-        ],
-        [
-          750,
-          326
-        ],
-        [
-          736,
-          340
+          443,
+          406
         ]
       ],
       "label": {
-        "en": "OLED SCK orange (catalog SCL); far end not verified; visible wire, not electrically verified",
-        "ru": "OLED SCK оранжевый (SCL в каталоге); второй конец не подтвержден; провод виден, контакт не проверен"
+        "ru": "SCK · L J12 → J2",
+        "en": "SCK · L J12 → J2"
       },
-      "evidence": "inferred",
-      "placementConfirmed": true,
+      "evidence": "observed",
       "fromConnector": "pin",
       "toConnector": "pin"
     },
     {
       "id": "oled-yellow-sda",
-      "from": "board:a7",
-      "to": "board:a20",
+      "from": "board:jL13",
+      "to": "board:jL1",
       "color": "#eab308",
       "kind": "circuit",
       "via": [
         [
-          928,
-          327
+          458,
+          582
         ],
         [
-          913,
-          313
-        ],
-        [
-          730,
-          313
-        ],
-        [
-          716,
-          327
+          458,
+          390
         ]
       ],
       "label": {
-        "en": "OLED SDA yellow, far connector not verified electrically; visible wire, not electrically verified",
-        "ru": "OLED SDA желтый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+        "ru": "SDA · L J13 → J1",
+        "en": "SDA · L J13 → J1"
       },
-      "evidence": "inferred",
-      "placementConfirmed": true,
+      "evidence": "observed",
       "fromConnector": "pin",
       "toConnector": "pin"
     },
@@ -488,12 +509,20 @@
       "kind": "lead",
       "via": [
         [
-          1147.929379638954,
-          932.8976350153371
+          1404,
+          1490
         ],
         [
-          561.4494090951014,
-          1006.4317826275895
+          1200,
+          1490
+        ],
+        [
+          1200,
+          1028
+        ],
+        [
+          1242,
+          1028
         ]
       ],
       "label": {
@@ -510,12 +539,16 @@
       "kind": "lead",
       "via": [
         [
-          1192.7673450109169,
-          988.4966687274085
+          1446,
+          1515
         ],
         [
-          587,
-          1030
+          1620,
+          1515
+        ],
+        [
+          1620,
+          744
         ]
       ],
       "label": {
@@ -531,10 +564,11 @@
       "color": "#94a3b8",
       "kind": "lead",
       "label": {
-        "en": "Single Delock 83901 2 m cable, no extension (user-reported), PC USB → board #1",
-        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя), USB ПК → плата №1"
+        "ru": "DevKit · USB без питания по схеме",
+        "en": "DevKit · USB shown off"
       },
-      "evidence": "observed"
+      "evidence": "observed",
+      "via": []
     },
     {
       "id": "ground-1",
@@ -544,9 +578,10 @@
       "color": "#8997a8",
       "evidence": "observed",
       "label": {
-        "en": "CH1 ground clip",
-        "ru": "Зажим земли CH1"
-      }
+        "en": "CH1 clip on the shared black jumper pin",
+        "ru": "Зажим CH1 на общем штыре чёрного провода"
+      },
+      "via": []
     },
     {
       "id": "ground-2",
@@ -556,9 +591,10 @@
       "color": "#8997a8",
       "evidence": "observed",
       "label": {
-        "en": "CH2 ground clip",
-        "ru": "Зажим земли CH2"
-      }
+        "en": "CH2 clip on the shared black jumper pin",
+        "ru": "Зажим CH2 на общем штыре чёрного провода"
+      },
+      "via": []
     },
     {
       "id": "dfr-t",
@@ -568,25 +604,21 @@
       "color": "#1c9b5e",
       "via": [
         [
-          66,
-          1240
+          561,
+          70
         ],
         [
-          -84,
-          1240
+          720,
+          70
         ],
         [
-          -84,
-          790
-        ],
-        [
-          144,
-          790
+          720,
+          486
         ]
       ],
       "label": {
-        "en": "Green · T ← GPIO18 TX (j56)",
-        "ru": "Зелёный · T ← GPIO18 TX (j56)"
+        "ru": "T ← GPIO18 · R A7",
+        "en": "T ← GPIO18 · R A7"
       },
       "toConnector": "socket",
       "evidence": "observed"
@@ -599,25 +631,21 @@
       "color": "#2450a4",
       "via": [
         [
-          90,
-          1254
+          585,
+          45
         ],
         [
-          -98,
-          1254
+          736,
+          45
         ],
         [
-          -98,
-          776
-        ],
-        [
-          128,
-          776
+          736,
+          470
         ]
       ],
       "label": {
-        "en": "Blue · R → GPIO19 RX (j57)",
-        "ru": "Синий · R → GPIO19 RX (j57)"
+        "ru": "R → GPIO19 · R A6",
+        "en": "R → GPIO19 · R A6"
       },
       "toConnector": "socket",
       "evidence": "observed"
@@ -630,25 +658,21 @@
       "color": "#161c27",
       "via": [
         [
-          114,
-          1268
+          609,
+          20
         ],
         [
-          -112,
-          1268
+          752,
+          20
         ],
         [
-          -112,
-          762
-        ],
-        [
-          112,
-          762
+          752,
+          454
         ]
       ],
       "label": {
-        "en": "Black · − → GND (j58)",
-        "ru": "Чёрный · − → GND (j58)"
+        "ru": "− · GND · R A5",
+        "en": "− · GND · R A5"
       },
       "toConnector": "socket",
       "evidence": "observed"
@@ -661,25 +685,21 @@
       "color": "#d9302c",
       "via": [
         [
-          138,
-          1282
+          633,
+          15
         ],
         [
-          -210,
-          1282
+          1030,
+          15
         ],
         [
-          -210,
-          290
-        ],
-        [
-          304,
-          290
+          1030,
+          646
         ]
       ],
       "label": {
-        "en": "Red · + → 3V3 (a46)",
-        "ru": "Красный · + → 3V3 (a46)"
+        "ru": "+ · 3V3 · R J17",
+        "en": "+ · 3V3 · R J17"
       },
       "toConnector": "socket",
       "evidence": "observed"
@@ -692,16 +712,16 @@
       "color": "#8b5a2b",
       "via": [
         [
-          190,
-          830
+          678,
+          -405
         ],
         [
-          -240,
-          830
+          386,
+          -405
         ],
         [
-          -240,
-          883
+          386,
+          -442
         ]
       ],
       "label": {
@@ -718,16 +738,16 @@
       "color": "#1f2937",
       "via": [
         [
-          154,
-          844
+          645,
+          -387
         ],
         [
-          -252,
-          844
+          370,
+          -387
         ],
         [
-          -252,
-          913
+          370,
+          -412
         ]
       ],
       "label": {
@@ -744,16 +764,16 @@
       "color": "#eab308",
       "via": [
         [
-          118,
-          858
+          612,
+          -369
         ],
         [
-          -264,
-          858
+          354,
+          -369
         ],
         [
-          -264,
-          943
+          354,
+          -382
         ]
       ],
       "label": {
@@ -770,16 +790,16 @@
       "color": "#2563eb",
       "via": [
         [
-          82,
-          872
+          579,
+          -351
         ],
         [
-          -276,
-          872
+          338,
+          -351
         ],
         [
-          -276,
-          973
+          338,
+          -352
         ]
       ],
       "label": {
@@ -791,28 +811,16 @@
   ],
   "warnings": [
     {
-      "en": "DFR0845 and SEN0601 wiring confirmed by valid Modbus replies on 2026-12-20, not by photo. User measured 13.18 V on the isolated 12 V output before fitting the sensor. RS485 GND stays isolated from ESP32 GND; 12V-IN empty.",
-      "ru": "Проводка DFR0845 и SEN0601 подтверждена верными ответами Modbus 2026-12-20, не по фото. До подключения датчика пользователь измерил 13,18 В на изолированном выходе 12 В. GND RS485 изолирована от GND ESP32; 12V-IN пустые."
+      "ru": "Питание показано выключенным по утверждённой схеме. Фактическое отсутствие напряжения не измерялось. Насос отключён.",
+      "en": "Power shown off as approved. Absence of voltage was not measured. Pump disconnected."
     },
     {
-      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH2 on 3V3 was confirmed by waveform on 2026-12-20.",
-      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH2 на 3V3 подтверждён по форме сигнала 2026-12-20."
+      "ru": "Шины D1–D5 и клеммы не используются. Питание и подтяжки OLED требуют проверки перед включением.",
+      "en": "D1–D5 and binding posts unused. Check OLED supply and pull-ups before power-up."
     },
     {
-      "en": "CH1 is on GPIO5 and 5V is not probed. The firmware sends 50 Hz servo pulses for the DFR0523 on GPIO5. R1 10 kΩ pull-down remains. No pump is connected.",
-      "ru": "CH1 на GPIO5, 5V не измеряется. Прошивка выдаёт на GPIO5 сервоимпульсы 50 Гц для DFR0523. Подтяжка R1 10 кОм остаётся. Насос не подключён."
-    },
-    {
-      "en": "Hole assignments are reported placements only. GPIO5 and GND are separated by R1.",
-      "ru": "Отверстия указаны владельцем. Между GPIO5 и GND стоит R1. Контакт не проверен измерением."
-    },
-    {
-      "en": "OLED VCC/GND/SCK/SDA are visible, with brown/red/orange/yellow wires. Their opposite terminals are close to the breadboard upper area; exact hole contact and actual supply are unknown.",
-      "ru": "На OLED видны VCC/GND/SCK/SDA и коричневый/красный/оранжевый/желтый провода. Другие концы находятся около верхней части макетной платы; точный контакт и подача питания неизвестны."
-    },
-    {
-      "en": "Both ground clips share the black jumper. Scope earth and continuity have not been checked.",
-      "ru": "Оба зажима земли на общей чёрной перемычке. Соединение с защитным заземлением и непрерывность цепей не проверены."
+      "ru": "Только GND ESP для обеих земель RIGOL. Землю RS485 не соединять с логической землёй или щупами. Вход 12V-IN пуст.",
+      "en": "Both RIGOL clips use ESP GND only. Keep RS485 ground separate from logic ground and probes. Leave 12V-IN empty."
     },
     {
       "en": "KNOWN ISSUE - RISK ACCEPTED (PROTOTYPE), 2026-12-20: 3V3 briefly exceeds 3.6 V at USB power-up. Details: docs/hardware/rigol-dho814.md.",
@@ -821,9 +829,9 @@
   ],
   "kind": "current-state",
   "description": {
-    "en": "Rearranged BB830. Owner-reported placement and three photographs. No continuity measurements.",
-    "ru": "После перестановки на BB830. Положение по описанию владельца и трём фотографиям. Прозвонка не подтверждена."
+    "ru": "L — OLED SH1106. M — Pico 2 WH. R — DevKitM-1 и R1. Оба зажима земли RIGOL на одном конце чёрного провода из R C30.",
+    "en": "L — SH1106 OLED. M — Pico 2 WH. R — DevKitM-1 and R1. Both RIGOL ground clips share the exposed pin of the black jumper from R C30."
   },
   "requiredNets": [],
-  "updatedAt": "2026-12-27T16:11:44.892Z"
+  "updatedAt": "2026-12-30T22:47:50.523Z"
 }
