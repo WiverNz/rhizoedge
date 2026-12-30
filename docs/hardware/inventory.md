@@ -1,7 +1,11 @@
 # Rhizo Edge - hardware inventory
 
 **The source of truth for what hardware the project owns, has ordered or plans
-to use, and how far each item is integrated.** Updated 2026-12-29.
+to use, and how far each item is integrated.** Updated 2026-12-30.
+
+Growing materials in use are indexed by [plant](../README.md#living-plants).
+[Idunn's material record](../plants/idunn.md#pot-and-growing-materials) holds
+the Florus pot, COMPO, SERAMIS and Westland specifications and quantities.
 
 - **Pinouts, contact functions and electrical limits** live in the Bench Wiring
   catalog (`GET http://localhost:8765/api/catalog`, see [AGENTS.md](../../AGENTS.md)

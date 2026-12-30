@@ -2,6 +2,14 @@
 
 Terms: [glossary](glossary.md). Pictures, icons and fonts: [licences](licensing/README.md).
 
+## Living plants
+
+| Hub ID | Individual record and experiment log | Reusable care |
+| --- | --- | --- |
+| `idunn` | [Idunn](plants/idunn.md), first living prototype plant, pot, substrate and observation plan | [Boston fern](plants/idunn.md#species-guidance) |
+
+## Project overview
+
 See the [Node extensibility assessment](NODE_EXTENSIBILITY.md) for adapter boundaries, a worked soil probe example, cross-platform (Linux and Windows) module development and the future plugin path.
 
 Everything needed to implement Rhizo Edge without rediscovering the

@@ -11,6 +11,9 @@ Targeted prototype hardware check under PRD 110 and the testing policy. The full
 ## Goal
 
 Complete a bounded cup cycle, then the first supervised real-plant watering.
+Record the plant observation in [Idunn's log](../../plants/idunn.md#dated-events).
+The [plant-free comparison](../M10/006-implement-calibration.md#reference-readings-raw)
+provides no watering thresholds for Idunn.
 
 ## Scope
 

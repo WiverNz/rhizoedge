@@ -88,7 +88,8 @@ implementation may proceed independently once their own interfaces are available
    Then calibrate small doses into a cup; demonstrate stop, maximum runtime,
    volume cap/cooldown, invalid or missing inputs, communication loss and safe
    restart without duplicate watering. Keep a reachable power disconnect.
-6. **First real plant:** M11-013 → M11-014. Use a small configured dose under
+6. **First real plant:** [Idunn](docs/plants/idunn.md), M11-013 → M11-014.
+   Use a small configured dose under
    human supervision, see measurements and a threshold decision, deliver water,
    stop, and observe the result through the interface. Record a short result
    with limits and any remaining fault. No week/month waiting period gates this.

@@ -4,8 +4,9 @@ Follow [AGENTS.md](AGENTS.md) for shared development, safety, testing and Git
 rules. Follow [ROADMAP.md](ROADMAP.md) for current priority and scoped acceptance.
 The permanent strategy is working functionality first, essential safety retained,
 and deeper validation after practical use. M0-M8 are delivered; M9 remains
-incomplete; **M10-001 is next**. M10/M11/M12 implementation does not wait for
-exhaustive M9 closure. No product feature was implemented by this planning update.
+incomplete. M10 is complete for the prototype and M11 is in progress.
+See the [plant register](docs/README.md#living-plants) for individual histories,
+substrates and calibration status before interpreting soil readings.
 
 Implement small useful changes; investigate only relevant code and contracts.
 Reuse existing Rust/MQTT/SQLite/REST infrastructure and passing evidence. Avoid

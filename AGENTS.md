@@ -3,7 +3,10 @@
 Build a usable real-plant prototype first. This permanent strategy, adopted
 2026-11-22, supersedes older all-criteria milestone gates and M9-only session
 restrictions. [ROADMAP.md](ROADMAP.md) owns priority and scoped acceptance.
-M0-M8 are delivered, M9 remains incomplete, and M10-001 is the next coding task.
+M0-M8 are delivered, M9 remains incomplete, M10 is complete for the prototype
+and M11 is in progress. For living plants start with the
+[plant register](docs/README.md#living-plants). Append dated changes to the
+individual record. Keep plant-free M10 samples separate from Idunn.
 M10/M11/M12 may proceed on available interfaces without full historical M9 closure.
 
 ## Writing style
