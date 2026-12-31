@@ -227,11 +227,11 @@ the Node, never from the drawing.
 A part between, such as a level converter, is drawn without a state: no Node can
 report it. Being on the drawing never counts as being connected.
 
-For a new Node add its link: the drawing, the part that is its board, and the part of
+For a new Node add its link: the Bench Wiring bench ID, the part that is its board, and the part of
 each Component.
 
 ```json
-{ "node-579814": { "diagram": "current-bench-state", "node": "esp", "components": { "soil-1": "SOIL1" } } }
+{ "node-579814": { "bench": "66809d8c-8e62-4783-bc77-7dde7d037f88", "node": "esp", "components": { "soil-1": "SOIL1" } } }
 ```
 
 ```bash

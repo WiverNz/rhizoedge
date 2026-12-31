@@ -10,8 +10,8 @@
     "ru": "План. Фото A1-A3 есть. Электрические проверки M11 не подтверждены."
   },
   "description": {
-    "en": "7 phases. Check loose parts while Idunn streams data. Only relevant parts are visible. Leave hidden wiring in place. Confirm the 2026-12-30 EIC-406 snapshot before assembly.",
-    "ru": "7 этапов. Сначала проверьте свободные детали, пока Idunn передаёт данные. На экране только нужная часть стенда. Скрытое остаётся на месте. Снимок EIC-406 от 30.12.2026 сверить перед монтажом."
+    "en": "7 phases. Check loose parts while Idunn streams data. Only relevant parts are visible. Leave hidden wiring in place. Confirm the 2026-12-31 EIC-406 record before assembly.",
+    "ru": "7 этапов. Сначала проверьте свободные детали, пока Idunn передаёт данные. На экране только нужная часть стенда. Скрытое остаётся на месте. Запись EIC-406 от 31.12.2026 сверить перед монтажом."
   },
   "power": "on",
   "devices": [
@@ -29,17 +29,17 @@
     {
       "id": "esp",
       "type": "esp",
-      "x": 743,
-      "y": 356,
+      "x": 175,
+      "y": 916,
       "rotation": 180,
       "mount": "board",
       "label": {
-        "ru": "DevKitM-1 · R · B5-B19 / I5-I19",
-        "en": "DevKitM-1 · R · B5-B19 / I5-I19"
+        "en": "DevKitM-1 · L · B40-B54 / I40-I54",
+        "ru": "DevKitM-1 · L · B40-B54 / I40-I54"
       },
       "description": {
-        "ru": "USB у ряда 5. Слева J3, справа J1.",
-        "en": "USB at row 5. J3 left, J1 right."
+        "en": "USB up at row 40. J3 left, J1 right.",
+        "ru": "USB вверх у ряда 40. Слева J3, справа J1."
       },
       "evidence": "observed",
       "name": "D01-N01 C3 Odin"
@@ -47,30 +47,30 @@
     {
       "id": "R1",
       "type": "resistor",
-      "x": 805,
-      "y": 754,
+      "x": 521,
+      "y": 914,
       "rotation": 0,
       "ohms": 10000,
       "label": {
-        "ru": "R1 · 10 kΩ · R · D25-D30",
-        "en": "R1 · 10 kΩ · R · D25-D30"
+        "en": "R1 · 10 kΩ · M · D35-D40",
+        "ru": "R1 · 10 кОм · M · D35-D40"
       },
       "description": {
-        "ru": "Секция R. Сторона GPIO5 у ряда 25.",
-        "en": "Section R. GPIO5 end at row 25."
+        "en": "Section M. GPIO5 end at row 35.",
+        "ru": "Секция M. Сторона GPIO5 у ряда 35."
       },
       "mount": "board",
       "leadHoles": [
-        "dR25",
-        "dR30"
+        "dM35",
+        "dM40"
       ],
       "evidence": "observed"
     },
     {
       "id": "rigol",
       "type": "scope",
-      "x": 1240,
-      "y": 1280,
+      "x": -360,
+      "y": -220,
       "label": {
         "ru": "RIGOL DHO814 · CH1 / CH2",
         "en": "RIGOL DHO814 · CH1 / CH2"
@@ -86,40 +86,32 @@
     {
       "id": "P1",
       "type": "probe",
-      "x": 1154,
-      "y": 883,
+      "x": -560,
+      "y": 900,
       "ratio": 10,
       "label": {
         "en": "CH1 · D",
         "ru": "CH1 · D"
       },
-      "rotation": 270,
-      "clipPosition": [
-        199,
-        122
-      ]
+      "rotation": 0
     },
     {
       "id": "P2",
       "type": "probe",
-      "x": 1294,
-      "y": 704,
+      "x": -560,
+      "y": 760,
       "ratio": 10,
       "label": {
         "en": "CH2 · RST",
         "ru": "CH2 · RST"
       },
-      "rotation": 180,
-      "clipPosition": [
-        146,
-        -44
-      ]
+      "rotation": 0
     },
     {
       "id": "usb-cable",
       "type": "usb",
-      "x": 792,
-      "y": -190,
+      "x": 224,
+      "y": 898,
       "label": {
         "en": "DevKit · USB",
         "ru": "DevKit · USB"
@@ -130,8 +122,8 @@
     {
       "id": "black-free",
       "type": "post",
-      "x": 1332,
-      "y": 808,
+      "x": -420,
+      "y": 1080,
       "label": {
         "ru": "Один конец GND · CH1 + CH2",
         "en": "One GND pin · CH1 + CH2"
@@ -141,60 +133,60 @@
     {
       "id": "tx",
       "type": "post",
-      "x": 758,
-      "y": 470,
+      "x": 190,
+      "y": 1030,
       "rotation": 270,
       "mount": "board",
       "label": {
-        "ru": "TX · R A7",
-        "en": "TX · R A7"
+        "en": "TX · L A42",
+        "ru": "TX · L A42"
       },
       "evidence": "observed"
     },
     {
       "id": "rx",
       "type": "post",
-      "x": 758,
-      "y": 454,
+      "x": 190,
+      "y": 1014,
       "rotation": 270,
       "mount": "board",
       "label": {
-        "ru": "RX · R A6",
-        "en": "RX · R A6"
+        "en": "RX · L A41",
+        "ru": "RX · L A41"
       },
       "evidence": "observed"
     },
     {
       "id": "gnd",
       "type": "post",
-      "x": 758,
-      "y": 438,
+      "x": 190,
+      "y": 998,
       "rotation": 270,
       "mount": "board",
       "label": {
-        "ru": "GND · R A5",
-        "en": "GND · R A5"
+        "en": "GND · L A40",
+        "ru": "GND · L A40"
       },
       "evidence": "observed"
     },
     {
       "id": "v33",
       "type": "post",
-      "x": 958,
-      "y": 630,
+      "x": 390,
+      "y": 1190,
       "rotation": 90,
       "mount": "board",
       "label": {
-        "ru": "3V3 · R J17",
-        "en": "3V3 · R J17"
+        "en": "3V3 · L J52",
+        "ru": "3V3 · L J52"
       },
       "evidence": "observed"
     },
     {
       "id": "iso",
       "type": "dfr0845",
-      "x": 435,
-      "y": -350,
+      "x": -360,
+      "y": 60,
       "label": {
         "ru": "120 Ω OFF",
         "en": "120 Ω OFF"
@@ -204,8 +196,8 @@
     {
       "id": "cable",
       "type": "gravityCable",
-      "x": 545,
-      "y": -120,
+      "x": -250,
+      "y": 290,
       "mount": "iso",
       "label": {
         "ru": "Gravity · T R − +",
@@ -217,8 +209,8 @@
     {
       "id": "SOIL1",
       "type": "sen0601",
-      "x": -110,
-      "y": -465,
+      "x": -900,
+      "y": 40,
       "label": {
         "en": "Idunn · SEN0601 #1",
         "ru": "Idunn · SEN0601 №1"
@@ -232,7 +224,7 @@
     {
       "id": "pump",
       "type": "dfr0523",
-      "x": 2380,
+      "x": -1470,
       "y": 1180,
       "label": {
         "en": "DFR0523 pump + driver",
@@ -247,7 +239,7 @@
     {
       "id": "psu595",
       "type": "dc595",
-      "x": 1860,
+      "x": -1990,
       "y": 120,
       "label": {
         "en": "GlobTek 5.95 V",
@@ -262,7 +254,7 @@
     {
       "id": "float",
       "type": "float",
-      "x": 1290,
+      "x": -2560,
       "y": 190,
       "label": {
         "en": "LS03 float switch (tank)",
@@ -276,7 +268,7 @@
     {
       "id": "leak",
       "type": "sen0454",
-      "x": 1280,
+      "x": -2570,
       "y": -1060,
       "label": {
         "en": "SEN0454 leak detector",
@@ -290,7 +282,7 @@
     {
       "id": "psu12",
       "type": "dc12",
-      "x": 360,
+      "x": -3400,
       "y": -1040,
       "label": {
         "en": "Seeed 12 V",
@@ -304,17 +296,18 @@
     {
       "id": "DMM",
       "type": "meter",
-      "x": 1260,
-      "y": -290,
+      "x": 1250,
+      "y": 300,
       "label": {
         "en": "PeakTech P 4390",
         "ru": "PeakTech P 4390"
-      }
+      },
+      "rotation": 0
     },
     {
       "id": "sw",
       "type": "dfr0457",
-      "x": 1720,
+      "x": -2130,
       "y": 1100,
       "label": {
         "en": "DFR0457",
@@ -329,7 +322,7 @@
     {
       "id": "fuse",
       "type": "bladeFuseHolder",
-      "x": 1990,
+      "x": -1860,
       "y": 959,
       "label": {
         "en": "IMAXX H7120 + FK1 3 A",
@@ -347,7 +340,7 @@
     {
       "id": "wagoG",
       "type": "leverSplice5",
-      "x": 2530,
+      "x": -1320,
       "y": 980,
       "label": {
         "en": "G · 221-415 · common return",
@@ -358,14 +351,14 @@
     {
       "id": "RD",
       "type": "resistor",
-      "x": 773,
-      "y": 674,
+      "x": 489,
+      "y": 834,
       "rotation": 180,
       "ohms": 1000,
       "mount": "board",
       "leadHoles": [
-        "bR25",
-        "bR20"
+        "bM35",
+        "bM30"
       ],
       "label": {
         "en": "RD · 1 kΩ in D (candidate)",
@@ -380,14 +373,14 @@
     {
       "id": "RG",
       "type": "resistor",
-      "x": 805,
-      "y": 930,
+      "x": 521,
+      "y": 1090,
       "rotation": 180,
       "ohms": 10000,
       "mount": "board",
       "leadHoles": [
-        "dR41",
-        "dR36"
+        "dM51",
+        "dM46"
       ],
       "label": {
         "en": "RG · 10 kΩ GPIO4 pull-down",
@@ -402,19 +395,19 @@
     {
       "id": "P3",
       "type": "probe",
-      "x": 1675,
-      "y": 841,
+      "x": -560,
+      "y": 1180,
       "ratio": 10,
       "label": {
         "en": "CH3 · GPIO4",
         "ru": "CH3 · GPIO4"
       },
-      "rotation": 270
+      "rotation": 0
     },
     {
       "id": "P4",
       "type": "probe",
-      "x": 2120,
+      "x": -1730,
       "y": 1420,
       "ratio": 10,
       "label": {
@@ -426,33 +419,33 @@
     {
       "id": "gnd27",
       "type": "post",
-      "x": 802,
-      "y": 946,
+      "x": 518,
+      "y": 1106,
       "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "Male-to-male jumper · R C36 (CH3 ground, planned)",
-        "ru": "Перемычка папа-папа · R C36 (земля CH3, план)"
+        "en": "Male-to-male jumper · M C46 (CH3 ground, planned)",
+        "ru": "Перемычка папа-папа · M C46 (земля CH3, план)"
       },
       "evidence": "planned"
     },
     {
       "id": "gnd27b",
       "type": "post",
-      "x": 786,
-      "y": 946,
+      "x": 502,
+      "y": 1106,
       "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "Male-to-male jumper · R B36 (CH4 ground, planned)",
-        "ru": "Перемычка папа-папа · R B36 (земля CH4, план)"
+        "en": "Male-to-male jumper · M B46 (CH4 ground, planned)",
+        "ru": "Перемычка папа-папа · M B46 (земля CH4, план)"
       },
       "evidence": "planned"
     },
     {
       "id": "jack5",
       "type": "dcJackCable25",
-      "x": 2060,
+      "x": -1790,
       "y": 805,
       "label": {
         "en": "Tensility 10-03671 · 5.5 x 2.5",
@@ -462,7 +455,7 @@
     {
       "id": "jack12",
       "type": "dcJackScrew",
-      "x": 773,
+      "x": -3000,
       "y": -717,
       "label": {
         "en": "Delock 65421 · 5.5 x 2.1",
@@ -472,7 +465,7 @@
     {
       "id": "AA",
       "type": "battery",
-      "x": 1370,
+      "x": -2480,
       "y": -1330,
       "label": {
         "en": "Relay test · 1.5 V AA",
@@ -482,7 +475,7 @@
     {
       "id": "RT",
       "type": "resistor",
-      "x": 1765,
+      "x": -2085,
       "y": -1326,
       "label": {
         "en": "Test · 10 kΩ",
@@ -493,7 +486,7 @@
     {
       "id": "wagoP",
       "type": "leverSplice2",
-      "x": 2395,
+      "x": -1455,
       "y": 925,
       "label": {
         "en": "P · before fuse",
@@ -504,7 +497,7 @@
     {
       "id": "wagoQ",
       "type": "leverSplice2",
-      "x": 1820,
+      "x": -2030,
       "y": 913,
       "label": {
         "en": "Q · after fuse",
@@ -516,31 +509,27 @@
   "wires": [
     {
       "id": "wire-green-io5",
-      "from": "board:aR10",
-      "to": "board:eR25",
+      "from": "board:aL45",
+      "to": "board:eM35",
       "color": "#16a34a",
       "kind": "circuit",
       "via": [
         [
-          727,
-          534
+          194,
+          1094
         ],
         [
-          727,
-          725
+          194,
+          918
         ],
         [
-          867,
-          725
-        ],
-        [
-          867,
-          774
+          558,
+          918
         ]
       ],
       "label": {
-        "ru": "GPIO5 · R A10 → R E25",
-        "en": "GPIO5 · R A10 → R E25"
+        "en": "GPIO5 · L A45 → M E35",
+        "ru": "GPIO5 · L A45 → M E35"
       },
       "fromConnector": "pin",
       "toConnector": "pin",
@@ -548,31 +537,31 @@
     },
     {
       "id": "wire-blue-gnd",
-      "from": "board:aR13",
-      "to": "board:eR30",
+      "from": "board:aL48",
+      "to": "board:eM40",
       "color": "#2563eb",
       "kind": "circuit",
       "via": [
         [
-          746,
-          582
+          194,
+          1142
         ],
         [
-          746,
-          890
+          194,
+          998
         ],
         [
-          866,
-          890
+          574,
+          998
         ],
         [
-          866,
-          854
+          574,
+          1014
         ]
       ],
       "label": {
-        "ru": "GND · R A13 → R E30",
-        "en": "GND · R A13 → R E30"
+        "en": "GND · L A48 → M E40",
+        "ru": "GND · L A48 → M E40"
       },
       "fromConnector": "pin",
       "toConnector": "pin",
@@ -580,28 +569,28 @@
     },
     {
       "id": "wire-black",
-      "from": "board:cR30",
+      "from": "board:cM40",
       "to": "black-free:leg",
       "color": "#1f2937",
       "kind": "circuit",
       "label": {
-        "ru": "GND · R C30 → CH1 + CH2",
-        "en": "GND · R C30 → CH1 + CH2"
+        "en": "GND · M C40 → CH1 + CH2",
+        "ru": "GND · M C40 → CH1 + CH2"
       },
       "fromConnector": "pin",
       "toConnector": "pin",
       "via": [
         [
-          766,
-          854
+          510,
+          1014
         ],
         [
-          766,
-          1050
+          510,
+          1316
         ],
         [
-          1340,
-          1050
+          -412,
+          1316
         ]
       ],
       "evidence": "observed"
@@ -612,24 +601,7 @@
       "to": "P1:BNC",
       "color": "#ffcd3c",
       "kind": "lead",
-      "via": [
-        [
-          1404,
-          1490
-        ],
-        [
-          1200,
-          1490
-        ],
-        [
-          1200,
-          1028
-        ],
-        [
-          1242,
-          1028
-        ]
-      ],
+      "via": [],
       "label": {
         "en": "RIGOL CH1 BNC plugged",
         "ru": "BNC щупа вставлен в Rigol CH1"
@@ -642,20 +614,7 @@
       "to": "P2:BNC",
       "color": "#33cdf2",
       "kind": "lead",
-      "via": [
-        [
-          1446,
-          1515
-        ],
-        [
-          1620,
-          1515
-        ],
-        [
-          1620,
-          744
-        ]
-      ],
+      "via": [],
       "label": {
         "en": "RIGOL CH2 BNC plugged",
         "ru": "BNC щупа вставлен в Rigol CH2"
@@ -669,8 +628,8 @@
       "color": "#94a3b8",
       "kind": "circuit",
       "label": {
-        "en": "DevKit USB · one source only",
-        "ru": "USB DevKit · только один источник"
+        "ru": "DevKit · USB без питания по схеме",
+        "en": "DevKit · USB shown off"
       },
       "evidence": "observed",
       "via": []
@@ -709,21 +668,21 @@
       "color": "#1c9b5e",
       "via": [
         [
-          561,
-          70
+          -234,
+          380
         ],
         [
-          720,
-          70
+          130,
+          380
         ],
         [
-          720,
-          486
+          130,
+          1046
         ]
       ],
       "label": {
-        "ru": "T ← GPIO18 · R A7",
-        "en": "T ← GPIO18 · R A7"
+        "en": "T ← GPIO18 · L A42",
+        "ru": "T ← GPIO18 · L A42"
       },
       "toConnector": "socket",
       "evidence": "observed"
@@ -736,21 +695,21 @@
       "color": "#2450a4",
       "via": [
         [
-          585,
-          45
+          -210,
+          370
         ],
         [
-          736,
-          45
+          140,
+          370
         ],
         [
-          736,
-          470
+          140,
+          1030
         ]
       ],
       "label": {
-        "ru": "R → GPIO19 · R A6",
-        "en": "R → GPIO19 · R A6"
+        "en": "R → GPIO19 · L A41",
+        "ru": "R → GPIO19 · L A41"
       },
       "toConnector": "socket",
       "evidence": "observed"
@@ -763,21 +722,21 @@
       "color": "#161c27",
       "via": [
         [
-          609,
-          20
+          -186,
+          360
         ],
         [
-          752,
-          20
+          150,
+          360
         ],
         [
-          752,
-          454
+          150,
+          1014
         ]
       ],
       "label": {
-        "ru": "− · GND · R A5",
-        "en": "− · GND · R A5"
+        "en": "− · GND · L A40",
+        "ru": "− · GND · L A40"
       },
       "toConnector": "socket",
       "evidence": "observed"
@@ -790,21 +749,21 @@
       "color": "#d9302c",
       "via": [
         [
-          633,
-          15
+          -162,
+          350
         ],
         [
-          1030,
-          15
+          440,
+          350
         ],
         [
-          1030,
-          646
+          440,
+          1206
         ]
       ],
       "label": {
-        "ru": "+ · 3V3 · R J17",
-        "en": "+ · 3V3 · R J17"
+        "en": "+ · 3V3 · L J52",
+        "ru": "+ · 3V3 · L J52"
       },
       "toConnector": "socket",
       "evidence": "observed"
@@ -817,16 +776,16 @@
       "color": "#8b5a2b",
       "via": [
         [
-          678,
-          -405
+          -117,
+          20
         ],
         [
-          386,
-          -405
+          -470,
+          20
         ],
         [
-          386,
-          -442
+          -470,
+          63
         ]
       ],
       "label": {
@@ -843,16 +802,16 @@
       "color": "#1f2937",
       "via": [
         [
-          645,
-          -387
+          -150,
+          30
         ],
         [
-          370,
-          -387
+          -462,
+          30
         ],
         [
-          370,
-          -412
+          -462,
+          93
         ]
       ],
       "label": {
@@ -869,16 +828,16 @@
       "color": "#eab308",
       "via": [
         [
-          612,
-          -369
+          -183,
+          40
         ],
         [
-          354,
-          -369
+          -454,
+          40
         ],
         [
-          354,
-          -382
+          -454,
+          123
         ]
       ],
       "label": {
@@ -895,16 +854,16 @@
       "color": "#2563eb",
       "via": [
         [
-          579,
-          -351
+          -217,
+          50
         ],
         [
-          338,
-          -351
+          -446,
+          50
         ],
         [
-          338,
-          -352
+          -446,
+          153
         ]
       ],
       "label": {
@@ -921,15 +880,15 @@
       "color": "#d62728",
       "via": [
         [
-          2491,
+          -1359,
           835
         ],
         [
-          2491,
+          -1359,
           1053
         ],
         [
-          2454,
+          -1396,
           1053
         ]
       ],
@@ -947,15 +906,15 @@
       "color": "#d62728",
       "via": [
         [
-          1842,
+          -2008,
           1073
         ],
         [
-          2030,
+          -1820,
           1073
         ],
         [
-          2030,
+          -1820,
           1253
         ]
       ],
@@ -977,7 +936,7 @@
       },
       "via": [
         [
-          2476,
+          -1374,
           1152
         ]
       ],
@@ -995,15 +954,15 @@
       },
       "via": [
         [
-          2740,
+          -1110,
           871
         ],
         [
-          2740,
+          -1110,
           1102
         ],
         [
-          2700,
+          -1150,
           1102
         ]
       ],
@@ -1021,11 +980,11 @@
       },
       "via": [
         [
-          2503,
+          -1347,
           1111
         ],
         [
-          2663,
+          -1187,
           1111
         ]
       ],
@@ -1043,15 +1002,15 @@
       },
       "via": [
         [
-          2552,
+          -1298,
           1130
         ],
         [
-          2070,
+          -1780,
           1130
         ],
         [
-          2070,
+          -1780,
           1203
         ]
       ],
@@ -1060,173 +1019,79 @@
     {
       "id": "m11-ref",
       "kind": "circuit",
-      "from": "board:aR30",
+      "from": "board:aM40",
       "to": "wagoG:2",
       "color": "#1f4e9e",
       "label": {
-        "en": "R A30 → G2 · signal reference only",
-        "ru": "R A30 → G2 · только опорная земля"
+        "en": "M A40 → G2 · signal reference only",
+        "ru": "M A40 → G2 · только опорная земля"
       },
-      "via": [
-        [
-          736,
-          854
-        ],
-        [
-          736,
-          1140
-        ],
-        [
-          2589,
-          1140
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "m11-d",
       "kind": "circuit",
-      "from": "board:aR20",
+      "from": "board:aM30",
       "to": "pump:D",
       "color": "#2ca02c",
       "label": {
         "en": "D (green harness wire, to confirm) from RD",
         "ru": "D (зелёный провод жгута, уточнить) от RD"
       },
-      "via": [
-        [
-          710,
-          694
-        ],
-        [
-          710,
-          882
-        ],
-        [
-          2449,
-          882
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "m11-gpio4",
       "kind": "circuit",
-      "from": "board:aR9",
-      "to": "board:eR41",
+      "from": "board:aL44",
+      "to": "board:eM51",
       "color": "#ff7f0e",
       "label": {
-        "en": "GPIO4 · R A9 → R E41",
-        "ru": "GPIO4 · R A9 → R E41"
+        "en": "GPIO4 · L A44 → M E51",
+        "ru": "GPIO4 · L A44 → M E51"
       },
-      "via": [
-        [
-          685,
-          518
-        ],
-        [
-          685,
-          1070
-        ],
-        [
-          872,
-          1070
-        ],
-        [
-          872,
-          1030
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "m11-gnd62",
       "kind": "circuit",
-      "from": "board:aR8",
-      "to": "board:eR36",
+      "from": "board:aL43",
+      "to": "board:eM46",
       "color": "#111111",
       "label": {
-        "en": "GND · J3.12 · R A8 → R E36",
-        "ru": "GND · J3.12 · R A8 → R E36"
+        "en": "GND · J3.12 · L A43 → M E46",
+        "ru": "GND · J3.12 · L A43 → M E46"
       },
-      "via": [
-        [
-          700,
-          502
-        ],
-        [
-          700,
-          933
-        ],
-        [
-          896,
-          933
-        ],
-        [
-          896,
-          950
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "m11-en",
       "kind": "circuit",
-      "from": "board:aR41",
+      "from": "board:aM51",
       "to": "sw:control",
       "color": "#ff7f0e",
       "label": {
-        "en": "R A41 → Gravity P1.1 · GPIO4",
-        "ru": "R A41 → Gravity P1.1 · GPIO4"
+        "en": "M A51 → Gravity P1.1 · GPIO4",
+        "ru": "M A51 → Gravity P1.1 · GPIO4"
       },
-      "via": [
-        [
-          754,
-          1030
-        ],
-        [
-          754,
-          1125
-        ],
-        [
-          1690,
-          1125
-        ],
-        [
-          1690,
-          1219
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "m11-en-gnd",
       "kind": "circuit",
-      "from": "board:aR36",
+      "from": "board:aM46",
       "to": "sw:signalGND",
       "color": "#111111",
       "label": {
-        "en": "R A36 → Gravity P1.3 · GND",
-        "ru": "R A36 → Gravity P1.3 · GND"
+        "en": "M A46 → Gravity P1.3 · GND",
+        "ru": "M A46 → Gravity P1.3 · GND"
       },
-      "via": [
-        [
-          765,
-          950
-        ],
-        [
-          765,
-          1110
-        ],
-        [
-          1705,
-          1110
-        ],
-        [
-          1705,
-          1186
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
@@ -1241,15 +1106,15 @@
       },
       "via": [
         [
-          2476,
+          -1374,
           1171
         ],
         [
-          2220,
+          -1630,
           1171
         ],
         [
-          2220,
+          -1630,
           1340
         ]
       ],
@@ -1262,23 +1127,10 @@
       "to": "gnd27b:test",
       "color": "#111111",
       "label": {
-        "en": "CH4 ground → jumper in R B36 (GND strip 36)",
-        "ru": "Земля CH4 → перемычка в R B36 (полоса GND 36)"
+        "en": "CH4 ground → jumper in M B46 (GND M strip 46)",
+        "ru": "Земля CH4 → перемычка в M B46 (полоса GND M 46)"
       },
-      "via": [
-        [
-          2110,
-          1396
-        ],
-        [
-          2110,
-          1057
-        ],
-        [
-          794,
-          1057
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
@@ -1291,46 +1143,20 @@
         "en": "RIGOL CH4",
         "ru": "RIGOL CH4"
       },
-      "via": [
-        [
-          1531,
-          1550
-        ],
-        [
-          2210,
-          1550
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "m11-ch3",
       "kind": "lead",
-      "from": "board:bR41",
+      "from": "board:bM51",
       "to": "P3:tip",
       "color": "#8c564b",
       "label": {
-        "en": "CH3 tip → GPIO4 (R B41)",
-        "ru": "Щуп CH3 → GPIO4 (R B41)"
+        "en": "CH3 tip → GPIO4 (M B51)",
+        "ru": "Щуп CH3 → GPIO4 (M B51)"
       },
-      "via": [
-        [
-          794,
-          995
-        ],
-        [
-          1670,
-          995
-        ],
-        [
-          1670,
-          755
-        ],
-        [
-          1763,
-          755
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
@@ -1340,23 +1166,10 @@
       "to": "gnd27:test",
       "color": "#111111",
       "label": {
-        "en": "CH3 ground → jumper in R C36 (GND strip 36)",
-        "ru": "Земля CH3 → перемычка в R C36 (полоса GND 36)"
+        "en": "CH3 ground → jumper in M C46 (GND M strip 46)",
+        "ru": "Земля CH3 → перемычка в M C46 (полоса GND M 46)"
       },
-      "via": [
-        [
-          1638,
-          817
-        ],
-        [
-          1638,
-          970
-        ],
-        [
-          810,
-          970
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
@@ -1369,24 +1182,7 @@
         "en": "RIGOL CH3",
         "ru": "RIGOL CH3"
       },
-      "via": [
-        [
-          1489,
-          1530
-        ],
-        [
-          1650,
-          1530
-        ],
-        [
-          1650,
-          986
-        ],
-        [
-          1763,
-          986
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
@@ -1399,7 +1195,8 @@
         "en": "P 4390 · red VΩ",
         "ru": "P 4390 · красный VΩ"
       },
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "m11-dmm-black",
@@ -1411,80 +1208,46 @@
         "en": "P 4390 · black COM",
         "ru": "P 4390 · чёрный COM"
       },
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "m11-float-gpio1",
       "kind": "circuit",
       "from": "float:1",
-      "to": "board:jR10",
+      "to": "board:jL45",
       "color": "#dddddd",
       "label": {
-        "en": "Planned · float white → R J10 (J1.10 GPIO1)",
-        "ru": "План · поплавок белый → R J10 (J1.10 GPIO1)"
+        "en": "Planned · float white → L J45 (J1.10 GPIO1)",
+        "ru": "План · поплавок белый → L J45 (J1.10 GPIO1)"
       },
-      "via": [
-        [
-          1165,
-          240
-        ],
-        [
-          1165,
-          534
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "m11-float-gnd",
       "kind": "circuit",
       "from": "float:2",
-      "to": "board:jR12",
+      "to": "board:jL47",
       "color": "#7b3fa0",
       "label": {
-        "en": "Planned · float violet → R J12 (J1.8 GND)",
-        "ru": "План · поплавок фиолетовый → R J12 (J1.8 GND)"
+        "en": "Planned · float violet → L J47 (J1.8 GND)",
+        "ru": "План · поплавок фиолетовый → L J47 (J1.8 GND)"
       },
-      "via": [
-        [
-          1186,
-          300
-        ],
-        [
-          1186,
-          566
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "m11-leak-com",
       "kind": "circuit",
       "from": "leak:COM",
-      "to": "board:jR14",
+      "to": "board:jL49",
       "color": "#2450a4",
       "label": {
-        "en": "Only after B3c. Relay common to R J14 GND",
-        "ru": "Только после B3c. Общий контакт реле на R J14 GND"
+        "en": "Only after B3c. Relay common to L J49 GND",
+        "ru": "Только после B3c. Общий контакт реле на L J49 GND"
       },
-      "via": [
-        [
-          1825,
-          -910
-        ],
-        [
-          1825,
-          -605
-        ],
-        [
-          1220,
-          -605
-        ],
-        [
-          1220,
-          598
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
@@ -1495,19 +1258,19 @@
       "kind": "circuit",
       "via": [
         [
-          1225,
+          -2625,
           -970
         ],
         [
-          1225,
+          -2625,
           -757
         ],
         [
-          726,
+          -3124,
           -757
         ],
         [
-          726,
+          -3124,
           -673
         ]
       ],
@@ -1521,15 +1284,15 @@
       "kind": "circuit",
       "via": [
         [
-          2420,
+          -1430,
           781
         ],
         [
-          2010,
+          -1840,
           781
         ],
         [
-          2010,
+          -1840,
           853
         ]
       ],
@@ -1543,19 +1306,19 @@
       "kind": "circuit",
       "via": [
         [
-          1060,
+          -2790,
           -687
         ],
         [
-          1060,
+          -2790,
           -1082
         ],
         [
-          1800,
+          -2050,
           -1082
         ],
         [
-          1800,
+          -2050,
           -1000
         ]
       ],
@@ -1569,19 +1332,19 @@
       "kind": "circuit",
       "via": [
         [
-          1085,
+          -2765,
           -655
         ],
         [
-          1085,
+          -2765,
           -1100
         ],
         [
-          1822,
+          -2028,
           -1100
         ],
         [
-          1822,
+          -2028,
           -955
         ]
       ],
@@ -1590,31 +1353,14 @@
     {
       "id": "relay-in",
       "from": "leak:NO",
-      "to": "board:jR11",
+      "to": "board:jL46",
       "color": "#228833",
       "kind": "circuit",
       "label": {
         "en": "Only the pair proven in B3c. Green candidate",
         "ru": "Только проверенная B3c пара. Зелёный кандидат"
       },
-      "via": [
-        [
-          1800,
-          -865
-        ],
-        [
-          1800,
-          -630
-        ],
-        [
-          1200,
-          -630
-        ],
-        [
-          1200,
-          550
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
@@ -1623,7 +1369,8 @@
       "to": "RT:1",
       "color": "#d62728",
       "kind": "circuit",
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "aa-input",
@@ -1633,7 +1380,7 @@
       "kind": "circuit",
       "via": [
         [
-          1786,
+          -2064,
           -865
         ]
       ],
@@ -1647,15 +1394,15 @@
       "kind": "circuit",
       "via": [
         [
-          1770,
+          -2080,
           -910
         ],
         [
-          1770,
+          -2080,
           -1145
         ],
         [
-          1384,
+          -2466,
           -1145
         ]
       ],
@@ -1667,7 +1414,8 @@
       "to": "leak:COM",
       "color": "#d62728",
       "kind": "lead",
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "test-b-leak-NO",
@@ -1675,7 +1423,8 @@
       "to": "leak:NO",
       "color": "#111111",
       "kind": "lead",
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "test-r-leak-NO",
@@ -1683,7 +1432,8 @@
       "to": "leak:NO",
       "color": "#d62728",
       "kind": "lead",
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "test-b-leak-Vplus",
@@ -1691,7 +1441,8 @@
       "to": "leak:V+",
       "color": "#111111",
       "kind": "lead",
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "test-b-leak-GND",
@@ -1699,7 +1450,8 @@
       "to": "leak:GND",
       "color": "#111111",
       "kind": "lead",
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "test-r-sw-VOUT",
@@ -1707,46 +1459,25 @@
       "to": "sw:VOUT",
       "color": "#d62728",
       "kind": "lead",
-      "evidence": "planned"
+      "evidence": "planned",
+      "via": []
     },
     {
       "id": "d-tip",
-      "from": "board:cR20",
+      "from": "board:cM30",
       "to": "P1:tip",
       "color": "#eeeeee",
       "kind": "lead",
-      "via": [
-        [
-          810,
-          715
-        ],
-        [
-          1130,
-          715
-        ],
-        [
-          1130,
-          823
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
       "id": "en-tip",
-      "from": "board:jR13",
+      "from": "board:jL48",
       "to": "P2:tip",
       "color": "#8c31a0",
       "kind": "lead",
-      "via": [
-        [
-          1080,
-          582
-        ],
-        [
-          1080,
-          744
-        ]
-      ],
+      "via": [],
       "evidence": "planned"
     },
     {
@@ -1757,11 +1488,11 @@
       "color": "#d62728",
       "via": [
         [
-          2417,
+          -1433,
           1040
         ],
         [
-          2380,
+          -1470,
           1040
         ]
       ],
@@ -1779,15 +1510,15 @@
       "color": "#d62728",
       "via": [
         [
-          1945,
+          -1905,
           997
         ],
         [
-          1945,
+          -1905,
           1054
         ],
         [
-          1879,
+          -1971,
           1054
         ]
       ],
@@ -1907,18 +1638,6 @@
           "RT",
           "wagoP",
           "wagoQ"
-        ],
-        "devices": [
-          {
-            "id": "DMM",
-            "x": 1260,
-            "y": -290
-          },
-          {
-            "id": "leak",
-            "x": 580,
-            "y": -270
-          }
         ],
         "wires": [
           {
@@ -2125,13 +1844,6 @@
           "wagoP",
           "wagoQ"
         ],
-        "devices": [
-          {
-            "id": "DMM",
-            "x": 1920,
-            "y": -1130
-          }
-        ],
         "wires": [
           {
             "id": "m11-dmm-red",
@@ -2336,13 +2048,6 @@
           "wagoP",
           "wagoQ"
         ],
-        "devices": [
-          {
-            "id": "DMM",
-            "x": 1920,
-            "y": -1130
-          }
-        ],
         "wires": [
           {
             "id": "m11-dmm-red",
@@ -2529,13 +2234,6 @@
           "RT",
           "wagoP",
           "wagoQ"
-        ],
-        "devices": [
-          {
-            "id": "DMM",
-            "x": 2750,
-            "y": 500
-          }
         ]
       },
       "actions": [
@@ -2786,13 +2484,6 @@
           "AA",
           "RT"
         ],
-        "devices": [
-          {
-            "id": "DMM",
-            "x": 1810,
-            "y": 1540
-          }
-        ],
         "wires": [
           {
             "id": "m11-dmm-red",
@@ -2853,16 +2544,16 @@
     },
     {
       "instruction": {
-        "en": "Section R only, power off. A-E and F-J are separate. Keep R1 D25-D30, A10-E25, A13-E30, C30, A5-A7 and J17 in place. Check Gravity markings on the detached harness. Colors are illustrative.",
-        "ru": "Только секция R, без питания. A-E и F-J разделены. Оставьте R1 D25-D30, A10-E25, A13-E30, C30, A5-A7 и J17 на месте. Сверьте маркировку Gravity на снятом жгуте. Цвета условные."
+        "en": "Sections L and M only, power off. A-E and F-J are separate. Keep R1 M D35-D40, L A45-M E35, L A48-M E40, M C40, L A40-A42 and L J52 in place. Check Gravity markings on the detached harness. Colors are illustrative.",
+        "ru": "Только секции L и M, без питания. A-E и F-J разделены. Оставьте R1 M D35-D40, L A45-M E35, L A48-M E40, M C40, L A40-A42 и L J52 на месте. Сверьте маркировку Gravity на снятом жгуте. Цвета условные."
       },
       "expected": {
         "en": "Verify values, labels, no shorts and common ground before power. Pump separate.",
         "ru": "Проверить номиналы, маркировку, отсутствие КЗ и общую землю до включения. Насос отдельно."
       },
       "stop": {
-        "en": "Pump disconnected. Stop for inaccessible B20 or C20 near antenna, shorts or ambiguous harness.",
-        "ru": "Насос отсоединён. Если отверстия у антенны B20 или C20 недоступны, не сгибать выводы наугад. При КЗ или сомнении в жгуте стоп."
+        "en": "Pump disconnected. Stop for inaccessible M B30 or M C30, shorts or ambiguous harness.",
+        "ru": "Насос отсоединён. Если отверстия M B30 или M C30 недоступны, не сгибать выводы наугад. При КЗ или сомнении в жгуте стоп."
       },
       "power": "off",
       "completableBy": "person",
@@ -2919,8 +2610,8 @@
             "ru": "Снимите питание"
           },
           "instruction": {
-            "en": "After approval to pause Idunn telemetry, unplug both DC plugs and board 1 USB. Verify 0 V DC on 3V3, 5V, VIN and 12 V to respective returns. Remove probes and old CH1 R C25 and CH2 R J18 extensions. Keep black R C30 jumper.",
-            "ru": "После согласования паузы телеметрии Idunn выньте оба DC и USB платы №1. Проверьте 0 В DC на 3V3, 5V, VIN и 12 В относительно своих минусов. Уберите щупы и старые отводы CH1 с R C25 и CH2 с R J18. Чёрную перемычку R C30 оставьте."
+            "en": "After approval to pause Idunn telemetry, unplug both DC plugs and board 1 USB. Verify 0 V DC on 3V3, 5V, VIN and 12 V to respective returns. Remove probes and old CH1 M C35 and CH2 L J53 extensions. Keep black M C40 jumper.",
+            "ru": "После согласования паузы телеметрии Idunn выньте оба DC и USB платы №1. Проверьте 0 В DC на 3V3, 5V, VIN и 12 В относительно своих минусов. Уберите щупы и старые отводы CH1 с M C35 и CH2 с L J53. Чёрную перемычку M C40 оставьте."
           },
           "expected": {
             "en": "Leave SEN0601 and DFR0845 alone.",
@@ -2928,39 +2619,39 @@
           },
           "targets": [
             "esp",
-            "board:cR25",
-            "board:jR18"
+            "board:cM35",
+            "board:jL53"
           ],
           "id": "c1-1"
         },
         {
           "title": {
-            "en": "RD 1 kΩ → R B25 and R B20",
-            "ru": "RD 1 кОм → R B25 и R B20"
+            "en": "RD 1 kΩ → M B35 and M B30",
+            "ru": "RD 1 кОм → M B35 и M B30"
           },
           "instruction": {
-            "en": "With USB and DC out insert one RD leg in R B25 beside R1 and the other in R B20.",
-            "ru": "При снятых USB и DC вставьте одну ножку RD в R B25 рядом с R1, вторую в R B20."
+            "en": "With USB and DC out insert one RD leg in M B35 beside R1 and the other in M B30.",
+            "ru": "При снятых USB и DC вставьте одну ножку RD в M B35 рядом с R1, вторую в M B30."
           },
           "expected": {
-            "en": "Leave R A20 free for D.",
-            "ru": "R A20 свободно для D."
+            "en": "Leave M A30 free for D.",
+            "ru": "M A30 свободно для D."
           },
           "targets": [
             "RD",
-            "board:bR25",
-            "board:bR20"
+            "board:bM35",
+            "board:bM30"
           ],
           "id": "c1-2"
         },
         {
           "title": {
-            "en": "RG 10 kΩ → R D41 and R D36",
-            "ru": "RG 10 кОм → R D41 и R D36"
+            "en": "RG 10 kΩ → M D51 and M D46",
+            "ru": "RG 10 кОм → M D51 и M D46"
           },
           "instruction": {
-            "en": "Fit RG legs in R D41 and R D36.",
-            "ru": "Вставьте по одной ножке RG в R D41 и R D36."
+            "en": "Fit RG legs in M D51 and M D46.",
+            "ru": "Вставьте по одной ножке RG в M D51 и M D46."
           },
           "expected": {
             "en": "IO4 pull-down, distinct from RD.",
@@ -2968,23 +2659,23 @@
           },
           "targets": [
             "RG",
-            "board:dR41",
-            "board:dR36"
+            "board:dM51",
+            "board:dM46"
           ],
           "id": "c1-3"
         },
         {
           "title": {
-            "en": "GND · R A8 → R E36",
-            "ru": "GND · R A8 → R E36"
+            "en": "GND · L A43 → M E46",
+            "ru": "GND · L A43 → M E46"
           },
           "instruction": {
-            "en": "Connect R A8 (J3.12 GND) to R E36 using black male-to-male jumper.",
-            "ru": "Чёрной перемычкой папа-папа соедините R A8 (J3.12 GND) с R E36."
+            "en": "Connect L A43 (J3.12 GND) to M E46 using black male-to-male jumper.",
+            "ru": "Чёрной перемычкой папа-папа соедините L A43 (J3.12 GND) с M E46."
           },
           "expected": {
-            "en": "R E36 beside RG at R D36.",
-            "ru": "R E36 рядом с ножкой RG в R D36."
+            "en": "M E46 beside RG at M D46.",
+            "ru": "M E46 рядом с ножкой RG в M D46."
           },
           "targets": [
             "m11-gnd62"
@@ -2993,16 +2684,16 @@
         },
         {
           "title": {
-            "en": "GPIO4 · R A9 → R E41",
-            "ru": "GPIO4 · R A9 → R E41"
+            "en": "GPIO4 · L A44 → M E51",
+            "ru": "GPIO4 · L A44 → M E51"
           },
           "instruction": {
-            "en": "Run an orange male-to-male jumper from R A9 (J3.11 IO4) to R E41.",
-            "ru": "Оранжевой перемычкой папа-папа соедините R A9 (J3.11 IO4) с R E41."
+            "en": "Run an orange male-to-male jumper from L A44 (J3.11 IO4) to M E51.",
+            "ru": "Оранжевой перемычкой папа-папа соедините L A44 (J3.11 IO4) с M E51."
           },
           "expected": {
-            "en": "R E41 beside RG at R D41.",
-            "ru": "R E41 рядом с RG в R D41."
+            "en": "M E51 beside RG at M D51.",
+            "ru": "M E51 рядом с RG в M D51."
           },
           "targets": [
             "m11-gpio4"
@@ -3011,12 +2702,12 @@
         },
         {
           "title": {
-            "en": "R A30 → G2",
-            "ru": "R A30 → G2"
+            "en": "M A40 → G2",
+            "ru": "M A40 → G2"
           },
           "instruction": {
-            "en": "Pin in R A30. Clamp compatible stripped wire end in G2, second from left. Only wire enters WAGO.",
-            "ru": "Штырь в R A30. Зачищенный конец провода подходящего сечения в G2, второй слева. В WAGO только жила, не штырь."
+            "en": "Pin in M A40. Clamp compatible stripped wire end in G2, second from left. Only wire enters WAGO.",
+            "ru": "Штырь в M A40. Зачищенный конец провода подходящего сечения в G2, второй слева. В WAGO только жила, не штырь."
           },
           "expected": {
             "en": "Reference only. G3 unused, G4 reserved.",
@@ -3029,16 +2720,16 @@
         },
         {
           "title": {
-            "en": "Gravity GND · P1.3 → R A36",
-            "ru": "Gravity GND · P1.3 → R A36"
+            "en": "Gravity GND · P1.3 → M A46",
+            "ru": "Gravity GND · P1.3 → M A46"
           },
           "instruction": {
-            "en": "On detached DFR0457 cable insulate middle P1.2. Fit GND P1.3 socket onto male jumper, other pin to R A36.",
-            "ru": "На снятом жгуте DFR0457 изолируйте средний P1.2. Наденьте гнездо GND P1.3 на штырь перемычки папа-папа, второй штырь вставьте в R A36."
+            "en": "On detached DFR0457 cable insulate middle P1.2. Fit GND P1.3 socket onto male jumper, other pin to M A46.",
+            "ru": "На снятом жгуте DFR0457 изолируйте средний P1.2. Наденьте гнездо GND P1.3 на штырь перемычки папа-папа, второй штырь вставьте в M A46."
           },
           "expected": {
-            "en": "Ground on strip 36. P1.2 unused.",
-            "ru": "Земля на полосе 36. К P1.2 ничего не подключено."
+            "en": "Ground on M strip 46. P1.2 unused.",
+            "ru": "Земля на полосе M 46. К P1.2 ничего не подключено."
           },
           "targets": [
             "m11-en-gnd"
@@ -3047,16 +2738,16 @@
         },
         {
           "title": {
-            "en": "Gravity control · P1.1 → R A41",
-            "ru": "Gravity control · P1.1 → R A41"
+            "en": "Gravity control · P1.1 → M A51",
+            "ru": "Gravity control · P1.1 → M A51"
           },
           "instruction": {
-            "en": "Connect P1.1 signal socket via second male jumper to R A41. Seat keyed plug in DFR0457 Gravity by marking.",
-            "ru": "Гнездо сигнала P1.1 соедините второй перемычкой папа-папа с R A41. Вставьте ключевой разъём жгута в Gravity DFR0457 по метке."
+            "en": "Connect P1.1 signal socket via second male jumper to M A51. Seat keyed plug in DFR0457 Gravity by marking.",
+            "ru": "Гнездо сигнала P1.1 соедините второй перемычкой папа-папа с M A51. Вставьте ключевой разъём жгута в Gravity DFR0457 по метке."
           },
           "expected": {
-            "en": "Control on strip 41. VOUT free.",
-            "ru": "Управление на полосе 41. VOUT свободен."
+            "en": "Control on M strip 51. VOUT free.",
+            "ru": "Управление на полосе M 51. VOUT свободен."
           },
           "targets": [
             "m11-en"
@@ -3067,8 +2758,8 @@
     },
     {
       "instruction": {
-        "en": "Section R, USB toward row 5. J1 in I, J3 in B, rows 5-19. Use an individual insulated adapter to a male breadboard pin per tinned lead. Only pins enter holes. SEN0454 colours valid only after B3a-c.",
-        "ru": "Секция R, USB к ряду 5. J1 в I, J3 в B, ряды 5-19. Для каждой лужёной жилы используйте отдельное изолированное соединение с проводом со штырём под макетку. В отверстие входит только штырь. Цвета SEN0454 действительны после B3a-c."
+        "en": "Section L, USB up toward row 40. J1 in I, J3 in B, rows 40-54. Use an individual insulated adapter to a male breadboard pin per tinned lead. Only pins enter holes. SEN0454 colours valid only after B3a-c.",
+        "ru": "Секция L, USB вверх к ряду 40. J1 в I, J3 в B, ряды 40-54. Для каждой лужёной жилы используйте отдельное изолированное соединение с проводом со штырём под макетку. В отверстие входит только штырь. Цвета SEN0454 действительны после B3a-c."
       },
       "expected": {
         "en": "Two inputs and two grounds.",
@@ -3130,12 +2821,12 @@
       "actions": [
         {
           "title": {
-            "en": "LS03 → R J12 · GND",
-            "ru": "LS03 → R J12 · GND"
+            "en": "LS03 → L J47 · GND",
+            "ru": "LS03 → L J47 · GND"
           },
           "instruction": {
-            "en": "Fit violet float lead via male pin into R J12.",
-            "ru": "Подключите фиолетовый провод поплавка через штырь в R J12."
+            "en": "Fit violet float lead via male pin into L J47.",
+            "ru": "Подключите фиолетовый провод поплавка через штырь в L J47."
           },
           "expected": {
             "en": "Beside J1.8 GND.",
@@ -3148,12 +2839,12 @@
         },
         {
           "title": {
-            "en": "LS03 → R J10 · GPIO1",
-            "ru": "LS03 → R J10 · GPIO1"
+            "en": "LS03 → L J45 · GPIO1",
+            "ru": "LS03 → L J45 · GPIO1"
           },
           "instruction": {
-            "en": "Fit white float lead via male pin into R J10.",
-            "ru": "Белый провод поплавка через штырь вставьте в R J10."
+            "en": "Fit white float lead via male pin into L J45.",
+            "ru": "Белый провод поплавка через штырь вставьте в L J45."
           },
           "expected": {
             "en": "Beside J1.10 IO1.",
@@ -3166,12 +2857,12 @@
         },
         {
           "title": {
-            "en": "SEN0454 → R J14 · GND",
-            "ru": "SEN0454 → R J14 · GND"
+            "en": "SEN0454 → L J49 · GND",
+            "ru": "SEN0454 → L J49 · GND"
           },
           "instruction": {
-            "en": "Fit blue lead of verified relay pair via male pin into R J14. Black stays on Delock.",
-            "ru": "Синий провод проверенной пары реле через штырь вставьте в R J14. Чёрный остаётся на Delock."
+            "en": "Fit blue lead of verified relay pair via male pin into L J49. Black stays on Delock.",
+            "ru": "Синий провод проверенной пары реле через штырь вставьте в L J49. Чёрный остаётся на Delock."
           },
           "expected": {
             "en": "Beside J1.6 GND.",
@@ -3184,12 +2875,12 @@
         },
         {
           "title": {
-            "en": "SEN0454 → R J11 · GPIO0",
-            "ru": "SEN0454 → R J11 · GPIO0"
+            "en": "SEN0454 → L J46 · GPIO0",
+            "ru": "SEN0454 → L J46 · GPIO0"
           },
           "instruction": {
-            "en": "Fit verified green contact via male pin into R J11 between float pins. Keep yellow insulated.",
-            "ru": "Зелёный провод проверенной пары через штырь вставьте в R J11 между проводами поплавка. Жёлтый оставьте изолированным."
+            "en": "Fit verified green contact via male pin into L J46 between float pins. Keep yellow insulated.",
+            "ru": "Зелёный провод проверенной пары через штырь вставьте в L J46 между проводами поплавка. Жёлтый оставьте изолированным."
           },
           "expected": {
             "en": "Beside J1.9 IO0.",
@@ -3204,12 +2895,12 @@
     },
     {
       "instruction": {
-        "en": "Both DC plugs and USB out, 0 V. Verify PE compatibility and common GND at R A13, C30, C36, B36 and G2. Attach CH1-4 BNC. CH1/2 grounds to black R C30 post, CH3 to R C36 and CH4 to R B36 posts. All probes and channels x10, DC, 2 V/div.",
-        "ru": "Оба DC и USB вынуты, 0 В. Убедитесь в совместимости с PE и общей GND R A13, C30, C36, B36 и G2. BNC CH1-4 в свои гнёзда. Земли CH1/2 на чёрный вывод R C30, CH3 на штырь R C36, CH4 на R B36. Все каналы и щупы x10, DC, 2 В/дел."
+        "en": "Both DC plugs and USB out, 0 V. Verify PE compatibility and common GND at L A48, M C40, M C46, M B46 and G2. Attach CH1-4 BNC. CH1/2 grounds to black M C40 post, CH3 to M C46 and CH4 to M B46 posts. All probes and channels x10, DC, 2 V/div.",
+        "ru": "Оба DC и USB вынуты, 0 В. Убедитесь в совместимости с PE и общей GND L A48, M C40, M C46, M B46 и G2. BNC CH1-4 в свои гнёзда. Земли CH1/2 на чёрный вывод M C40, CH3 на штырь M C46, CH4 на M B46. Все каналы и щупы x10, DC, 2 В/дел."
       },
       "expected": {
-        "en": "Clip to posts. CH1 → R C20 (D after RD), CH2 → R J13 (RST), CH3 → R B41 (IO4), CH4 → VOUT. Agent records four channels over USB.",
-        "ru": "Крючки на штырях. CH1 → R C20 (D после RD), CH2 → R J13 (RST), CH3 → R B41 (IO4), CH4 → VOUT. Агент запишет четыре канала по USB."
+        "en": "Clip to posts. CH1 → M C30 (D after RD), CH2 → L J48 (RST), CH3 → M B51 (IO4), CH4 → VOUT. Agent records four channels over USB.",
+        "ru": "Крючки на штырях. CH1 → M C30 (D после RD), CH2 → L J48 (RST), CH3 → M B51 (IO4), CH4 → VOUT. Агент запишет четыре канала по USB."
       },
       "stop": {
         "en": "Shared grounds. ESP GND only, never RS485, M± or Seeed. Keep PE connected. No reset without simultaneous capture.",
@@ -3265,15 +2956,15 @@
             "from": "sw:VOUT",
             "via": [
               [
-                2155,
+                -1695,
                 1152
               ],
               [
-                2155,
+                -1695,
                 1340
               ],
               [
-                2208,
+                -1642,
                 1340
               ]
             ]
@@ -3344,15 +3035,15 @@
             "from": "sw:VOUT",
             "via": [
               [
-                2155,
+                -1695,
                 1152
               ],
               [
-                2155,
+                -1695,
                 1340
               ],
               [
-                2208,
+                -1642,
                 1340
               ]
             ]
@@ -3587,12 +3278,12 @@
         },
         {
           "title": {
-            "en": "DFR0523 D → R A20",
-            "ru": "DFR0523 D → R A20"
+            "en": "DFR0523 D → M A30",
+            "ru": "DFR0523 D → M A30"
           },
           "instruction": {
-            "en": "Insert D signal via pin into R A20 next to RD. Verify all three contacts and no short. Seat harness plug by D, +, − labels.",
-            "ru": "Сигнальную жилу D через штырь вставьте в R A20 рядом с RD. Сверьте все три контакта и отсутствие КЗ. Вставьте разъём жгута в драйвер по надписям D, +, −."
+            "en": "Insert D signal via pin into M A30 next to RD. Verify all three contacts and no short. Seat harness plug by D, +, − labels.",
+            "ru": "Сигнальную жилу D через штырь вставьте в M A30 рядом с RD. Сверьте все три контакта и отсутствие КЗ. Вставьте разъём жгута в драйвер по надписям D, +, −."
           },
           "expected": {
             "en": "Only D goes to breadboard. Leave M+ and M− untouched.",
@@ -3609,8 +3300,8 @@
             "ru": "CH4 → плюс драйвера"
           },
           "instruction": {
-            "en": "Clip CH4 tip at driver positive. Leave CH4 ground on R B36.",
-            "ru": "Закрепите наконечник CH4 на плюсе у самого драйвера. Землю CH4 оставьте на R B36."
+            "en": "Clip CH4 tip at driver positive. Leave CH4 ground on M B46.",
+            "ru": "Закрепите наконечник CH4 на плюсе у самого драйвера. Землю CH4 оставьте на M B46."
           },
           "expected": {
             "en": "Keep unpowered. Check driver rail sag and spikes on the first authorised run.",
