@@ -44,7 +44,7 @@ use rhizo_node_app::ports::{I2cBus, NvsStore, Pump};
 use rhizo_node_app::sensors::{SharedBus, SoilAdapters};
 use rhizo_node_app::stepped::Backlog;
 use rhizo_node_app::telemetry::TelemetryRing;
-use rhizo_node_app::{config, identity, telemetry};
+use rhizo_node_app::{config, identity};
 use rust_mqtt::Bytes;
 use rust_mqtt::buffer::AllocBuffer;
 use rust_mqtt::client::Client;
@@ -575,14 +575,9 @@ pub async fn session(
     }
 
     let now = monotonic_ms();
-    let status = node.status(now);
-    let envelope = node.envelope(MessageKind::NodeStatus, now, status);
-    send(&mut client, &Topic::Status(node.node_id.clone()), &envelope).await?;
+    node.clock.session_started(now);
+    publish_status(node, &mut client, now).await?;
 
-    let interval_ms = || u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
-    let mut next_telemetry_ms = node.ring.next_due(interval_ms());
-    let mut telemetry_cycles: u32 = 0;
-    let mut last_unsynced_status_ms = 0u64;
     let mut last_ping_ms = monotonic_ms();
 
     loop {
@@ -604,13 +599,11 @@ pub async fn session(
         node.daily_clock
             .tick(&mut node.state, &mut node.nvs, now_mono);
         node.lights.tick(now_mono);
-        node.refresh_display(true, now_mono);
+        let online = node.clock.hub_online(now_mono);
+        node.refresh_display(online, now_mono);
         node.manage.tick((node.free_heap)());
         let hub_now = node.clock.now_ms_at(now_mono).map(UtcMillis);
-        match node
-            .manage
-            .update_tick(hub_now, true, node.clock.is_synced(now_mono))
-        {
+        match node.manage.update_tick(hub_now, true, online) {
             rhizo_firmware::update::Tick::Nothing => {}
             rhizo_firmware::update::Tick::Changed => {
                 publish_status(node, &mut client, now_mono).await?;
@@ -621,7 +614,7 @@ pub async fn session(
             }
         }
         keep_awake(node, now_mono);
-        indicate(node, true);
+        indicate(node, online);
         for id in take_acked() {
             node.wake.acknowledged(u32::from(id), now_mono);
         }
@@ -643,40 +636,34 @@ pub async fn session(
 
         let interval = u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
         let battery = node.cycle.mode() == PowerMode::Battery;
-        if now_mono >= next_telemetry_ms || (battery && node.wake.needs_reading()) {
-            next_telemetry_ms = now_mono.saturating_add(interval);
-            if let Some(batch) = node.read_batch(now_mono) {
-                node.ring.push(batch, now_mono);
-            }
+        let online = node.clock.hub_online(now_mono);
+        let due = now_mono >= node.ring.next_due(interval);
+        let wake_reading = battery && node.wake.needs_reading();
+        if node.clock.request_status(now_mono, due && !wake_reading) {
+            publish_status(node, &mut client, now_mono).await?;
+        }
+        if (due && !battery)
+            || (battery && node.clock.can_send_telemetry(now_mono) && (due || wake_reading))
+        {
+            let batch = node.read_batch(now_mono);
+            node.ring.sampled(batch, now_mono);
             node.wake.sampled(0);
+        }
+        if node.clock.can_send_telemetry(now_mono) && (!node.ring.is_empty() || wake_reading) {
             let mut packets = Vec::new();
-            for batch in node.ring.drain(now_mono) {
+            while let Some(batch) = node.ring.oldest(now_mono) {
                 let envelope = node.envelope(MessageKind::TelemetryBatch, now_mono, batch);
-                packets.push(
-                    send_with_id(
-                        &mut client,
-                        &Topic::Telemetry(node.node_id.clone()),
-                        &envelope,
-                    )
-                    .await?
-                    .map(u32::from),
-                );
+                let id = send_with_id(
+                    &mut client,
+                    &Topic::Telemetry(node.node_id.clone()),
+                    &envelope,
+                )
+                .await?
+                .ok_or(SessionError::Mqtt)?;
+                packets.push(Some(u32::from(id)));
+                node.ring.queued();
             }
             node.wake.published(&packets, now_mono);
-            telemetry_cycles = telemetry_cycles.wrapping_add(1);
-            if telemetry_cycles.is_multiple_of(telemetry::STATUS_HEARTBEAT_INTERVALS) {
-                publish_status(node, &mut client, now_mono).await?;
-            }
-        }
-
-        // Protocol §5.12: while unsynchronised the retained status is the
-        // request for `hub.time`, at most once a minute.
-        if !node.clock.is_synced(now_mono)
-            && now_mono.saturating_sub(last_unsynced_status_ms)
-                >= telemetry::UNSYNCED_STATUS_REPUBLISH_MS
-        {
-            last_unsynced_status_ms = now_mono;
-            publish_status(node, &mut client, now_mono).await?;
         }
 
         let due: Vec<CommandResult> = node
@@ -701,9 +688,7 @@ pub async fn session(
         if battery && !node.cycle.must_stay_awake(now_mono) && !node.manage.blocks_sleep() {
             let budget = config::awake_budget_seconds(&node.state);
             let owes_hub = !node.state.pending_results.is_empty() || !node.state.buffer.is_empty();
-            let finished = node
-                .wake
-                .finished(now_mono, node.clock.is_synced(now_mono), owes_hub);
+            let finished = node.wake.finished(now_mono, online, owes_hub);
             let spent = node.cycle.idle_budget_spent(now_mono, budget)
                 && node.cycle.reach_hub_left_ms(now_mono, budget) == Some(0);
             if (finished || spent)
@@ -902,7 +887,8 @@ async fn run_water(
     command: &WaterCommand,
     now_mono: u64,
 ) -> Result<(), SessionError> {
-    let inputs = node.gate_inputs(now_mono);
+    let mut inputs = node.gate_inputs(now_mono);
+    inputs.pump_enabled &= node.clock.hub_online(now_mono);
     let started = monotonic_ms();
     // Watering first: no picture while this runs (camera.rs).
     crate::camera::dose(true);
@@ -1014,7 +1000,10 @@ async fn dispatch(
     let payload = message.payload.as_slice();
     match topic {
         Topic::Time(_) => {
-            if let Ok(envelope) = Envelope::<HubTime>::from_json(payload) {
+            if let Ok(envelope) = Envelope::<HubTime>::from_json(payload)
+                && envelope.node_id == node.node_id
+                && envelope.kind == MessageKind::HubTime
+            {
                 let was_synced = node.clock.is_synced(now_mono);
                 if node.clock.apply(envelope.data.hub_time_ms, now_mono) {
                     log::info!("clock synchronised from the Hub");
@@ -1409,17 +1398,15 @@ async fn cancel_requested(
 }
 
 /// Readings while the broker is out of reach, buffered with their age.
-pub fn sample_offline(node: &mut Node, next_due_ms: &mut u64) {
+pub fn sample_offline(node: &mut Node) {
     let now = monotonic_ms();
     node.daily_clock.tick(&mut node.state, &mut node.nvs, now);
     node.lights.tick(now);
     node.refresh_display(false, now);
     let interval = u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
-    if now >= *next_due_ms {
-        *next_due_ms = now.saturating_add(interval);
-        if let Some(batch) = node.read_batch(now) {
-            node.ring.push(batch, now);
-        }
+    if now >= node.ring.next_due(interval) {
+        let batch = node.read_batch(now);
+        node.ring.sampled(batch, now);
     }
 }
 
@@ -1433,7 +1420,10 @@ async fn camera_exchange(
     if !crate::camera::running() {
         return Ok(());
     }
-    crate::camera::clock(node.clock.now_ms_at(now_mono), true);
+    crate::camera::clock(
+        node.clock.now_ms_at(now_mono),
+        node.clock.hub_online(now_mono),
+    );
     let lit: Vec<rhizo_mqtt_contract::payload::SensorId> = (1
         ..=rhizo_node_app::env::Peripherals::MAX_LIGHTS)
         .filter(|c| node.lights.level(*c).is_some_and(|l| l > 0))

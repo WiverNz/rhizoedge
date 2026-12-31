@@ -123,7 +123,7 @@ fn ota_tick<N: NvsStore, P: Pump>(
     let Some(ota) = context.ota.as_mut() else {
         return false;
     };
-    let (changed, restart) = ota.tick(now, connected, clock.is_synced(now_mono));
+    let (changed, restart) = ota.tick(now, connected, clock.hub_online(now_mono));
     if restart {
         restart_now(context);
     }
@@ -356,9 +356,6 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     driver: &mut IsolationDriver,
     watchdog: &mut W,
 ) -> SessionEnd {
-    let mut next_telemetry_ms = 0u64;
-    let mut telemetry_cycles: u32 = 0;
-    let mut last_unsynced_status_ms = 0u64;
     let mut connected = false;
     // Replays go out on connection and then with a backoff, never per tick.
     let mut replays = rhizo_node_app::buffer::ReplayPacer::default();
@@ -370,11 +367,12 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             .daily_clock
             .tick(context.state, context.nvs, now_mono);
         context.lights.tick(now_mono);
-        camera_exchange(context, session, clock, connected, now_mono);
-        refresh_display(context, connected, clock.is_synced(now_mono), now_mono);
+        let online = connected && clock.hub_online(now_mono);
+        camera_exchange(context, session, clock, online, now_mono);
+        refresh_display(context, online, clock.is_synced(now_mono), now_mono);
         cycle.sync_holds();
         keep_awake(context, cycle, now_mono);
-        indicate(context, clock, connected, now_mono);
+        indicate(context, clock, online, now_mono);
         if ota_tick(context, clock, connected, now_mono) && connected {
             publish_online_status(context, session, clock, cycle, now_mono);
         }
@@ -391,17 +389,8 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                         ota.mqtt_connects = ota.mqtt_connects.saturating_add(1);
                     }
                     context.wake.session_up(now_mono);
-                    // On the existing cadence: the publish also flushes what
-                    // was buffered while the broker was out of reach.
-                    let interval_ms =
-                        u64::from(config::telemetry_interval_seconds(context.state)) * 1000;
-                    next_telemetry_ms = ring.next_due(interval_ms);
+                    clock.session_started(now_mono);
                     replays.kick(now_mono);
-                    // Control returns to the Hub. The driver forgets its
-                    // evaluation instant, so the time this session lasts is
-                    // never credited to an offline cooldown the Hub was
-                    // pacing from rows (M9-016).
-                    driver.on_hub_control();
                     publish_online_status(context, session, clock, cycle, now_mono);
                 }
                 Inbound::Disconnected => {
@@ -422,6 +411,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                             &payload,
                             now_mono,
                             &mut replays,
+                            driver,
                             &mut || watchdog.feed(),
                         );
                     }
@@ -436,47 +426,37 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             }
         }
 
-        // Telemetry on its own cadence, with a status heartbeat every fifth.
         let interval_ms = u64::from(config::telemetry_interval_seconds(context.state)) * 1000;
         let budget = config::awake_budget_seconds(context.state);
+        let battery = cycle.mode() == PowerMode::Battery;
+        let online = connected && clock.hub_online(now_mono);
+        let due = now_mono >= ring.next_due(interval_ms);
+        // The status on wake already asks for a reply. Never resample a
+        // sleeping Node on every tick while that reply is outstanding.
+        let wake_reading = battery && context.wake.needs_reading();
+        if connected && clock.request_status(now_mono, due && !wake_reading) {
+            publish_online_status(context, session, clock, cycle, now_mono);
+        }
+        // MQTT may keep retrying here indefinitely, or stay up with no Hub.
+        // Neither case may starve the same local evaluator used without Wi-Fi.
+        if due
+            && clock.hub_timed_out(now_mono)
+            && driver.due(now_mono, interval_ms)
+            && !updating(context)
+        {
+            isolated_cycle(context, clock, cycle, ring, driver, now_mono);
+        } else if (due && !battery)
+            || (battery && connected && clock.can_send_telemetry(now_mono) && (due || wake_reading))
+        {
+            sample_telemetry(context, ring, battery, now_mono);
+        }
         if !connected {
             if cycle.reach_hub_left_ms(now_mono, budget) == Some(0) {
                 log::warn!("no broker session in this wake's time");
                 return SessionEnd::Dropped;
             }
-            // The client retries the broker by itself, so an unreachable broker
-            // keeps the loop here, not in `serve_isolated`. Readings are still
-            // taken and buffered, with their age, as the isolated path does;
-            // nothing else runs, and no watering decision is made here. The
-            // ring keeps the cadence, because each refused connection ends the
-            // session and this loop starts again. A battery wake waits for the
-            // session instead: the ring would not survive its sleep.
-            if cycle.mode() != PowerMode::Battery && now_mono >= ring.next_due(interval_ms) {
-                if let Some(batch) = read_batch(context, now_mono) {
-                    ring.push(batch, now_mono);
-                }
-            }
             FreeRtos::delay_ms(TICK_MS);
             continue;
-        }
-        let battery = cycle.mode() == PowerMode::Battery;
-        if now_mono >= next_telemetry_ms || (battery && context.wake.needs_reading()) {
-            next_telemetry_ms = now_mono.saturating_add(interval_ms);
-            publish_telemetry(context, session, clock, ring, battery, now_mono);
-            telemetry_cycles = telemetry_cycles.wrapping_add(1);
-            if telemetry_cycles.is_multiple_of(telemetry::STATUS_HEARTBEAT_INTERVALS) {
-                publish_online_status(context, session, clock, cycle, now_mono);
-            }
-        }
-
-        // Protocol §5.12: while unsynchronised the retained status *is* the
-        // request for `hub.time`, at most once a minute.
-        if !clock.is_synced(now_mono)
-            && now_mono.saturating_sub(last_unsynced_status_ms)
-                >= telemetry::UNSYNCED_STATUS_REPUBLISH_MS
-        {
-            last_unsynced_status_ms = now_mono;
-            publish_online_status(context, session, clock, cycle, now_mono);
         }
 
         republish_due_results(context, session, clock, now_mono);
@@ -485,15 +465,20 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             replay_history(context, session, clock, now_mono);
         }
 
+        if clock.can_send_telemetry(now_mono)
+            && !ring.is_empty()
+            && !publish_telemetry(context, session, clock, ring, now_mono)
+        {
+            return SessionEnd::Dropped;
+        }
+
         // Battery mode: announce and sleep once the reading is delivered and
         // the Hub has had its say, or when the budget is spent without that.
         // The hold is what makes an active watering cycle immune to this.
         if battery && !cycle.must_stay_awake(now_mono) && !updating(context) {
             let owes_hub =
                 !context.state.pending_results.is_empty() || !context.state.buffer.is_empty();
-            let finished = context
-                .wake
-                .finished(now_mono, clock.is_synced(now_mono), owes_hub);
+            let finished = context.wake.finished(now_mono, online, owes_hub);
             let spent = cycle.idle_budget_spent(now_mono, budget)
                 && cycle.reach_hub_left_ms(now_mono, budget) == Some(0);
             if (finished || spent) && announce_sleep(context, session, clock, cycle, now_mono) {
@@ -561,13 +546,16 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
         if now_mono.saturating_sub(started) >= for_ms {
             return;
         }
-        // The cadence belongs to the driver, not to this call: a full-jitter
+        // The cadence belongs to the ring, not to this call: a full-jitter
         // backoff re-enters here every second or two while the radio flaps, and
         // a deadline local to one call would evaluate on every one of them.
         // An update on trial without the Hub returns after its time limit.
         ota_tick(context, clock, false, now_mono);
         // No offline watering while an update runs (ADR-026 §5).
-        if driver.due(now_mono, interval_ms) && !updating(context) {
+        if now_mono >= ring.next_due(interval_ms)
+            && driver.due(now_mono, interval_ms)
+            && !updating(context)
+        {
             isolated_cycle(context, clock, cycle, ring, driver, now_mono);
         }
         FreeRtos::delay_ms(TICK_MS);
@@ -587,9 +575,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
     // be: the evidence an operator needs to understand an autonomous dose is
     // the same evidence the decision was made on.
     let batch = read_batch(context, now_mono);
-    if let Some(batch) = batch.clone() {
-        ring.push(batch, now_mono);
-    }
+    ring.sampled(batch.clone(), now_mono);
 
     let Some(plant_id) = plant_to_evaluate(context.state).map(ToOwned::to_owned) else {
         // SAFETY-013. No activated policy is not permission; it is the
@@ -681,14 +667,19 @@ fn dispatch<N: NvsStore, P: Pump>(
     payload: &[u8],
     now_mono: u64,
     replays: &mut rhizo_node_app::buffer::ReplayPacer,
+    driver: &mut IsolationDriver,
     feed: &mut dyn FnMut(),
 ) {
     match topic {
         Topic::CommandManage(_) => manage(context, session, clock, cycle, payload, now_mono, feed),
         Topic::Time(_) => {
             if let Ok(envelope) = Envelope::<HubTime>::from_json(payload) {
+                if envelope.node_id != context.node_id || envelope.kind != MessageKind::HubTime {
+                    return;
+                }
                 let was_synced = clock.is_synced(now_mono);
                 if clock.apply(envelope.data.hub_time_ms, now_mono) {
+                    driver.on_hub_control();
                     log::info!(
                         "clock synchronised from the Hub; main stack never used: {} bytes",
                         stack_never_used_bytes()
@@ -917,7 +908,9 @@ fn run_water<N: NvsStore, P: Pump>(
         return;
     }
     let hold = cycle.acquire_hold();
-    let inputs = gate_inputs(context, clock, now_mono);
+    let mut inputs = gate_inputs(context, clock, now_mono);
+    // Keep deduplication and the full gate, with a veto during isolation.
+    inputs.pump_enabled &= clock.hub_online(now_mono);
     let started_mono = monotonic_ms();
     #[cfg(feature = "bench-virtual-actuator")]
     log::warn!(
@@ -1371,10 +1364,8 @@ fn refresh_display<N: NvsStore, P: Pump>(
     }
 }
 
-fn publish_telemetry<N: NvsStore, P: Pump>(
+fn sample_telemetry<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
-    session: &mut Session,
-    clock: &HubClock,
     ring: &mut TelemetryRing,
     retry_soil: bool,
     now_mono: u64,
@@ -1387,20 +1378,31 @@ fn publish_telemetry<N: NvsStore, P: Pump>(
         FreeRtos::delay_ms(TICK_MS);
         batch = read_batch(context, now_mono);
     }
-    let Some(batch) = batch else {
-        // Nothing to send counts as a failed publication, not as a reason to
-        // read again on every tick.
+    if batch.is_none() && ring.is_empty() {
         context.wake.published(&[None], now_mono);
-        return;
-    };
-    ring.push(batch, now_mono);
+    }
+    ring.sampled(batch, now_mono);
+}
+
+fn publish_telemetry<N: NvsStore, P: Pump>(
+    context: &mut Context<'_, N, P>,
+    session: &mut Session,
+    clock: &HubClock,
+    ring: &mut TelemetryRing,
+    now_mono: u64,
+) -> bool {
     let mut packets = Vec::new();
-    for batch in ring.drain(now_mono) {
+    while let Some(batch) = ring.oldest(now_mono) {
         let envelope = envelope_for(context, clock, MessageKind::TelemetryBatch, now_mono, batch);
         let topic = Topic::Telemetry(context.node_id.clone());
-        packets.push(publish_with_id(session.client(), &topic, &envelope));
+        let Some(id) = publish_with_id(session.client(), &topic, &envelope) else {
+            return false;
+        };
+        packets.push(Some(id));
+        ring.queued();
     }
     context.wake.published(&packets, monotonic_ms());
+    true
 }
 
 fn publish_result<N: NvsStore, P: Pump>(

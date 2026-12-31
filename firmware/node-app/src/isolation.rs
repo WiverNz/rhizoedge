@@ -62,7 +62,7 @@ impl IsolationDriver {
 
     /// Hands control back to the Hub.
     ///
-    /// Called when a session opens. It clears the evaluation instant so the
+    /// Called when the Hub answers. It clears the evaluation instant so the
     /// first evaluation after the *next* isolation credits zero rather than the
     /// whole connected period, and clears the remembered refusal so the first
     /// refusal of a new isolation is always recorded - an operator reading the
@@ -516,28 +516,9 @@ mod tests {
         assert_eq!(plant_to_evaluate(&PersistedState::default()), None);
         assert_eq!(plant_to_evaluate(&state_with_policy()), Some("basil"));
     }
-    /// **M9-016's headline criterion, through the driver the image calls.**
-    ///
-    /// The evaluator and the gate were host-tested from the start; what was
-    /// missing was any path from the loop to them, so a provisioned Node
-    /// spent every outage doing nothing at all. This drives the driver exactly
-    /// as `run::serve_isolated` does - one evaluation per sampling interval,
-    /// monotonic instants, nothing else - and asserts that a dose reaches the
-    /// pump.
-    #[test]
-    fn safety_013_an_isolated_node_with_a_valid_policy_waters_through_the_driver() {
-        let mut driver = IsolationDriver::new();
-        let mut state = state_with_policy();
-        let mut nvs = FakeNvs::default();
-        let mut pump = FakePump::new(call_log());
-        let ids = std::cell::Cell::new(0u128);
-        let mint = || {
-            ids.set(ids.get() + 1);
-            Uuid::from_u128(ids.get())
-        };
 
-        // A dry reading, well below the policy's 25 % trigger.
-        let batch = TelemetryBatch {
+    fn dry_batch() -> TelemetryBatch {
+        TelemetryBatch {
             age_ms: None,
             batch_id: Uuid::nil(),
             samples: vec![
@@ -553,8 +534,72 @@ mod tests {
                     calibration_ref: None,
                 },
             ],
+        }
+    }
+
+    #[test]
+    fn broker_without_hub_preserves_confirmation_across_compaction_and_reconnect() {
+        use crate::{clock::HubClock, telemetry::TelemetryRing};
+
+        let mut clock = HubClock::new();
+        let mut ring = TelemetryRing::new();
+        let mut driver = IsolationDriver::new();
+        let mut state = state_with_policy();
+        let mut nvs = FakeNvs::default();
+        let mut pump = FakePump::new(call_log());
+        clock.session_started(0);
+        assert!(clock.apply(UtcMillis(1_000_000), 0));
+        let interval = 30_000;
+        for now in (interval..=750_000).step_by(interval as usize) {
+            if now == 600_000 {
+                clock.session_started(now);
+            }
+            assert_eq!(ring.next_due(interval).max(interval), now);
+            clock.request_status(now, true);
+            let batch = dry_batch();
+            ring.push(batch.clone(), now);
+            assert!(!clock.can_send_telemetry(now));
+            if clock.hub_timed_out(now) && driver.due(now, interval) {
+                let inputs = seam_inputs(&policy(), &batch, 8.0, Some(true));
+                driver.step(
+                    &mut state,
+                    &mut nvs,
+                    &mut pump,
+                    "basil",
+                    &inputs,
+                    now,
+                    None,
+                    || CommandId::from_uuid(Uuid::from_u128(1)),
+                    || EventId::from_uuid(Uuid::from_u128(2)),
+                );
+            }
+            // First isolated reading at 150 s, then 600 s of confirmed dry soil.
+            if now < 750_000 {
+                assert_eq!(pump.total_run_ms, 0);
+            }
+        }
+        assert_eq!(pump.total_run_ms, 5_000);
+        assert!(ring.dropped > 0);
+        assert!(clock.apply(UtcMillis(1_760_000), 760_000));
+        driver.on_hub_control();
+        assert!(clock.can_send_telemetry(760_000));
+        assert_eq!(driver.credit(800_000), MonotonicMillis(0));
+        assert_eq!(state.pending_results.len(), 1, "time is not a result ack");
+    }
+
+    /// M9-016 through the same driver as the image.
+    #[test]
+    fn safety_013_an_isolated_node_with_a_valid_policy_waters_through_the_driver() {
+        let mut driver = IsolationDriver::new();
+        let mut state = state_with_policy();
+        let mut nvs = FakeNvs::default();
+        let mut pump = FakePump::new(call_log());
+        let ids = std::cell::Cell::new(0u128);
+        let mint = || {
+            ids.set(ids.get() + 1);
+            Uuid::from_u128(ids.get())
         };
-        let inputs = seam_inputs(&policy(), &batch, 8.0, Some(true));
+        let inputs = seam_inputs(&policy(), &dry_batch(), 8.0, Some(true));
 
         // First evaluation: confirmation starts, and credits nothing.
         let first = driver.step(

@@ -51,6 +51,11 @@ a timer: it needs a connected Node with no error and a snapshot from the
 Node's loop in the last 30 s. A loop that stops stops the flash, before the
 watchdog resets the board.
 
+On both boards, a broker connection alone leaves the connecting pattern
+active. A fresh `hub.time` in this session confirms the Hub. After 150 s
+without another accepted time the connecting pattern returns, even if the
+broker is still reachable. A lost MQTT connection needs no such timeout.
+
 The start signals wait until the LED can show them whole: on the Pico 2 W
 until Wi-Fi is up, so a start reads dark, then 3 short, then 1 long, then the
 healthy flash. One-time signals queue (at most four) and play in order.

@@ -242,8 +242,8 @@
       },
       "rotation": 0,
       "description": {
-        "en": "Owner reports live readings in Idunn after light watering on 2026-12-30. Volume and time unknown. Keep the probe in place. Hub stream attribution pending.",
-        "ru": "По сообщению владельца датчик в горшке Idunn передаёт показания. 30.12.2026 перед подключением был небольшой полив. Объём и время неизвестны. Датчик не перемещать. Привязка в Hub не подтверждена."
+        "en": "Idunn · SEN0601 on D01-N01 C3 Odin. Hub monitors moisture, temperature and EC. Local Hub history starts on 2026-12-30 at 22:45:48.970 UTC. Light watering on 2026-12-30 before connection, volume unknown. Keep the probe in place.",
+        "ru": "Idunn · SEN0601 на D01-N01 C3 Odin. Hub получает влажность, температуру и EC для наблюдения. История в локальном Hub начинается 30.12.2026 в 23:45:48,970 по Берлину. 30.12.2026 перед подключением был небольшой полив, объём неизвестен. Датчик не перемещать."
       }
     },
     {
@@ -5097,5 +5097,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-23T22:37:47.000Z",
-  "updatedAt": "2026-12-30T22:54:28.501Z"
+  "updatedAt": "2026-12-30T23:02:18.234Z"
 }

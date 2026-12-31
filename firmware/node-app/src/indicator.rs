@@ -131,7 +131,7 @@ pub enum Event {
 /// What the Node's loop knows, handed over on every pass.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Health {
-    /// Connected to the broker.
+    /// A fresh reply from the Hub in this broker session.
     pub connected: bool,
     /// Something is wrong that the Node can get past (a sensor, a failed wake).
     pub recoverable: bool,

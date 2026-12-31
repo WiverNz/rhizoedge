@@ -19,6 +19,9 @@ unknown. The individual name follows the project's Norse naming convention.
 | 2026-12-30 11:15:16 UTC | Registered on the [local Hub](../operations/local-bench.md) | Created a separate plant, saved description and indoor west window location. Read back with no bindings, actuator, preset or thresholds. Automatic watering off |
 | 2026-12-30 | Light manual watering before sensor connection | Owner report. Time and volume unknown. Treat the first readings as post-watering observations |
 | 2026-12-30 | SEN0601 #1 in Idunn's pot | Owner reports readings with the DevKit on USB. Probe position, depth, first in-pot sample time and Hub binding unconfirmed |
+| 2026-12-30 22:45:48.970 UTC | First live packet after the gap | Hub timeline note `01a2c92d-bf0f-74ba-a37a-49c57c3f7f73`. This marks telemetry resuming. Exact insertion time unknown |
+| 2026-12-30 | Bound Idunn to D01-N01 C3 Odin (`node-579814`) | Verified fresh SEN0601 readings for moisture, temperature and EC on `soil-1`. All three advisory and uncalibrated. No actuator, automatic watering off |
+| 2026-12-31 | Cleared earlier bench readings from the local Hub at the owner's request | Removed 40,659 sets of three readings and their rollups. All three Idunn series start at 2026-12-30 22:45:48.970 UTC |
 
 Append an event for each repotting, substrate change, move, fertilization,
 watering, probe placement or relocation, calibration and significant change in
@@ -127,15 +130,15 @@ The move breaks the drying curve. Substrate, geometry, position, weather,
 light, air temperature and humidity all limit comparison with a living pot.
 Keep those readings and dose solely as comparison evidence.
 
-The Hub listed no live plants before registration. Leave historical IDs and
-telemetry intact. [Plant queries](../../crates/hub/src/api/plants.rs) follow
+The Hub listed no live plants before registration.
+[Plant queries](../../crates/hub/src/api/plants.rs) follow
 current bindings by Node, sensor, point and kind, including earlier samples
 on the same stream. A new plant ID alone cannot separate those readings.
-Use a distinct stream with no prior samples for Idunn. Before binding, verify
-its identity and record the first confirmed in-pot UTC timestamp. Exclude
-bench samples and late uploads. A date filter alone cannot isolate reused
-streams in the latest-value view. The owner reports live readings from the
-probe in Idunn's pot. Attribution of a Hub stream to Idunn remains unverified.
+The monitoring bindings reuse Odin's `soil-1` stream. The local Hub history
+now starts at the timeline note. Exclude any older samples from archives,
+late uploads and samples of uncertain origin from Idunn's
+observations. The latest-value view has no such filter. Verify a separate
+stream before using this data for watering decisions.
 
 For recovery, the existing `POST /api/v1/plants` fields are `plant_id=idunn`,
 `name=Idunn`, `species=Nephrolepis exaltata` and the following `soil_type`:

@@ -570,9 +570,32 @@ To test it on a board, see [deep-sleep-bench.md](../docs/testing/deep-sleep-benc
 
 **Reconnection.** A Wi-Fi attempt ends as soon as the driver reports the
 disconnect (for example "no AP found"), then the jittered backoff applies.
-Readings taken while Wi-Fi or the broker is unreachable are kept in a 16-batch
-RAM ring and sent on reconnect with `age_ms`, so the Hub stores them at the time
-they were taken. The ring does not survive a reboot.
+
+**Hub presence on ESP32 and Pico 2 W.** The Node sends `node.status` on
+connection and at least once a minute while awake and connected. The Hub
+answers with non-retained `hub.time` (MQTT v1 section 5.12). Only a strictly
+newer time for this Node confirms the Hub in this session. After 150 s of
+silence the LED and display show disconnection even with a working broker.
+Clock validity has its own longer timeout. This check covers the Hub's MQTT
+path. It says nothing about the web dashboard or the irrigation control loop.
+
+**History during an outage.** A continuously powered Node keeps sampling at
+the configured interval. Before sending a reading it requests a status reply
+if the last probe was at least 10 s ago. While a reply is outstanding it
+buffers readings and retries the probe once a minute. A 16-batch RAM ring
+keeps the first and newest readings. On overflow it drops the interior reading
+whose removal leaves the smallest gap. Thus a day at five-minute intervals
+retains up to 16 actual readings spanning the day, with less detail as the
+outage grows. On a fresh reply the Node sends them oldest first with `age_ms`.
+Telemetry has no application acknowledgement. A failure during delivery can
+still lose data. Reboot and deep sleep clear the ring.
+
+**Watering.** ESP32 runs the same offline evaluator on fresh local readings
+when Wi-Fi fails or the Hub stops answering, including during MQTT retries.
+Compaction only affects history. A valid enabled policy, an armed pump and
+all safety checks are still required. A broker reconnect alone cannot reset
+offline timing. After reset the pump stays disarmed until a new enabling
+configuration is applied. Pico 2 W does not execute offline policies.
 
 ---
 

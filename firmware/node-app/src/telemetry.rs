@@ -6,7 +6,7 @@
 //! Node that repeated its last reading would be indistinguishable from a
 //! plant that had stopped drying.
 //!
-//! # Sixteen samples, and then they are dropped
+//! # Sixteen batches spanning the whole outage
 //!
 //! A Node is not a ledger for samples, and unbounded buffering exhausts a
 //! 400 KB heap. Losing a sample is fail-safe: it makes data look older, and
@@ -65,18 +65,30 @@ impl TelemetryRing {
         self.batches.is_empty()
     }
 
-    /// Buffers a batch, dropping the oldest when full.
-    /// Buffers a batch whose readings were taken at `taken_mono_ms`.
+    /// Record a sampling attempt even on a Node with no fitted sensors.
+    /// The sampling cadence is independent of compaction and network retries.
+    pub fn sampled(&mut self, batch: Option<TelemetryBatch>, taken_mono_ms: u64) {
+        self.last_taken_ms = Some(taken_mono_ms);
+        if let Some(batch) = batch {
+            self.push(batch, taken_mono_ms);
+        }
+    }
+
+    /// Keep both endpoints. On overflow remove the interior point whose
+    /// removal leaves the smallest gap between its neighbours. This adapts to
+    /// the actual sample times without resampling or inventing sensor values.
     pub fn push(&mut self, batch: TelemetryBatch, taken_mono_ms: u64) {
         self.last_taken_ms = Some(taken_mono_ms);
         self.batches.push((taken_mono_ms, batch));
-        while self.batches.len() > TELEMETRY_RING {
-            self.batches.remove(0);
+        if self.batches.len() > TELEMETRY_RING {
+            let middle = (1..self.batches.len() - 1)
+                .min_by_key(|&i| self.batches[i + 1].0.saturating_sub(self.batches[i - 1].0))
+                .unwrap_or(1);
+            self.batches.remove(middle);
             self.dropped = self.dropped.saturating_add(1);
         }
     }
 
-    /// Takes everything buffered, oldest first.
     /// When the next reading is due, whatever path took the last one. It
     /// outlives a session, so a broker that refuses every connection, and so
     /// ends every session within seconds, does not stop the readings.
@@ -86,17 +98,31 @@ impl TelemetryRing {
             .map_or(0, |taken| taken.saturating_add(interval_ms))
     }
 
-    /// Empties the ring, oldest first, each batch carrying its age at `now_mono_ms`.
-    /// The monotonic clock only runs within one boot and so does the ring, so
-    /// the age is exact whether or not the Hub clock was ever synchronised.
+    /// Prepare one batch without losing it or its successors if enqueue fails.
+    /// A retry computes the age again, including time spent reconnecting.
+    #[must_use]
+    pub fn oldest(&self, now_mono_ms: u64) -> Option<TelemetryBatch> {
+        let (taken, batch) = self.batches.first()?;
+        let mut batch = batch.clone();
+        batch.age_ms = Some(now_mono_ms.saturating_sub(*taken));
+        Some(batch)
+    }
+
+    /// Retire the head only once the MQTT client accepts the publication.
+    pub fn queued(&mut self) {
+        if !self.batches.is_empty() {
+            self.batches.remove(0);
+        }
+    }
+
+    /// Take all buffered batches, oldest first, with their current ages.
     pub fn drain(&mut self, now_mono_ms: u64) -> Vec<TelemetryBatch> {
-        core::mem::take(&mut self.batches)
-            .into_iter()
-            .map(|(taken, mut batch)| {
-                batch.age_ms = Some(now_mono_ms.saturating_sub(taken));
-                batch
-            })
-            .collect()
+        let mut out = Vec::new();
+        while let Some(batch) = self.oldest(now_mono_ms) {
+            out.push(batch);
+            self.queued();
+        }
+        out
     }
 }
 
@@ -336,15 +362,6 @@ impl SensorErrors {
     }
 }
 
-/// How often status is republished while the clock is unsynchronised.
-///
-/// Protocol §5.12: the retained status is the request for `hub.time`, and this
-/// bounds how often the Node asks.
-pub const UNSYNCED_STATUS_REPUBLISH_MS: u64 = 60_000;
-
-/// How often the heartbeat status is published, in telemetry intervals.
-pub const STATUS_HEARTBEAT_INTERVALS: u32 = 5;
-
 /// Explicit M9 bench adapters, never physical measurements. Configured channels
 /// use the normal sampler; their separate point and non-OK quality keep them
 /// advisory to the Hub and the offline evaluator. Leak stays unknown.
@@ -504,18 +521,55 @@ mod tests {
         }
         assert_eq!(ring.len(), TELEMETRY_RING);
         assert_eq!(ring.dropped, 4);
+        // A failed enqueue leaves the same batch, with a larger age on retry.
+        let head = ring.oldest(190_000).unwrap();
+        assert_eq!(head.age_ms, Some(190_000));
+        assert_eq!(ring.len(), TELEMETRY_RING);
         let drained = ring.drain(200_000);
+        assert_eq!(head.batch_id, drained[0].batch_id);
         assert_eq!(drained.len(), TELEMETRY_RING);
-        assert_eq!(drained[0].batch_id, Uuid::from_u128(4), "oldest dropped");
+        assert_eq!(drained[0].batch_id, Uuid::from_u128(0));
+        assert_eq!(drained[15].batch_id, Uuid::from_u128(19));
         assert!(ring.is_empty());
-        // Taken at 40 s, 50 s, ... 190 s, all sent at 200 s.
+        // The entire span from 0 to 190 s, all sent at 200 s.
         let ages: Vec<_> = drained.iter().map(|b| b.age_ms).collect();
-        assert_eq!(ages[0], Some(160_000));
+        assert_eq!(ages[0], Some(200_000));
         assert_eq!(ages[15], Some(10_000));
         assert!(
             ages.windows(2).all(|w| w[0] > w[1]),
             "oldest first, ages strictly falling"
         );
+    }
+
+    #[test]
+    fn a_week_offline_keeps_the_span_and_the_five_minute_local_cadence() {
+        let mut ring = TelemetryRing::new();
+        let interval = 300_000;
+        let week = 7 * 24 * 60 * 60 * 1000;
+        for i in 0..=week / interval {
+            let now = i * interval;
+            assert_eq!(ring.next_due(interval), now);
+            ring.push(
+                TelemetryBatch {
+                    age_ms: None,
+                    batch_id: Uuid::from_u128(u128::from(now)),
+                    samples: Vec::new(),
+                },
+                now,
+            );
+            assert!(ring.len() <= TELEMETRY_RING);
+        }
+        let batches = ring.drain(week);
+        assert_eq!(batches[0].age_ms, Some(week));
+        assert_eq!(batches[15].age_ms, Some(0));
+        assert_eq!(ring.dropped, 2017 - 16);
+        for pair in batches.windows(2) {
+            let gap = pair[0].age_ms.unwrap() - pair[1].age_ms.unwrap();
+            assert!((interval..=week / 7).contains(&gap));
+        }
+        ring.sampled(None, week + interval);
+        assert_eq!(ring.next_due(interval), week + 2 * interval);
+        assert!(ring.is_empty());
     }
 
     #[test]

@@ -481,7 +481,6 @@ async fn main(spawner: Spawner) {
     );
 
     let mut attempt = 0u32;
-    let mut next_sample_ms = 0u64;
     loop {
         let options = if psk.is_empty() {
             JoinOptions::new_open()
@@ -560,7 +559,7 @@ async fn main(spawner: Spawner) {
         let until = hw::monotonic_ms().saturating_add(backoff_ms);
         while hw::monotonic_ms() < until {
             node::indicate(&node, false);
-            node::sample_offline(&mut node, &mut next_sample_ms);
+            node::sample_offline(&mut node);
             Timer::after_millis(250).await;
         }
     }
