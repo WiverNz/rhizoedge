@@ -1463,18 +1463,18 @@ checksum = "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4"
 
 [[package]]
 name = "rhizo-board-resources"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rhizo-build-info"
-version = "0.1.15"
+version = "0.1.16"
 
 [[package]]
 name = "rhizo-firmware"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "ed25519-compact",
  "rhizo-mqtt-contract",
@@ -1486,7 +1486,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-mqtt-contract"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "serde",
  "serde_json",
@@ -1495,7 +1495,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-node-app"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "embedded-graphics",
  "rhizo-board-resources",
@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-policy"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "rhizo-mqtt-contract",
  "serde",
@@ -1549,7 +1549,7 @@ dependencies = [
 
 [[package]]
 name = "rp2350-node"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
