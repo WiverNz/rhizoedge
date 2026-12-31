@@ -396,3 +396,15 @@ The connection diagram of the UI follows a saved bench state by itself while
 `deploy/docker-compose.wiring.yml` runs. It only reads Bench Wiring. A new Node or
 Component needs a link in `docs/wiring/links/nodes.json`
 ([connection diagram](docs/architecture/hardware-manifest.md#connection-diagram)).
+
+### Tracked copies in docs/wiring
+
+The library is the source. `docs/wiring/<slug>.json` holds a tracked v2 copy of
+each bench state and procedure in use, named by the document's short name, so the
+architecture can be handed over at any time. Keep both in step with
+`scripts/wiring/sync-document.py` ([details](docs/bench-library.md#tracked-copies)):
+`check` after every library change, `pull` after an edit in Bench Wiring, `push`
+(or `push --watch` while authoring) after an edit of the file. Never edit the
+library database or bypass a reported conflict; compare and ask. The tool never
+assigns a bench record. Short links are `http://localhost:8765/<bench>/<slug>`, the
+recorded state `http://localhost:8765/<bench>` (EIC-406 is `3k5v`).

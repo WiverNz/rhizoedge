@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "kind": "walkthrough",
+  "version": 2,
+  "kind": "procedure",
   "title": {
     "en": "P 4390 · decoder check over USB",
     "ru": "P 4390 · проверка декодера по USB"
@@ -73,56 +73,64 @@
       "from": "DMM:VΩ",
       "to": "TIP:test",
       "color": "#ff4e59",
-      "kind": "lead"
+      "kind": "lead",
+      "evidence": "planned"
     },
     {
       "id": "black-tip",
       "from": "DMM:COM",
       "to": "TIP:test",
       "color": "#161c27",
-      "kind": "lead"
+      "kind": "lead",
+      "evidence": "planned"
     },
     {
       "id": "red-r1",
       "from": "DMM:VΩ",
       "to": "R10K:1",
       "color": "#ff4e59",
-      "kind": "lead"
+      "kind": "lead",
+      "evidence": "planned"
     },
     {
       "id": "black-r2",
       "from": "DMM:COM",
       "to": "R10K:2",
       "color": "#161c27",
-      "kind": "lead"
+      "kind": "lead",
+      "evidence": "planned"
     },
     {
       "id": "red-batp",
       "from": "DMM:VΩ",
       "to": "BT1:+",
       "color": "#ff4e59",
-      "kind": "lead"
+      "kind": "lead",
+      "evidence": "planned"
     },
     {
       "id": "black-batn",
       "from": "DMM:COM",
       "to": "BT1:-",
       "color": "#161c27",
-      "kind": "lead"
+      "kind": "lead",
+      "evidence": "planned"
     },
     {
       "id": "red-batn",
       "from": "DMM:VΩ",
       "to": "BT1:-",
       "color": "#ff4e59",
-      "kind": "lead"
+      "kind": "lead",
+      "evidence": "planned"
     },
     {
       "id": "black-batp",
       "from": "DMM:COM",
       "to": "BT1:+",
       "color": "#161c27",
-      "kind": "lead"
+      "kind": "lead",
+      "evidence": "planned"
     }
   ],
   "steps": [
@@ -164,7 +172,7 @@
             "en": "Selector on •))) ▷│.",
             "ru": "Переключатель на •))) ▷│."
           },
-          "completed": true
+          "id": "31d42ea1513b5cc0d3f4b96bbc9b6177"
         },
         {
           "device": "DMM",
@@ -173,7 +181,7 @@
             "en": "SELECT until the diode symbol shows.",
             "ru": "SELECT, пока не появится значок диода."
           },
-          "completed": true
+          "id": "30ac3b1fa11089166fafd6eb2273d04d"
         },
         {
           "device": "DMM",
@@ -182,10 +190,10 @@
             "en": "Read the display.",
             "ru": "Прочитайте экран."
           },
-          "completed": true
+          "id": "df10312a82d32ef4d213bf8a3099333c"
         }
       ],
-      "completed": true
+      "id": "4ceba9b829fcd8ad6ec4931fad85c204"
     },
     {
       "title": {
@@ -224,7 +232,7 @@
             "en": "SELECT once.",
             "ru": "SELECT один раз."
           },
-          "completed": true
+          "id": "c8b42795718b6d79b95d3ec20b281114"
         },
         {
           "device": "DMM",
@@ -233,10 +241,10 @@
             "en": "Read the display.",
             "ru": "Прочитайте экран."
           },
-          "completed": true
+          "id": "e1f8c53f15f3b03b41a9ad7a882ff1b7"
         }
       ],
-      "completed": true
+      "id": "14a560833692846d72e4728627e6b3b5"
     },
     {
       "title": {
@@ -276,7 +284,7 @@
           "USB"
         ]
       },
-      "completed": true
+      "id": "141b6cf6dbb15e1fabd99ec95c6015ee"
     },
     {
       "title": {
@@ -324,7 +332,7 @@
             "en": "Selector on Ω.",
             "ru": "Переключатель на Ω."
           },
-          "completed": true
+          "id": "a4af561ef187965b52e13048335ef951"
         },
         {
           "device": "DMM",
@@ -334,7 +342,7 @@
             "ru": "Чёрный щуп на один вывод."
           },
           "wire": "black-r2",
-          "completed": true
+          "id": "f037b7dfb65396eeb3815385e86a1078"
         },
         {
           "device": "DMM",
@@ -344,7 +352,7 @@
             "ru": "Красный щуп на другой вывод."
           },
           "wire": "red-r1",
-          "completed": true
+          "id": "8c734194c7e2396827c88c298737a5f8"
         },
         {
           "device": "DMM",
@@ -353,10 +361,10 @@
             "en": "Read the display.",
             "ru": "Прочитайте экран."
           },
-          "completed": true
+          "id": "54360a3466de18eea55ec76cdc814ad2"
         }
       ],
-      "completed": true
+      "id": "ae6a23f15e963ddc9fb9a8acf72d8071"
     },
     {
       "title": {
@@ -404,7 +412,7 @@
             "en": "Selector on V⎓.",
             "ru": "Переключатель на V⎓."
           },
-          "completed": true
+          "id": "e6943876e205886dfa44a9a0ca863964"
         },
         {
           "device": "DMM",
@@ -414,7 +422,7 @@
             "ru": "Чёрный щуп на «−»."
           },
           "wire": "black-batn",
-          "completed": true
+          "id": "1441b57172872d63fd469bb1f28e6b6f"
         },
         {
           "device": "DMM",
@@ -424,7 +432,7 @@
             "ru": "Красный щуп на «+»."
           },
           "wire": "red-batp",
-          "completed": true
+          "id": "6c740a15394a81c88e24f203999d3962"
         },
         {
           "device": "DMM",
@@ -433,10 +441,10 @@
             "en": "Read the display.",
             "ru": "Прочитайте экран."
           },
-          "completed": true
+          "id": "7534153b09506842bba4f27656546ec9"
         }
       ],
-      "completed": true
+      "id": "343dd6b732c77c864301ebf0fd333797"
     },
     {
       "title": {
@@ -476,9 +484,7 @@
           "USB"
         ]
       },
-      "completed": true
+      "id": "e31bd87345691d333e9547eb83ea07bf"
     }
-  ],
-  "createdAt": "2026-12-25T12:41:46.000Z",
-  "updatedAt": "2026-12-25T17:31:15.257Z"
+  ]
 }

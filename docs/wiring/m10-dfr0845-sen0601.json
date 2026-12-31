@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "title": {
     "en": "M10 · ESP32-C3 #1 → DFR0845 → SEN0601",
     "ru": "M10 · ESP32-C3 №1 → DFR0845 → SEN0601"
@@ -153,7 +153,8 @@
       "label": {
         "en": "Male-to-male jumper · j56",
         "ru": "Перемычка папа-папа · j56"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "rx",
@@ -165,7 +166,8 @@
       "label": {
         "en": "Male-to-male jumper · j57",
         "ru": "Перемычка папа-папа · j57"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "gnd",
@@ -177,7 +179,8 @@
       "label": {
         "en": "Male-to-male jumper · j58",
         "ru": "Перемычка папа-папа · j58"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "v33",
@@ -189,7 +192,8 @@
       "label": {
         "en": "Male-to-male jumper · a46",
         "ru": "Перемычка папа-папа · a46"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "iso",
@@ -210,7 +214,8 @@
       "label": {
         "en": "Gravity cable",
         "ru": "Кабель Gravity"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "SOIL1",
@@ -297,7 +302,7 @@
             "esp",
             "usb-cable"
           ],
-          "completed": true
+          "id": "9b5ef97ab733fa55ac6628165d1191fc"
         },
         {
           "title": {
@@ -316,7 +321,7 @@
             "iso:IN+",
             "iso:IN-"
           ],
-          "completed": true
+          "id": "76e7d037bc89a9a7c47b51b36a9a6600"
         },
         {
           "title": {
@@ -334,7 +339,7 @@
           "device": "DMM",
           "control": "dial",
           "value": "dc",
-          "completed": true
+          "id": "ed04507b1f79c68c879ac617f498c6d8"
         },
         {
           "title": {
@@ -367,7 +372,7 @@
               0.1
             ]
           },
-          "completed": true
+          "id": "98486859bf32027045246255f755a98e"
         },
         {
           "title": {
@@ -400,12 +405,12 @@
               0.1
             ]
           },
-          "completed": true
+          "id": "e8c257346f729e9ce5ad698abbf7119a"
         }
       ],
       "meter": "DMM",
       "mode": "voltage",
-      "completed": true
+      "id": "f61bf99f7dfbd99664ab2ea8345a4794"
     },
     {
       "title": {
@@ -468,7 +473,7 @@
           "targets": [
             "usb-cable"
           ],
-          "completed": true
+          "id": "1d8eb16086175567ca9812020a24d0b8"
         },
         {
           "title": {
@@ -487,7 +492,7 @@
             "esp",
             "usb-cable"
           ],
-          "completed": true
+          "id": "422ebe271f1ce5e90dfd747ea474f3dc"
         },
         {
           "title": {
@@ -506,10 +511,10 @@
             "iso",
             "SOIL1"
           ],
-          "completed": true
+          "id": "ab8648aa5e84053f78dcbf077cc877dd"
         }
       ],
-      "completed": true
+      "id": "e7f6db26bf431bea1b9f2f1839341b96"
     },
     {
       "title": {
@@ -560,7 +565,7 @@
           "targets": [
             "iso"
           ],
-          "completed": true
+          "id": "1d85b993d73859ea06adc8699928609a"
         },
         {
           "title": {
@@ -579,7 +584,7 @@
             "tx",
             "tx:leg"
           ],
-          "completed": true
+          "id": "e14091bc59492c582b6364984f1850d8"
         },
         {
           "title": {
@@ -598,7 +603,7 @@
             "rx",
             "rx:leg"
           ],
-          "completed": true
+          "id": "a6866cbd3263763725463032c7c927bf"
         },
         {
           "title": {
@@ -617,7 +622,7 @@
             "gnd",
             "gnd:leg"
           ],
-          "completed": true
+          "id": "71cab896830511678e25070be3e82fd6"
         },
         {
           "title": {
@@ -636,7 +641,7 @@
             "v33",
             "v33:leg"
           ],
-          "completed": true
+          "id": "98097128c4592fdfa3fd018ddb33b6d0"
         },
         {
           "title": {
@@ -655,7 +660,7 @@
             "cable",
             "iso"
           ],
-          "completed": true
+          "id": "2189291d25033fd6e03c0f255bf5e6f4"
         },
         {
           "title": {
@@ -674,7 +679,7 @@
             "dfr-t",
             "tx"
           ],
-          "completed": true
+          "id": "ff3f7f30f412f7f2a5cf67580fa27890"
         },
         {
           "title": {
@@ -693,7 +698,7 @@
             "dfr-r",
             "rx"
           ],
-          "completed": true
+          "id": "5a7c69796fb993ffce4c7a61b283f0f2"
         },
         {
           "title": {
@@ -712,7 +717,7 @@
             "dfr-gnd",
             "gnd"
           ],
-          "completed": true
+          "id": "c5d10e3bfde4775742207f36b9be13ed"
         },
         {
           "title": {
@@ -731,7 +736,7 @@
             "dfr-3v3",
             "v33"
           ],
-          "completed": true
+          "id": "bc07599c1f28d521a563fb7c3dc9479f"
         },
         {
           "title": {
@@ -752,7 +757,7 @@
             "dfr-gnd",
             "dfr-3v3"
           ],
-          "completed": true
+          "id": "743d185e42d62124e96d73603f38ac3e"
         },
         {
           "title": {
@@ -770,10 +775,10 @@
           "targets": [
             "iso"
           ],
-          "completed": true
+          "id": "aba28f4f914852c608713a6354446ebf"
         }
       ],
-      "completed": true
+      "id": "bf5d67c0676ebb35454addfac895395b"
     },
     {
       "title": {
@@ -824,7 +829,7 @@
           "device": "DMM",
           "control": "dial",
           "value": "continuity",
-          "completed": true
+          "id": "3c4b64f309c5c068e8c9122124ea4094"
         },
         {
           "title": {
@@ -841,7 +846,7 @@
           },
           "device": "DMM",
           "control": "select",
-          "completed": true
+          "id": "d3ca78e293aef1944c1ba1b3546a5b06"
         },
         {
           "title": {
@@ -865,7 +870,7 @@
             "dial": "continuity",
             "state": "continuity"
           },
-          "completed": true
+          "id": "4071dc444dc2198f32ad4b7ff3e9f938"
         },
         {
           "title": {
@@ -897,7 +902,7 @@
             "en": "No tone: the common ground is missing. Do not continue.",
             "ru": "Нет сигнала: общей земли нет. Не продолжайте."
           },
-          "completed": true
+          "id": "7fde157af43af6a8017680fe666ecf50"
         },
         {
           "title": {
@@ -925,7 +930,7 @@
             "dial": "continuity",
             "state": "noTone"
           },
-          "completed": true
+          "id": "091b59e88dc030576662b16a8458aeaa"
         },
         {
           "title": {
@@ -953,7 +958,7 @@
             "dial": "continuity",
             "state": "noTone"
           },
-          "completed": true
+          "id": "e74cc53ddeac04dd5e8e9782d310a820"
         },
         {
           "title": {
@@ -981,7 +986,7 @@
             "dial": "continuity",
             "state": "noTone"
           },
-          "completed": true
+          "id": "4eba7a4011fb9dfe98cab9f393aaff6c"
         },
         {
           "title": {
@@ -1009,7 +1014,7 @@
             "dial": "continuity",
             "state": "noTone"
           },
-          "completed": true
+          "id": "7a5cc33d0b6878f7a4f140846fd8a071"
         },
         {
           "title": {
@@ -1037,12 +1042,12 @@
             "dial": "continuity",
             "state": "noTone"
           },
-          "completed": true
+          "id": "7c1592b288dfe937cb6cbf9c4ef82c10"
         }
       ],
       "meter": "DMM",
       "mode": "continuity",
-      "completed": true
+      "id": "bcd8f33e60e247565716017261c7e485"
     },
     {
       "title": {
@@ -1093,7 +1098,7 @@
           "device": "DMM",
           "control": "dial",
           "value": "dc",
-          "completed": true
+          "id": "fd32686a96f3aee93872a21f404f4878"
         },
         {
           "title": {
@@ -1126,12 +1131,12 @@
               1
             ]
           },
-          "completed": true
+          "id": "69858509ea18c49a12e869d5ccf0a2e0"
         }
       ],
       "meter": "DMM",
       "mode": "voltage",
-      "completed": true
+      "id": "d183d66c3fb38587f2947500c4c93d8b"
     },
     {
       "title": {
@@ -1182,7 +1187,7 @@
           "device": "DMM",
           "control": "dial",
           "value": "continuity",
-          "completed": true
+          "id": "833a0abdc07bbe25e5009c38024bd0c3"
         },
         {
           "title": {
@@ -1199,7 +1204,7 @@
           },
           "device": "DMM",
           "control": "select",
-          "completed": true
+          "id": "66b84a8c6cbb37a9280be6341516f303"
         },
         {
           "title": {
@@ -1223,7 +1228,7 @@
             "dial": "continuity",
             "state": "continuity"
           },
-          "completed": true
+          "id": "604bad051593771783adf39a49b4537a"
         },
         {
           "title": {
@@ -1251,12 +1256,12 @@
             "dial": "continuity",
             "state": "noTone"
           },
-          "completed": true
+          "id": "08ed3fb80ecf5b338a729e97b2e67b8c"
         }
       ],
       "meter": "DMM",
       "mode": "continuity",
-      "completed": true
+      "id": "7b005eefd977b3865135c7aad275a430"
     },
     {
       "title": {
@@ -1307,12 +1312,12 @@
           "device": "DMM",
           "control": "dial",
           "value": "dc",
-          "completed": true
+          "id": "b617c3d4ae98684b8953a816d48fcc73"
         }
       ],
       "meter": "DMM",
       "mode": "voltage",
-      "completed": true
+      "id": "0d9a8920ed12722d1cef4f9dcc645404"
     },
     {
       "title": {
@@ -1370,7 +1375,7 @@
           "targets": [
             "esp-micro-usb"
           ],
-          "completed": true
+          "id": "9924b185b1ed27967f22a1422f8dcda5"
         },
         {
           "title": {
@@ -1404,7 +1409,7 @@
               3.4
             ]
           },
-          "completed": true
+          "id": "c60e9e670ad39ce1caa81935ebde35b4"
         }
       ],
       "min": 3.2,
@@ -1412,7 +1417,7 @@
       "unit": "V",
       "meter": "DMM",
       "mode": "voltage",
-      "completed": true
+      "id": "9765752956c4d73a23df987bdb470b6d"
     },
     {
       "title": {
@@ -1486,7 +1491,7 @@
               14
             ]
           },
-          "completed": true
+          "id": "e61e8a7db5ab25cd470e173e1e2222b4"
         }
       ],
       "min": 10.5,
@@ -1494,7 +1499,7 @@
       "unit": "V",
       "meter": "DMM",
       "mode": "voltage",
-      "completed": true
+      "id": "4e1f73ca374e7670ae23af5e6eb1ef85"
     },
     {
       "title": {
@@ -1546,7 +1551,7 @@
             "esp",
             "usb-cable"
           ],
-          "completed": true
+          "id": "c856e9411d6f942cebfb481dd3c08cae"
         },
         {
           "title": {
@@ -1579,12 +1584,12 @@
               1
             ]
           },
-          "completed": true
+          "id": "ed680f71fe2eae28eab0dec130ea1032"
         }
       ],
       "meter": "DMM",
       "mode": "voltage",
-      "completed": true
+      "id": "00f46ee6bf07b9f25d8d6833299f5410"
     },
     {
       "title": {
@@ -1627,7 +1632,7 @@
           "targets": [
             "DMM"
           ],
-          "completed": true
+          "id": "f7d80b32f6b05f07aa2ce10342fc43a5"
         },
         {
           "title": {
@@ -1646,7 +1651,7 @@
             "sen-brown",
             "iso:12V"
           ],
-          "completed": true
+          "id": "38b6e7b631b725f71fb82166d42b2a1e"
         },
         {
           "title": {
@@ -1665,7 +1670,7 @@
             "sen-black",
             "iso:GND"
           ],
-          "completed": true
+          "id": "da083608a3ebc13762c1121294f31c40"
         },
         {
           "title": {
@@ -1684,7 +1689,7 @@
             "sen-yellow",
             "iso:A"
           ],
-          "completed": true
+          "id": "d42a36fd3ee680504a36a722f195fad9"
         },
         {
           "title": {
@@ -1703,7 +1708,7 @@
             "sen-blue",
             "iso:B"
           ],
-          "completed": true
+          "id": "1ba7111f61648aae12d77dccc40291f6"
         },
         {
           "title": {
@@ -1722,7 +1727,7 @@
             "iso:IN+",
             "iso:IN-"
           ],
-          "completed": true
+          "id": "681c876d243550b8c29d0e317fca93b6"
         },
         {
           "title": {
@@ -1743,7 +1748,7 @@
             "sen-yellow",
             "sen-blue"
           ],
-          "completed": true
+          "id": "16c8e7953ec44bf78ea1f2582768c28e"
         },
         {
           "title": {
@@ -1761,10 +1766,10 @@
           "targets": [
             "SOIL1"
           ],
-          "completed": true
+          "id": "76d1f3485426ce01abf3a9e944ae60b8"
         }
       ],
-      "completed": true
+      "id": "a0d5d4e84dfdcc18cb86a7dd3a38fc83"
     },
     {
       "title": {
@@ -1816,7 +1821,7 @@
           "targets": [
             "esp-micro-usb"
           ],
-          "completed": true
+          "id": "f44870613f0c5044d4290cd4595aa3e9"
         },
         {
           "title": {
@@ -1834,7 +1839,7 @@
           "targets": [
             "esp"
           ],
-          "completed": true
+          "id": "3fcc608fc7958073f9c22d1125b629a7"
         },
         {
           "title": {
@@ -1853,10 +1858,10 @@
             "SOIL1",
             "esp"
           ],
-          "completed": true
+          "id": "93cb6e8b90e1b261b0afbd28001c574f"
         }
       ],
-      "completed": true
+      "id": "9b504af716456fc38180b3b20ff50e71"
     }
   ],
   "wires": [
@@ -2238,7 +2243,8 @@
         "en": "Green · T ← GPIO18 TX (j56)",
         "ru": "Зелёный · T ← GPIO18 TX (j56)"
       },
-      "toConnector": "socket"
+      "toConnector": "socket",
+      "evidence": "planned"
     },
     {
       "id": "dfr-r",
@@ -2268,7 +2274,8 @@
         "en": "Blue · R → GPIO19 RX (j57)",
         "ru": "Синий · R → GPIO19 RX (j57)"
       },
-      "toConnector": "socket"
+      "toConnector": "socket",
+      "evidence": "planned"
     },
     {
       "id": "dfr-gnd",
@@ -2298,7 +2305,8 @@
         "en": "Black · − → GND (j58)",
         "ru": "Чёрный · − → GND (j58)"
       },
-      "toConnector": "socket"
+      "toConnector": "socket",
+      "evidence": "planned"
     },
     {
       "id": "dfr-3v3",
@@ -2328,7 +2336,8 @@
         "en": "Red · + → 3V3 (a46)",
         "ru": "Красный · + → 3V3 (a46)"
       },
-      "toConnector": "socket"
+      "toConnector": "socket",
+      "evidence": "planned"
     },
     {
       "id": "sen-brown",
@@ -2353,7 +2362,8 @@
       "label": {
         "en": "Brown · VCC → RS485 12V",
         "ru": "Коричневый · VCC → 12V RS485"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "sen-black",
@@ -2378,7 +2388,8 @@
       "label": {
         "en": "Black · GND → RS485 GND (isolated)",
         "ru": "Чёрный · GND → GND RS485 (изолирована)"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "sen-yellow",
@@ -2403,7 +2414,8 @@
       "label": {
         "en": "Yellow · A → RS485 A",
         "ru": "Жёлтый · A → A RS485"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "sen-blue",
@@ -2428,7 +2440,8 @@
       "label": {
         "en": "Blue · B → RS485 B",
         "ru": "Синий · B → B RS485"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-com-post",
@@ -2440,7 +2453,8 @@
       "label": {
         "en": "COM → black GND post",
         "ru": "COM → чёрный штырь GND"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-v-3v3",
@@ -2452,7 +2466,8 @@
       "label": {
         "en": "VΩ → 3V3 jumper (a45)",
         "ru": "VΩ → перемычка 3V3 (a45)"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-com-gnd",
@@ -2481,7 +2496,8 @@
       "label": {
         "en": "COM → logic GND (j58)",
         "ru": "COM → GND логики (j58)"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-v-33",
@@ -2510,7 +2526,8 @@
       "label": {
         "en": "VΩ → 3V3 (a46)",
         "ru": "VΩ → 3V3 (a46)"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-com-iso",
@@ -2539,7 +2556,8 @@
       "label": {
         "en": "COM → RS485 GND screw",
         "ru": "COM → винт GND RS485"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-v-iso",
@@ -2568,7 +2586,8 @@
       "label": {
         "en": "VΩ → RS485 12V screw",
         "ru": "VΩ → винт 12V RS485"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-v-isognd",
@@ -2597,7 +2616,8 @@
       "label": {
         "en": "VΩ → RS485 GND screw",
         "ru": "VΩ → винт GND RS485"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-v-5v",
@@ -2626,7 +2646,8 @@
       "label": {
         "en": "VΩ → 5V (row of a57)",
         "ru": "VΩ → 5V (ряд a57)"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-v-tx",
@@ -2655,7 +2676,8 @@
       "label": {
         "en": "VΩ → T line (j56)",
         "ru": "VΩ → линия T (j56)"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-v-rx",
@@ -2684,7 +2706,8 @@
       "label": {
         "en": "VΩ → R line (j57)",
         "ru": "VΩ → линия R (j57)"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-com-tx",
@@ -2713,7 +2736,8 @@
       "label": {
         "en": "COM → T line (j56)",
         "ru": "COM → линия T (j56)"
-      }
+      },
+      "evidence": "planned"
     },
     {
       "id": "m-v-blackpost",
@@ -2725,7 +2749,8 @@
       "label": {
         "en": "VΩ → black GND post",
         "ru": "VΩ → чёрный штырь GND"
-      }
+      },
+      "evidence": "planned"
     }
   ],
   "warnings": [
@@ -2770,14 +2795,11 @@
       "ru": "ИЗВЕСТНАЯ ПРОБЛЕМА - РИСК ПРИНЯТ (ПРОТОТИП), 2026-12-20: при подаче USB 3V3 кратко превышает 3,6 В. Подробности: docs/hardware/rigol-dho814.md."
     }
   ],
-  "kind": "walkthrough",
+  "kind": "procedure",
   "description": {
     "en": "Starts from the recorded bench state. New parts are proposed, not physically verified.",
     "ru": "Основано на записанном состоянии стенда. Новые детали предложены, физически не проверены."
   },
   "requiredNets": [],
-  "derivedFrom": "/diagrams/current-bench-state",
-  "reviewRequired": true,
-  "createdAt": "2026-12-18T23:03:18.000Z",
-  "updatedAt": "2026-12-25T17:31:15.688Z"
+  "reviewRequired": true
 }

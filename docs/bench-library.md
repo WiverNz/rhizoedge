@@ -8,6 +8,22 @@ Run `python scripts/wiring/map-library.py MANIFEST NEW_DIRECTORY --hub SNAPSHOT`
 
 The prototype keeps the cursor table in 0001_initial.sql. An existing SQLx database has a different migration checksum. Keep a complete backup before creating a fresh target. Rehearse restoring historical data, acknowledgement state, observer exports and notifications before replacing any database whose history is required. Never edit migration metadata to suppress a checksum failure.
 
+## Tracked copies
+
+`docs/wiring/<slug>.json` holds a tracked copy of each library document in use: the bench state (`current-bench-state`) and the procedures. The file name is the document's short name. The copy uses one fixed format (UTF-8, two-space indentation, LF), so Git shows only real changes and the copy can be passed on for review without the library.
+
+```sh
+python scripts/wiring/sync-document.py check docs/wiring/*.json      # 0 equal, 4 different
+python scripts/wiring/sync-document.py pull docs/wiring/m11-pump-first-dose.json
+python scripts/wiring/sync-document.py push docs/wiring/m11-pump-first-dose.json
+python scripts/wiring/sync-document.py push --watch docs/wiring/m11-pump-first-dose.json
+python scripts/wiring/sync-document.py push --create --status published docs/wiring/new-procedure.json
+```
+
+`push` runs the library diagnostics and saves a new revision only when the content changed. It remembers the revision a copy last matched in the untracked `local/wiring-sync/`. If the document was saved in Bench Wiring since then, it stops with exit code 3 and overwrites nothing; compare, then `pull` or merge by hand. `pull` refuses to drop local edits that are not in the library unless `--overwrite` is given. `--watch` sends a save after two quiet seconds and keeps watching after an error. `--create` binds a new document to `--bench` (default `3k5v`) or, with `--unbound`, to no bench. None of the commands assigns the recorded state of a bench: that stays the approved `PUT /api/benches/{id}/current`. The copy of the state is the head of its document, which can be newer than the assigned revision.
+
+`BENCH_WIRING_URL` selects another library, `WIRING_SYNC_STATE` another marker folder, for example for an isolated test instance.
+
 ## Synchronization and recovery
 
 Use a separate test Hub and library. Read the upstream cursor by installation ID from the hardware bench-history API. The bridge sends summaries and acknowledges each page through bench-cursor. Deduplicate by installation, event ID, fact and component. A retry of a partial page must leave notification counts unchanged. Stop if the Hub cursor is ahead of the restored library. Restore matched backups of both systems.
