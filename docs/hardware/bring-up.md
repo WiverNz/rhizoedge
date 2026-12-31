@@ -332,9 +332,9 @@ supply return. Leave VB and address jumpers unchanged for now.
 [DFRobot](https://www.dfrobot.com/product-2316.html) shows blue COM,
 green NO and yellow NC. [Mouser](https://www.mouser.com/pdfDocs/Product-Overview-DFRobot-SEN0454.pdf)
 shows blue COM, green NC and yellow NO. Treat every colour as provisional.
-With the unit fully disconnected, map continuity among all contact pairs
-and require OL from each contact to both supply leads. A meter screen
-alone cannot certify isolation. No GPIO during identification.
+With the unit fully disconnected, check the candidate pair and require OL
+from each used contact to both supply leads. Insulate unused yellow. Map
+other combinations only if the actual pinout differs. No GPIO during identification.
 
 - Supply 12 V red/black. **Wire colours differ between DFRobot sources: check
   the supply and the intended contact pair on the unit.** Red is positive,
@@ -342,7 +342,8 @@ alone cannot certify isolation. No GPIO during identification.
   without power. Stop if the unit differs or any contact carries supply voltage.
 - Follow [B3a-c](../wiring/m11-pump-first-dose.json). Test resistance only on
   the disconnected sensor. Screen for voltage in DC V before testing the relay
-  with an isolated cell, 10 kΩ and DC V. Do not ground the sensor supply to ESP.
+  with an isolated cell, 10 kΩ and DC V. Check blue and green against black
+  dry and wet before the cell test. Do not ground the sensor supply to ESP.
 - Only a pair closed when **powered and dry** and open on water, supply
   loss and wire break qualifies. Never infer this from NC/NO or invert the input.
   Stop if no such pair exists. Use GPIO0 and logic GND on DevKitM-1.
@@ -396,21 +397,30 @@ contact in this profile. Keep the float and all safety requirements.
   pump never runs. Narrow it after the calibration into a cup.
 - `provision tank fitted`, `provision leak fitted`; then a config with
   `pump.enabled = true` from the Hub arms it for this boot.
-- First without pump power: scope D at boot, reset, watchdog, power
-  cut, flashing; expect 50 Hz pulses of 1500 µs (stop) only. Exception: a reset
-  inside a pulse cuts it, and a short pulse means forward
-  ([measured](rigol-dho814.md#gpio5-pump-signal-no-pump-connected)).
+- Reuse [GPIO5 measurements](rigol-dho814.md#gpio5-pump-signal-no-pump-connected).
+  Check D after the new resistor alongside RST, enable and switched power.
+  A reset can shorten a stop pulse to a forward width.
 - Keep the driver disconnected during preliminary switch tests. Confirm
   signal-loss and watchdog safety before water
   ([test plan](dfr0523-signal-loss-test.md)).
 - **With a switched supply (M11-019, ADR-032):** GlobTek → Tensility 10-03671 pigtail →
   FK1 3 A fuse → DFR0457 VIN; DFR0457 VOUT → DFR0523 +; DFR0523 − and the DFR0457 power GND
-  to a WAGO on the adapter −; one thin wire from ESP32 GND to that WAGO as the signal
-  reference. GPIO4 to the DFR0457 control with 10 kΩ to GND, D through 1 kΩ (candidate).
+  to the adapter −. Use one [WAGO 221-415](https://www.wago.com/us/wire-splicing-connectors/compact-splicing-connector/p/221-415)
+  after confirming receipt. G1 is switch power GND, G2 is ESP32 reference
+  only, G3 spare, G4 pump − and G5 adapter −. The two positive splices
+  stay separate on either side of the fuse. GPIO4 to the DFR0457 control
+  with 10 kΩ to GND, D through 1 kΩ (candidate).
   `provision pump-switch dfr0457`. Checks, one at a time
   ([guide](../wiring/m11-pump-first-dose.json), steps B5, C2, C3): VOUT below 0.2 V with the
   control open; DFR0523 + below 0.5 V with stop pulses and the switch off; one EN reset with
   GPIO4 and DFR0523 + staying low. Check the rail on the scope, including transients.
+- [DFRobot](https://wiki.dfrobot.com/dfr0523/) specifies the module current.
+  The [JST PH rating](https://www.jst-mfg.com/product/pdf/eng/ePH.pdf)
+  of 2 A with AWG 24 alone cannot qualify an unidentified PH-compatible
+  harness for that peak. Confirm the actual assembly or use a rated one.
+  Keep the original integrated driver. Check one dry EN under load and
+  confirm the local guard and signal-loss protection before water. A separate
+  hardware cutoff is for unattended operation under ADR-032.
 - Then into a cup: `POST /nodes/{id}/commands/calibrate` for a few seconds,
   record at least three completed volumes and Node durations. Apply only
   an accepted rate (relative sample deviation ≤10%, within the Node range).

@@ -253,32 +253,31 @@ and criteria. Inside the range is no pass until the owner confirms the display.
 
 ## M11 checks prepared for automatic recording
 
-Steps of [`m11-pump-first-dose`](../wiring/m11-pump-first-dose.json) and
-[`power-tps63070-logic`](../wiring/archive/power-tps63070-logic.json). Each is one
-series with the walkthrough step; open the step in Bench Wiring and use
-"Record a series", or use `bench-dmm record` with the arguments below.
-Contacts are the ones the person confirms at the bench.
+Use the stable step IDs in [the M11 procedure](../wiring/m11-pump-first-dose.json).
+The owner confirms power, probe locations and mode before touching the probes.
+The agent records the USB series against the pinned revision, run and step,
+one pair and condition at a time. Never infer probe placement from a frame.
 
-| Check | Step | Meter | Power | Criterion | `record` arguments |
-| --- | --- | --- | --- | --- | --- |
-| GlobTek output, polarity | m11-pump-first-dose:7 (B1) | V DC | on, no load | 5-6 V including uncertainty, positive sign | `--label b1-globtek --criterion "5-6 V including uncertainty, positive"` |
-| LS03 float, both positions | m11-pump-first-dose:2 (B2) | Ω | bench on, float wires connected to nothing (`probed: unpowered`) | down OL, up near zero; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
-| SEN0454 relay, no supply | m11-pump-first-dose:3 (B3a) | Ω | bench on, detector unpowered (`probed: unpowered`) | blue-green open and both isolated from both supply wires as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned) | `--label b3a-sen0454-<pair>` |
-| SEN0454 relay wires, 12 V on | m11-pump-first-dose:5 (B3b) | V DC | on | magnitude below 0.1 V from blue and green to black and across blue-green, dry and wet | `--label b3b-sen0454-volts --criterion "magnitude below 0.1 V"` |
-| SEN0454 dry and wet | m11-pump-first-dose:6 (B3c) | V DC | standalone AA and 10 kΩ, no ESP | below 0.1 V only when powered and dry, cell voltage wet and without detector supply | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
-| DFR0457 off-state | m11-pump-first-dose:9 (B5) | V DC | on, control open | below 0.2 V | `--label b5-dfr0457-vout --criterion "VOUT < 0.2 V"` |
-| Back-feed through D | m11-pump-first-dose:15 (C2), then 16 (C2b) | V DC | switch off, GlobTek disconnected then connected | magnitude below 0.5 V including scope peaks | `--label c2-dfr0523-plus`, then `--label c2b-dfr0523-plus` |
-| TPS63070 output, no load | power-tps63070-logic:1 (T1) | V DC | on, no load | 4.9-5.1 V | `--label t1-tps63070 --criterion "4.9 V to 5.1 V"` |
+| Step ID | Check | P 4390 | Expected result |
+| --- | --- | --- | --- |
+| `b2-b3a` | LS03, then loose SEN0454 | Ω only after confirming 0 V and isolation | Float down OL, up near zero. Blue-green OL and each isolated from both supply wires |
+| `b3b` | Seeed alone, then relay dry and wet | DC V | Positive near 12 V within 7-18 V. Blue and green to black and their difference below 0.1 V in magnitude for each state |
+| `b3c` | AA through 10 kΩ, no ESP | DC V | Cell voltage wet and without 12 V, below 0.1 V only powered and dry |
+| `b1` | GlobTek unloaded | DC V | Centre positive, 5-6 V including uncertainty |
+| `b5` | DFR0457 control and output open | DC V | VIN as in B1, VOUT below 0.2 V |
 
-For B2 and B3a the board remains on USB, hence the warning about power
-elsewhere. Confirm both the loose contacts and zero voltage before selecting
-Ω. Use `probed: unpowered` only for those isolated tests. For B3s (step 4)
-verify the unloaded Seeed polarity and voltage before connecting SEN0454.
-Use DC V throughout B3b and B3c, including loss of 12 V with the cell still
-attached. Save one series per pair and condition. Remove the cell and test
-resistor before B4. Never test resistance on an energized circuit.
+For `b2-b3a` the isolated circuit is off. The separate ESP can stay on USB.
+Report the actual bench supply and `probed: unpowered` for the loose contacts.
+For `b3c` keep DC V even after removing 12 V. Remove the cell and test
+resistor before connecting either contact to the board.
 
-The DFR0457 steps C3 and D2 (EN reset) are scope checks, not meter checks.
+Use the DHO814 USB capture for `c2` and `dry`. Check the driver rail with
+GlobTek absent and present, including peaks below 0.5 V with the switch
+off. Capture D, reset, GPIO4 and driver power together during EN. No second
+meter reading is needed for the same rail.
+
+The separate [TPS63070 procedure](../wiring/archive/power-tps63070-logic.json)
+uses DC V on the unloaded output in T1, expected 4.9-5.1 V.
 
 ## Verification checklist (2026-12-25)
 
