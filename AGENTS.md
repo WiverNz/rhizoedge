@@ -401,7 +401,9 @@ Component needs a link in `docs/wiring/links/nodes.json`
 
 The library is the source. `docs/wiring/<slug>.json` holds a tracked v2 copy of
 each bench state and procedure in use, named by the document's short name, so the
-architecture can be handed over at any time. Keep both in step with
+architecture can be handed over at any time. `docs/wiring/links/documents.json`
+records which copy is which document (ID, bench, last matched revision); names
+identify nothing. Keep both in step with
 `scripts/wiring/sync-document.py` ([details](docs/bench-library.md#tracked-copies)):
 `check` after every library change, `pull` after an edit in Bench Wiring, `push`
 (or `push --watch` while authoring) after an edit of the file. Never edit the

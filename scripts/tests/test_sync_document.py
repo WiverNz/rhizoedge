@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Push, pull and check a docs/wiring copy against a stand-in Bench Wiring."""
+"""Push, pull and check docs/wiring copies against a stand-in Bench Wiring."""
 import json
 import tempfile
 import threading
@@ -16,8 +16,9 @@ class Library:
     """Just the routes the tool uses, with the same version rule as Bench Wiring."""
 
     def __init__(self):
+        self.installation = "inst-1"
         self.revisions = {"r1": {"version": 2, "kind": "state", "title": "A"}}
-        self.documents = {"d1": {"id": "d1", "slug": "bench-a", "head": "r1", "version": 1}}
+        self.documents = {"d1": {"id": "d1", "slug": "a", "bench": "b1", "head": "r1", "version": 1}}
         self.saves = []
 
     def save(self, doc, content):
@@ -45,13 +46,14 @@ def serve(lib):
             return json.loads(self.rfile.read(int(self.headers["Content-Length"])))
 
         def do_GET(self):
-            path = self.path[5:]
-            if path == "documents":
-                return self.reply(200, list(lib.documents.values()))
-            if path == "benches":
+            parts = self.path[5:].split("/")
+            if parts == ["info"]:
+                return self.reply(200, {"installation": lib.installation})
+            if parts == ["benches"]:
                 return self.reply(200, [{"id": "b1", "slug": "3k5v"}])
-            rid = path.split("/")[1]
-            self.reply(200, {"id": rid, "content": lib.revisions[rid]})
+            if parts[0] == "documents":
+                return self.reply(200, lib.documents[parts[1]])
+            self.reply(200, {"id": parts[1], "content": lib.revisions[parts[1]]})
 
         def do_POST(self):
             body = self.body()
@@ -59,7 +61,7 @@ def serve(lib):
                 if body["diagram"].get("bad"):
                     return self.reply(422, {"error": {"message": "invalid"}})
                 return self.reply(200, {"electrical": {"steps": []}, "layout": {"warnings": []}})
-            doc = {"id": "d2", "slug": body["slug"], "head": None, "version": 0}
+            doc = {"id": "d2", "slug": body.get("slug"), "bench": body["bench"], "head": None, "version": 0}
             lib.documents["d2"] = doc
             self.reply(200, lib.save(doc, body["content"]))
 
@@ -78,64 +80,96 @@ class SyncTests(unittest.TestCase):
     def setUp(self):
         self.lib = Library()
         self.server = serve(self.lib)
+        self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         url = f"http://127.0.0.1:{self.server.server_port}"
-        for p in (patch.object(sync, "URL", url), patch.object(sync, "STATE", self.dir / "state")):
+        for p in (patch.object(sync, "URL", url), patch.object(sync, "COPIES", self.dir),
+                  patch.object(sync, "INDEX", self.dir / "links" / "documents.json")):
             p.start()
             self.addCleanup(p.stop)
-        self.file = self.dir / "bench-a.json"
+        self.file = self.dir / "state.json"
 
-    def run_tool(self, *args):
-        return sync.main([*args, str(self.file)])
+    def tool(self, *args, file=None):
+        return sync.main([*args, str(file or self.file)])
 
-    def edit(self, title):
-        self.file.write_bytes(sync.encode({"version": 2, "kind": "state", "title": title}))
+    def edit(self, title, file=None):
+        (file or self.file).write_bytes(sync.encode({"version": 2, "kind": "state", "title": title}))
 
-    def test_pull_then_push_one_revision_and_unchanged_twice(self):
-        self.assertEqual(self.run_tool("pull"), 0)
-        self.assertEqual(json.loads(self.file.read_bytes())["title"], "A")
-        self.assertEqual(self.run_tool("push"), 0)
+    def index(self):
+        return json.loads((self.dir / "links" / "documents.json").read_bytes())
+
+    def track(self):
+        self.assertEqual(self.tool("pull", "--document", "d1"), 0)
+
+    def test_tracking_records_document_and_revision_not_the_name(self):
+        self.track()
+        self.assertEqual(self.index(), {"installation": "inst-1", "documents": {
+            "state.json": {"document": "d1", "bench": "b1", "slug": "a", "revision": "r1"}}})
+        self.assertEqual(sync.main(["check"]), 0)
+
+    def test_push_saves_once_and_records_the_new_revision(self):
+        self.track()
+        self.assertEqual(self.tool("push"), 0)
         self.assertEqual(self.lib.saves, [])
         self.edit("B")
-        self.assertEqual(self.run_tool("push"), 0)
-        self.assertEqual(self.run_tool("push"), 0)
+        self.assertEqual(self.tool("push"), 0)
+        self.assertEqual(self.tool("push"), 0)
         self.assertEqual(self.lib.saves, ["r2"])
-        self.assertEqual(self.lib.revisions["r2"]["title"], "B")
-        self.assertEqual(self.run_tool("check"), 0)
+        self.assertEqual(self.index()["documents"]["state.json"]["revision"], "r2")
+
+    def test_a_file_with_the_same_name_elsewhere_or_untracked_changes_nothing(self):
+        self.track()
+        other = self.dir / "copy"
+        other.mkdir()
+        self.edit("Intruder", other / "state.json")
+        self.assertEqual(self.tool("push", file=other / "state.json"), 1)
+        self.edit("Intruder", self.dir / "a.json")
+        self.assertEqual(self.tool("push", file=self.dir / "a.json"), 1)
+        self.assertEqual(self.lib.saves, [])
+        self.assertEqual(sync.main(["check"]), sync.DIFFERENT)
+
+    def test_one_document_cannot_be_tracked_twice(self):
+        self.track()
+        self.edit("A", self.dir / "twin.json")
+        self.assertEqual(sync.main(["pull", "--document", "d1", str(self.dir / "twin.json")]), 1)
+        self.assertNotIn("twin.json", self.index()["documents"])
 
     def test_saved_in_bench_wiring_meanwhile_is_a_conflict(self):
-        self.run_tool("pull")
+        self.track()
         self.lib.save(self.lib.documents["d1"], {"version": 2, "kind": "state", "title": "UI"})
         self.edit("B")
-        self.assertEqual(self.run_tool("push"), sync.CONFLICT)
+        self.assertEqual(self.tool("push"), sync.CONFLICT)
         self.assertEqual(self.lib.revisions[self.lib.documents["d1"]["head"]]["title"], "UI")
-        self.assertEqual(self.run_tool("pull"), sync.CONFLICT)
-        self.assertEqual(self.run_tool("pull", "--overwrite"), 0)
+        self.assertEqual(self.tool("pull"), sync.CONFLICT)
+        self.assertEqual(self.tool("pull", "--overwrite"), 0)
         self.assertEqual(json.loads(self.file.read_bytes())["title"], "UI")
 
-    def test_without_a_known_revision_a_different_file_is_not_sent(self):
+    def test_another_installation_is_refused(self):
+        self.track()
+        self.lib.installation = "inst-2"
         self.edit("B")
-        self.assertEqual(self.run_tool("push"), sync.CONFLICT)
+        self.assertEqual(self.tool("push"), 1)
+        self.assertEqual(sync.main(["check"]), 1)
         self.assertEqual(self.lib.saves, [])
-        self.assertEqual(self.run_tool("check"), sync.DIFFERENT)
 
-    def test_invalid_content_and_unknown_names_change_nothing(self):
+    def test_invalid_content_is_not_sent(self):
+        self.track()
         self.file.write_bytes(sync.encode({"version": 2, "bad": True}))
-        self.assertEqual(self.run_tool("push"), 1)
+        self.assertEqual(self.tool("push"), 1)
         self.file.write_bytes(sync.encode({"version": 1}))
-        self.assertEqual(self.run_tool("push"), 1)
-        self.edit("B")
-        self.assertEqual(sync.main(["push", "--slug", "other", str(self.file)]), 1)
+        self.assertEqual(self.tool("push"), 1)
         self.assertEqual(self.lib.saves, [])
 
-    def test_create_binds_the_named_bench(self):
-        self.edit("New")
-        self.assertEqual(sync.main(["push", "--create", "--slug", "new", str(self.file)]), 0)
-        self.assertEqual(self.lib.documents["d2"]["slug"], "new")
-        self.assertEqual(sync.main(["check", "--slug", "new", str(self.file)]), 0)
+    def test_create_binds_the_named_bench_and_tracks_the_copy(self):
+        new = self.dir / "new.json"
+        self.edit("New", new)
+        self.assertEqual(sync.main(["push", "--create", "--slug", "new", str(new)]), 0)
+        self.assertEqual(self.lib.documents["d2"]["bench"], "b1")
+        self.assertEqual(self.index()["documents"]["new.json"]["document"], "d2")
+        self.assertEqual(sync.main(["check", str(new)]), 0)
 
 
 if __name__ == "__main__":
