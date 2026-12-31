@@ -345,7 +345,7 @@ pub fn WiringGuide(id: String, ctx: Ctx) -> impl IntoView {
         let g = live.data.get()?;
         let base = g["walkthrough_base"]
             .as_str()
-            .unwrap_or("http://localhost:8765/diagrams/")
+            .unwrap_or("http://localhost:8765/documents/")
             .to_owned();
         let steps = g["steps"].as_array().cloned().unwrap_or_default();
         let extra = g["extra_parts"].as_array().cloned().unwrap_or_default();

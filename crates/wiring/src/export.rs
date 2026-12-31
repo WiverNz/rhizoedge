@@ -79,7 +79,7 @@ struct Net {
 
 /// The wiring of a Node.
 ///
-/// `drawing` is a stored diagram, `plan` the answer of `/api/solder-plan` for it,
+/// `drawing` is a stored diagram, `plan` the answer of `/api/connectivity` for it,
 /// and `catalog` the answers of `/api/catalog/components/{type}?pins=all`.
 ///
 /// # Errors
@@ -133,7 +133,7 @@ pub fn export(
     }
     for part in std::iter::once(&link.node).chain(link.components.values()) {
         if !parts.contains_key(part) {
-            return Err(format!("{} has no part {part}", link.diagram));
+            return Err(format!("{} has no part {part}", link.bench));
         }
     }
 
@@ -242,7 +242,7 @@ pub fn export(
         part.column = columns.get(id).copied();
     }
     Ok(Wiring {
-        diagram: link.diagram.clone(),
+        diagram: link.bench.clone(),
         revision: revision.to_owned(),
         drawn_at: text(&drawing["updatedAt"]),
         node: link.node.clone(),
@@ -323,7 +323,7 @@ mod tests {
             .collect();
         let plan = json!({"devices": kept, "requiredNets": pairs});
         let link = Link {
-            diagram: "bench".into(),
+            bench: "bench".into(),
             node: "m".into(),
             components: components
                 .iter()

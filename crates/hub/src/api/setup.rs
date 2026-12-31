@@ -687,7 +687,7 @@ pub async fn wiring(
             .collect::<Vec<_>>(),
         "warnings": warnings,
         "drawing": drawing.map(|(revision, at)| json!({"revision": revision, "synced_at": timestamp(at)})),
-        "walkthrough_base": "http://localhost:8765/diagrams/",
+        "walkthrough_base": "http://localhost:8765/documents/",
     });
     let mut response = Json(guide).into_response();
     if q.download.as_deref() == Some("1") {

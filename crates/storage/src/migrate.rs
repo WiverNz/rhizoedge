@@ -149,6 +149,7 @@ mod tests {
                 "annotation_revisions",
                 "annotations",
                 "audit_log",
+                "bench_cursors",
                 "camera_captures",
                 "camera_plants",
                 "cameras",

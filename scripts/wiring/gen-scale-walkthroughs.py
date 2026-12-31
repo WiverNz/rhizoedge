@@ -1,29 +1,22 @@
 #!/usr/bin/env python3
-"""Writes the permanent M16 scale walkthroughs into docs/wiring/archive/.
+"""Writes the permanent M16 scale walkthroughs into an explicit output directory.
 
 One shared set of steps, filled in per combination (measuring module, load
 cell, terminal names, masses), so the instructions are written once:
 
-    python scripts/wiring/gen-scale-walkthroughs.py [--check]
+    python scripts/wiring/gen-scale-walkthroughs.py --out EXPORT_DIRECTORY [--check]
 
---check compares with the files on disk and changes nothing. Each written
-file gets a fresh updatedAt; an unchanged one keeps its own.
+--check compares with the files on disk and changes nothing. Identical input produces identical bytes.
 
 Facts come from the vendor pages and libraries named in
 docs/reports/M16-scales.md. Every connection is unverified: no part of this
 is on the bench.
 """
 
-import datetime
 import json
-import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-# Archived 2026-12-27 at the owner's request: Bench Wiring lists only
-# docs/wiring/, so these stay out of its list until one is in use again.
-OUT = ROOT / "docs" / "wiring" / "archive"
-CREATED = "2026-12-27T00:00:00.000Z"
+from document import emit
 
 
 def t(en, ru):
@@ -236,8 +229,8 @@ def walkthrough(c):
         warnings.append(t("The kit has no documented power-down: it stays on. Power it from 3.3 V only: its I2C pull-ups go to VCC, so 5 V would reach the ESP32-C3 pins.",
                           "Отключение питания комплекта не документировано: он всегда включён. Питайте его только от 3,3 В: подтяжки I2C комплекта идут к VCC, и при 5 В это напряжение попадёт на выводы ESP32-C3."))
     return {
-        "version": 1,
-        "kind": "walkthrough",
+        "version": 2,
+        "kind": "procedure",
         "title": t(f"M16 · Scale {module} + {c['cell']}: connect and calibrate",
                    f"M16 · Весы {module} + {c['cell']}: подключение и калибровка"),
         "verification": t("Proposed · not wired, not measured. These parts are not in the inventory yet.",
@@ -250,33 +243,9 @@ def walkthrough(c):
         "steps": steps(c),
         "warnings": warnings,
         "requiredNets": [],
-        "derivedFrom": "/diagrams/current-bench-state",
         "reviewRequired": True,
-        "createdAt": CREATED,
     }
 
 
-def main():
-    check = "--check" in sys.argv[1:]
-    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-    stale = []
-    for c in COMBOS:
-        path = OUT / f"{c['slug']}.json"
-        body = walkthrough(c)
-        old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-        same = old is not None and {k: v for k, v in old.items() if k != "updatedAt"} == body
-        if same:
-            continue
-        stale.append(path.name)
-        if not check:
-            body["updatedAt"] = now
-            path.write_bytes((json.dumps(body, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-    if check and stale:
-        print("out of date:", ", ".join(stale))
-        return 1
-    print(("checked" if check else "written") + f": {len(COMBOS)} walkthroughs, {len(stale)} changed")
-    return 0
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    emit(((c["slug"], walkthrough(c)) for c in COMBOS), sys.argv[1:])

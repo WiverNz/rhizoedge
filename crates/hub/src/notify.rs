@@ -1045,7 +1045,7 @@ mod tests {
     async fn bench_entries_parking_time_quality_and_cursor() {
         let a = TestApi::start().await;
         let pool = a.db.pool();
-        let entry = |event: &str, at: &str, step: Option<u32>| json!({"event":event,"walkthrough":"pump-check","revision":"r2","at":at,"step":step});
+        let entry = |event: &str, at: &str, step: Option<u32>| json!({"installation":"library","event_id":event,"event":event,"walkthrough":"pump-check","revision":"r2","at":at,"step":step});
         let a = &a;
         let post = |body: Value| async move {
             a.json("POST", "/api/v1/hardware/bench-history", body).await
@@ -1131,9 +1131,18 @@ mod tests {
             )
             .await;
         assert!(refused.0.is_client_error(), "{}", refused.0);
+        for cursor in [8, 8, 6] {
+            let response = a
+                .json(
+                    "POST",
+                    "/api/v1/hardware/bench-cursor",
+                    json!({"installation":"test","cursor":cursor}),
+                )
+                .await;
+            assert!(response.0.is_success(), "{response:?}");
+        }
         let cursor = a.get("/api/v1/hardware/bench-history").await.1;
-        assert_eq!(cursor["revisions"]["pump-check"], "r2");
-        assert_eq!(cursor["marked"], json!([["pump-check", 2]]));
+        assert_eq!(cursor["test"], 8);
         // Bench facts never open a problem or a notification.
         pass(pool, base().timestamp_millis(), true).await.unwrap();
         assert_eq!(

@@ -143,7 +143,7 @@ cargo build -p bench-dmm
 ./target/debug/bench-dmm watch --seconds 60 # decoded readings as they change
 ./target/debug/bench-dmm raw --seconds 30   # changed raw frames
 ./target/debug/bench-dmm record --seconds 10 --label b1-globtek \
-  --from "jack5:center" --to "jack5:sleeve" --criterion "5-6 V including uncertainty" --step m11-pump-first-dose:7
+  --from "jack5:center" --to "jack5:sleeve" --criterion "5-6 V including uncertainty" --step RUN_ID:STEP_ID
 ./target/debug/bench-dmm report local/evidence/p4390/<UTC>-b1-globtek
 ./target/debug/bench-dmm bridge             # feed Bench Wiring, reconnects by itself
 ```
@@ -188,10 +188,10 @@ Served by Bench Wiring on `http://localhost:8765` while `bench-dmm bridge` runs:
 | `GET /api/instruments` | Instruments behind one interface: P 4390 (`live`, with bridge state), DHO814 (`import` of capture folders) |
 | `GET /api/instruments/p4390/current` | `state` live/stale/disconnected, `reading`, `lastReading`, `qualifiers`, `usable`, `unpoweredOnly`, `bridge` {running, pid, version} |
 | `GET /api/instruments/p4390/history?seconds=60` | Frames of the last minute (up to 10) |
-| `POST /api/instruments/p4390/series` | Start a series: `label`, `source {kind,id,revision}`, `step`, `from`, `to`, `power` (bench), `probed` (voltage at the probed contacts: `unpowered`, `powered`, `unknown`), `criterion`, `note` |
+| `POST /api/instruments/p4390/series` | Start a series: `label`, `source {revision,run,step}` with stable IDs, `from`, `to`, `power` (bench), `probed` (voltage at the probed contacts: `unpowered`, `powered`, `unknown`), `criterion`, `note` |
 | `POST /api/instruments/p4390/series/{id}/stop` | Stop it; returns min/max/avg, counts and problems |
 | `GET /api/instruments/p4390/series/{id}` | JSON with all frames; `?format=csv` for CSV |
-| `POST /api/instruments/p4390/series/{id}/measurement` | Save the starting revision and step once per series (409 after). Progress marks alone do not block saving. On 412 re-read the walkthrough and reconcile the change. |
+| `POST /api/instruments/p4390/series/{id}/measurement` | Save once with Idempotency-Key. The run pins the original procedure revision. Keep the same key on retry. |
 
 A saved series carries a value (the average) or the state `overload` only when
 it is clean: status `complete`, one function, no invalid frame, no

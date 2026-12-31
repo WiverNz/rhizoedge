@@ -19,8 +19,8 @@ pub type Texts = BTreeMap<String, String>;
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Link {
-    /// Name of the drawing.
-    pub diagram: String,
+    /// Stable physical bench ID.
+    pub bench: String,
     /// The drawn part that is the board of the Node.
     pub node: String,
     /// The drawn part of each Component.

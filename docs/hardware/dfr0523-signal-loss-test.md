@@ -3,8 +3,8 @@
 **Status:** prepared 2026-12-22, not run. The owner prefers **variant A, with the motor and without
 water**, so nothing is unsoldered. Gate for the first water in
 [M11-001](../issues/M11/001-implement-pump-driver-adapter.md). Wiring and steps:
-`docs/wiring/archive/m11-dfr0523-signal-loss.json`, in Bench Wiring under
-`/diagrams/m11-dfr0523-signal-loss`.
+`docs/wiring/archive/m11-dfr0523-signal-loss.json`, available after import in the Bench Wiring archive.
+Resolve the document ID via the [library manifest](../bench-library.md).
 
 > **2026-12-24:** the switched supply of [ADR-032](../adr/032-pump-supply-switch-and-usb-c-pd-power.md)
 > §1 (M11-019) contains the reset case: outside a dose the driver has no supply. The series

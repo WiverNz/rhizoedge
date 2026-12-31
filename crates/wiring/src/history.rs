@@ -7,9 +7,19 @@ use serde_json::Value;
 #[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub struct Entry {
+    /// Originating library installation.
+    pub installation: String,
+    /// Unique source event.
+    pub event_id: String,
+    /// Execution of the pinned procedure.
+    pub run: Option<String>,
+    /// Stable step identity within the revision.
+    pub step_id: Option<String>,
+    /// Stable action identity within the step.
+    pub action_id: Option<String>,
     /// Bench activity code.
     pub event: String,
-    /// Permanent diagram slug.
+    /// Library document ID.
     pub walkthrough: String,
     /// Upstream content revision.
     pub revision: String,
@@ -58,6 +68,11 @@ impl Entry {
                 | "stopped"
                 | "problem"
         ) && token(&self.walkthrough)
+            && token(&self.installation)
+            && token(&self.event_id)
+            && self.run.as_ref().is_none_or(token)
+            && self.step_id.as_ref().is_none_or(token)
+            && self.action_id.as_ref().is_none_or(token)
             && token(&self.revision)
             && self.component.as_ref().is_none_or(token)
             && self.measurement.as_ref().is_none_or(token)
@@ -80,30 +95,21 @@ impl Entry {
     }
     /// Stable identity across retries and bridge restarts.
     pub fn key(&self) -> String {
-        // A wire's confirmation is one fact, not one per later edit of the
-        // bench state: every save gives the whole diagram a new revision.
-        let part = if matches!(self.event.as_str(), "started" | "verified" | "connected") {
-            "first"
-        } else {
-            self.measurement.as_deref().unwrap_or(&self.revision)
-        };
         format!(
-            "bench:{}:{}:{}:{}:{}:{}",
-            self.walkthrough,
-            part,
-            self.step.unwrap_or_default(),
-            self.action.unwrap_or_default(),
-            self.component.as_deref().unwrap_or_default(),
-            self.event
+            "bench:{}:{}:{}:{}",
+            self.installation,
+            self.event_id,
+            self.event,
+            self.component.as_deref().unwrap_or_default()
         )
     }
 }
 
 /// Convert a saved measurement into a summary and separate outcome facts.
 /// Mapping is explicit per diagram revision and step, never a parsed note.
-pub fn measurement(m: &Value, mapping: &Value) -> Vec<Entry> {
+pub fn measurement(m: &Value, mapping: &Value, context: &Entry) -> Vec<Entry> {
     let source = &m["source"];
-    if source["kind"] != "diagram" || m["id"].as_str().is_none() {
+    if source["document"].as_str().is_none() || m["id"].as_str().is_none() {
         return vec![];
     }
     let series = &m["series"];
@@ -118,8 +124,13 @@ pub fn measurement(m: &Value, mapping: &Value) -> Vec<Entry> {
         None
     };
     let mut entry = Entry {
+        installation: context.installation.clone(),
+        event_id: context.event_id.clone(),
+        run: context.run.clone(),
+        step_id: string(&source["step"]),
+        action_id: string(&source["action"]),
         event: "measurement".into(),
-        walkthrough: string(&source["id"]).unwrap_or_default(),
+        walkthrough: string(&source["document"]).unwrap_or_default(),
         revision: string(&source["revision"]).unwrap_or_default(),
         step: serde_json::from_value(m["step"]["index"].clone()).ok(),
         component: string(&mapping["component"]),
@@ -188,9 +199,14 @@ mod tests {
     use serde_json::json;
     #[test]
     fn instrument_evidence_is_not_owner_confirmation() {
-        let mut m = json!({"id":"abc","source":{"kind":"diagram","id":"walk","revision":"123"},"step":{"index":2},"origin":"instrument","unit":"V","value":5.2,"series":{"startedAt":"2026-01-01T10:00:00Z","frames":["private"],"status":"complete","stats":{"function":"DCV","evidenceOk":true}}});
+        let mut m = json!({"id":"abc","source":{"document":"walk","revision":"123"},"step":{"index":2},"origin":"instrument","unit":"V","value":5.2,"series":{"startedAt":"2026-01-01T10:00:00Z","frames":["private"],"status":"complete","stats":{"function":"DCV","evidenceOk":true}}});
         let map = json!({"range":[4.9,5.1],"component":"rail","unit":"V"});
-        let facts = measurement(&m, &map);
+        let context = Entry {
+            installation: "library".into(),
+            event_id: "event".into(),
+            ..Entry::default()
+        };
+        let facts = measurement(&m, &map, &context);
         assert_eq!(
             facts.iter().map(|e| e.event.as_str()).collect::<Vec<_>>(),
             ["measuring", "measurement", "outside"]
@@ -199,27 +215,25 @@ mod tests {
         assert!(!serde_json::to_string(&facts).unwrap().contains("private"));
         m["series"]["stats"]["evidenceOk"] = json!(false);
         assert!(
-            measurement(&m, &map)
+            measurement(&m, &map, &context)
                 .iter()
                 .all(|e| e.value.is_none() && e.event != "outside")
         );
     }
 
     #[test]
-    fn wire_confirmation_survives_new_revisions() {
-        let wire = |revision: &str| Entry {
+    fn replay_uses_installation_and_event_identity() {
+        let wire = |event: &str| Entry {
             event: "verified".into(),
-            walkthrough: "current-bench-state".into(),
-            revision: revision.into(),
+            installation: "library".into(),
+            event_id: event.into(),
+            walkthrough: "drawing".into(),
+            revision: "r1".into(),
             component: Some("w1".into()),
             ..Entry::default()
         };
-        assert_eq!(wire("1").key(), wire("2").key());
-        let step = |revision: &str| Entry {
-            event: "step".into(),
-            step: Some(1),
-            ..wire(revision)
-        };
-        assert_ne!(step("1").key(), step("2").key());
+        assert_eq!(wire("1").key(), wire("1").key());
+        assert_ne!(wire("1").key(), wire("2").key());
+        assert!(!wire("").valid());
     }
 }

@@ -285,7 +285,7 @@ pub fn details(answers: &BTreeMap<String, Value>, examples: Vec<Example>) -> Det
         diagrams: list(&en["wiring"]["savedDiagrams"])
             .filter_map(|d| {
                 Some(Diagram {
-                    id: maybe(&d["slug"]).filter(|s| is_id(s))?,
+                    id: maybe(&d["id"]).filter(|s| is_id(s))?,
                     title: texts(&d["title"]),
                 })
             })
@@ -334,7 +334,7 @@ mod tests {
                           {"protocol": "Modbus RTU", "defaultAddress": 1, "addressRange": [1, 254], "defaultBaud": 9600, "status": "sourced"}],
             "documents": [{"title": "Page", "url": "https://maker.example/p?a=1", "kind": "page"},
                           {"title": "Bad", "url": "javascript:alert(1)", "kind": "page"}],
-            "wiring": {"savedDiagrams": [{"slug": "bench", "title": {"en": "Bench"}}, {"slug": "../x"}]},
+            "wiring": {"savedDiagrams": [{"id": "bench", "title": {"en": "Bench"}}, {"id": "../x"}]},
         })
     }
 

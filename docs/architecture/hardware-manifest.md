@@ -199,8 +199,8 @@ flowchart LR
   drawings, and its API says which contacts are joined. Only the placement is done here,
   because the breadboard is left out.
 - **The Hub never asks Bench Wiring.** An optional program
-  ([`crates/wiring`](../../crates/wiring/src/main.rs)) looks for a saved drawing every
-  3 seconds and sends it. The Hub keeps the last one with its pictures in its database.
+  ([`crates/wiring`](../../crates/wiring/src/main.rs)) reads the revision assigned to the physical bench and sends it.
+  See the [integration and recovery guide](../bench-library.md). The Hub keeps the last one with its pictures in its database.
   Everything works with Bench Wiring and this program off.
 - **A person says which drawn part is what**, in
   [`docs/wiring/links/nodes.json`](../wiring/links/nodes.json). It is never guessed.

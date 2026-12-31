@@ -348,68 +348,49 @@ To request a wiring diagram for a configuration, draw it as a walkthrough from
 those three sources as described below. If Bench Wiring is not running, say
 so and continue with the docs; do not invent catalog types.
 
-1. Before proposing any physical connection, disconnection, rewiring or
-   measurement, Claude Code and Codex must first retrieve the canonical bench
-   state with `GET /api/state/current`. Never infer the starting wiring from a
-   previous walkthrough. If Bench Wiring is unavailable, briefly explain why
-   and use a saved state only if its source and freshness are known. If the
-   state is empty, incomplete, stale or unknown, ask for the missing wiring
-   details before giving instructions that depend on them.
-2. Use that state as the starting layout. Preserve devices, connections and
-   physical placement except where the task explicitly requires changes.
-   Create or update the separate walkthrough in `docs/wiring/<slug>.json`,
-   publish it and provide a direct browser link. Consult the Bench Wiring
-   README, schema and catalog. Use verified pinouts and include applicable
-   instrument connections, settings, power state and safety warnings.
-3. Distinguish physically verified connections from proposed or unverified
-   ones. Neither a diagram nor a successful software test establishes
-   physical verification.
-4. After the user confirms completion, offer to record the final configuration.
-   Completion alone does not authorize an update. Re-read the state, reconcile
-   the actual changes with the user and obtain explicit approval to replace it.
-   Save the previous JSON in a timestamped local backup outside tracked files
-   and report its restore location. Send the complete step-free replacement
-   (`kind: "current-state"`, `steps: []`) via `PUT /api/state/current` with
-   the reviewed GET's ETag in `If-Match`. On conflict, re-read and confirm
-   the revised changes before retrying.
+1. Follow the [library integration guide](docs/bench-library.md). Identify the bench
+   from the Node binding or ask the owner if ambiguous. Read
+   `GET /api/benches/{id}/current` before proposing a connection, disconnection
+   or measurement. Preserve unrelated wiring. If the record is unavailable,
+   incomplete or stale, resolve the uncertainty before giving instructions.
+2. Use a separate v2 procedure with English and Russian text. Read the catalog,
+   pinouts, limits and schema. Include the power state, instrument connections,
+   settings, safety warnings and stop conditions. Use the reviewed bench and
+   baseline revision with `POST /api/proposals`. Report the browser URL and
+   open questions. Use Idempotency-Key for commands and the reviewed resource
+   ETag in If-Match for updates. Preserve translations and item IDs.
+3. Distinguish proposed and physically verified wiring. A diagram or test
+   cannot establish physical verification.
+4. Only after explicit owner approval and confirmation of physical wiring,
+   back up the prior record outside tracked files and report its location.
+   Compare the exact published whole state and assign its revision through
+   `PUT /api/benches/{id}/current` with confirmed and approved set to true.
+   On conflict re-read, compare and ask the owner to confirm the revised change.
 
 ### Running a walkthrough with the owner
 
-The owner does the physical actions; the agent reads the instruments, records
-and marks. The owner never has to type "done" or a value the meter already sent.
-
-1. Keep only the walkthroughs in use in `docs/wiring/` (Bench Wiring lists that
-   folder). Move finished or unused ones to `docs/wiring/archive/`, which it
-   does not list, and fix their links. Delete temporary previews only when the
-   owner asks.
-2. Before a step that touches hardware, re-read `GET /api/state/current` and the
-   walkthrough (`GET /api/files/<slug>`, note its `revision`). Ask the owner to
-   confirm the preconditions of the step (power, what is connected, meter mode,
-   which lead goes where) in one message before they pick up the probes.
-3. Give one physical action. Start a P 4390 series bound to the walkthrough
-   (`POST /api/instruments/p4390/series` with `source {kind, id, revision}`,
-   `step`, the contacts the owner confirmed in `from`/`to`, `power` of the bench
-   and `probed` for the voltage at the probed contacts); the bridge must run
-   (`python scripts/bench/bench-dmm.py status`). Start it on a stable reading, not
-   on the first changed frame: frames while the selector moves are transients.
-4. Run `python scripts/bench/bench-wait.py <slug> --step N [--action M]` in the
-   background. The owner finishes the action and presses Space or "Done"; the
-   command ends and prints the mark as JSON (exit 0; 3 on timeout). It uses
-   Bench Wiring's long-poll `.../progress/wait` and skips marks set by agents.
-5. Stop the series, save it (`POST .../series/{id}/measurement`) and compare its
-   frames with the step's criterion and with what the owner reports from the
-   display. Bench Wiring keeps a copy of the revision a series started on, so
-   a save still succeeds after marks only; any other change of the file gives
-   412. A series with OL, mixed functions, HOLD/REL or the release of the
-   probes is saved without a value; that is expected, not an error.
-6. Marks: mark a step yourself through `POST /api/files/<slug>/progress` only
-   after the owner reported it or an instrument showed it, never a step or
-   action with `completableBy: "person"` (physical connections, flashing, pump
-   runs, scope checks). On meter steps the text tells the owner that Claude
-   records the series, so they do not press "Record a series" in the panel.
-7. A wrong record (wrong step, transient data) is deleted only with the owner's
-   yes; then repeat the step. Report each result with the raw frames that
-   decide it; never call a recorded series a pass.
+1. Start a run for a procedure revision and bench, or resume an existing run.
+   Archive unused documents in the library. Keep previous results intact.
+2. Before touching hardware, re-read the bench record and `GET /api/runs/{id}`.
+   Read the pinned revision and compare the baseline. Stop on changes.
+   Confirm power, wiring, meter mode and lead destinations with the owner.
+3. Give one physical action at a time. Check the bridge with
+   `python scripts/bench/bench-dmm.py status`. Start a P 4390 recording on a
+   stable reading using `POST /api/instruments/p4390/series`. Include
+   `source {revision, run, step}`, confirmed contacts from and to, bench power
+   and probed voltage state. Use stable IDs.
+4. Run `python scripts/bench/bench-wait.py RUN --after CURSOR --step STEP [--action ACTION]`
+   with the cursor read before the action. It waits for the owner's mark.
+   Exit 0 means marked, 3 means timeout. Check the latest run after reconnect.
+5. Stop the series. Save via `POST /api/instruments/p4390/series/{id}/measurement`.
+   Compare frames with the criterion and the owner's observation. Report
+   transient readings, overload, mixed functions and HOLD/REL. Never invent
+   a value or treat a recording as a pass.
+6. POST marks to `/api/runs/{id}/marks` only after a report or instrument
+   observation. Leave person-only actions to the owner. Never impersonate the
+   browser. The owner performs physical connections, flashing and pump runs.
+7. For an incorrect record, explain the problem and record a new observation
+   after repeating the step. Never overwrite the original.
 
 The connection diagram of the UI follows a saved bench state by itself while
 `deploy/docker-compose.wiring.yml` runs. It only reads Bench Wiring. A new Node or

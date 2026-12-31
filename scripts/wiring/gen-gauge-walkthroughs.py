@@ -1,30 +1,23 @@
 #!/usr/bin/env python3
-"""Writes the permanent battery gauge walkthroughs into docs/wiring/archive/ (ADR-036).
+"""Writes the permanent battery gauge walkthroughs into an explicit output directory (ADR-036).
 
 Three gauge modules (DFRobot DFR0563, SparkFun Battery Babysitter, DFRobot
 DFR0528 UPS HAT) on three boards (ESP32-C3-DevKitM-1, FireBeetle 2 ESP32-C6,
 Raspberry Pi Pico 2 W), with the planned LaskaKit 6060100 cell:
 
-    python scripts/wiring/gen-gauge-walkthroughs.py [--check]
+    python scripts/wiring/gen-gauge-walkthroughs.py --out EXPORT_DIRECTORY [--check]
 
---check compares with the files on disk and changes nothing. Each written
-file gets a fresh updatedAt; an unchanged one keeps its own.
+--check compares with the files on disk and changes nothing. Identical input produces identical bytes.
 
 Pins: the board tables in crates/board-resources and the Bench Wiring part
 pins. Module facts: docs/hardware/battery-gauges.md. Nothing here is wired or
 measured; every connection is unverified.
 """
 
-import datetime
 import json
-import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-# Archived 2026-12-27 at the owner's request: Bench Wiring lists only
-# docs/wiring/, so these stay out of its list until one is in use again.
-OUT = ROOT / "docs" / "wiring" / "archive"
-CREATED = "2026-12-27T00:00:00.000Z"
+from document import emit
 
 
 def t(en, ru):
@@ -301,8 +294,8 @@ def walkthrough(m, b):
         warnings.append(t("The DFR0563 does not charge: charge the cell with a LiPo charger (on the FireBeetle, its own).",
                           "DFR0563 не заряжает: заряжайте ячейку зарядником LiPo (на FireBeetle её собственным)."))
     return {
-        "version": 1,
-        "kind": "walkthrough",
+        "version": 2,
+        "kind": "procedure",
         "title": t(f"Power · {mod_name} on {board['name']} with a 1S LiPo",
                    f"Питание · {mod_name} на {board['name']} с LiPo 1S"),
         "verification": t("Proposed · not wired, not measured. The gauge modules and the cell are not in the inventory yet.",
@@ -315,35 +308,10 @@ def walkthrough(m, b):
         "steps": steps(m, b),
         "warnings": warnings,
         "requiredNets": [],
-        "derivedFrom": "/diagrams/current-bench-state",
         "reviewRequired": True,
-        "createdAt": CREATED,
     }
 
 
-def main():
-    check = "--check" in sys.argv[1:]
-    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-    stale = []
-    for m in MODULES:
-        for b in BOARDS:
-            if (m, b) in UNSUPPORTED:
-                continue
-            slug = f"gauge-{MODULES[m]['slug']}-{b}"
-            path = OUT / f"{slug}.json"
-            body = walkthrough(m, b)
-            old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-            if old is not None and {k: v for k, v in old.items() if k != "updatedAt"} == body:
-                continue
-            stale.append(slug)
-            if not check:
-                body["updatedAt"] = now
-                path.write_bytes((json.dumps(body, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-    if check and stale:
-        print("out of date: " + ", ".join(stale))
-        sys.exit(1)
-    print("written: " + ", ".join(stale) if stale else "up to date")
-
-
 if __name__ == "__main__":
-    main()
+    emit(((f"gauge-{MODULES[m]['slug']}-{b}", walkthrough(m, b))
+                 for m in MODULES for b in BOARDS if (m, b) not in UNSUPPORTED), sys.argv[1:])

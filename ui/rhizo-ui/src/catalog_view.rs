@@ -463,7 +463,7 @@ pub fn HardwarePage(id: String, ctx: Ctx) -> impl IntoView {
                 rows.push(("c_checks", checks.into_any()));
             }
             if let Some(w) = st["walkthrough"].as_str() {
-                let url = format!("http://localhost:8765/diagrams/{w}");
+                let url = format!("http://localhost:8765/documents/{w}");
                 rows.push((
                     "c_walkthrough",
                     view! { <a href=url target="_blank" rel="noopener">{w.to_owned()}</a> }

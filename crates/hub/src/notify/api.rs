@@ -17,6 +17,7 @@ pub(crate) fn routes() -> Router<ApiState> {
             "/api/v1/hardware/bench-history",
             get(bench_cursor).post(bench),
         )
+        .route("/api/v1/hardware/bench-cursor", post(ack_bench))
         .route("/api/v1/journal/unprocessed", get(unprocessed))
         .route(
             "/api/v1/journal/unprocessed/{id}/{action}",
@@ -491,21 +492,41 @@ async fn bench(
     )
 }
 
-/// Where the bridge stands, rebuilt from what the Hub already recorded: the
-/// latest revision per walkthrough, completed steps and handled measurements.
-/// A restarted bridge continues from here instead of sending history again.
 async fn bench_cursor(State(a): State<ApiState>) -> Response {
-    reply(async {
-        let pool = a.db.pool();
-        let revisions: Vec<(String, String)> = sqlx::query_as("SELECT substr(correlation_id,7),json_extract(data,'$.revision') FROM observer_events e WHERE source='bench' AND json_valid(data) AND json_extract(data,'$.event') NOT IN ('measurement','measuring','outside','passed','failed') AND received_at=(SELECT max(received_at) FROM observer_events f WHERE f.source='bench' AND f.correlation_id=e.correlation_id AND json_extract(f.data,'$.event') NOT IN ('measurement','measuring','outside','passed','failed')) GROUP BY correlation_id").fetch_all(pool).await?;
-        let measurements: Vec<String> = sqlx::query_scalar("SELECT DISTINCT json_extract(data,'$.measurement') FROM observer_events WHERE source='bench' AND json_valid(data) AND json_extract(data,'$.event')='measurement' AND json_extract(data,'$.measurement') IS NOT NULL").fetch_all(pool).await?;
-        let marked: Vec<(String, i64)> = sqlx::query_as("SELECT w,step FROM (SELECT substr(correlation_id,7) w,json_extract(data,'$.step') step,json_extract(data,'$.event') ev,row_number() OVER (PARTITION BY correlation_id,json_extract(data,'$.step') ORDER BY occurred_at DESC,received_at DESC) n FROM observer_events WHERE source='bench' AND json_valid(data) AND json_extract(data,'$.event') IN ('step','unmarked') AND json_extract(data,'$.action') IS NULL) WHERE n=1 AND ev='step' AND step IS NOT NULL").fetch_all(pool).await?;
-        Ok(json!({
-            "revisions": revisions.into_iter().map(|(k, v)| (k, json!(v))).collect::<serde_json::Map<_, _>>(),
-            "measurements": measurements,
-            "marked": marked,
-        }))
-    }.await)
+    reply(
+        async {
+            let rows: Vec<(String, i64)> =
+                sqlx::query_as("SELECT installation,cursor FROM bench_cursors")
+                    .fetch_all(a.db.pool())
+                    .await?;
+            Ok(json!(
+                rows.into_iter()
+                    .collect::<std::collections::BTreeMap<_, _>>()
+            ))
+        }
+        .await,
+    )
+}
+
+async fn ack_bench(
+    State(a): State<ApiState>,
+    headers: axum::http::HeaderMap,
+    Json(data): Json<Value>,
+) -> Response {
+    let Some(installation) = data["installation"]
+        .as_str()
+        .filter(|v| rhizo_wiring::is_id(v))
+    else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Some(cursor) = data["cursor"].as_i64().filter(|v| *v >= 0) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if headers.contains_key("origin") {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    reply(sqlx::query("INSERT INTO bench_cursors VALUES(?,?) ON CONFLICT(installation) DO UPDATE SET cursor=max(cursor,excluded.cursor)")
+        .bind(installation).bind(cursor).execute(a.db.pool()).await.map(|r|json!({"changed":r.rows_affected()})))
 }
 
 async fn unprocessed(State(a): State<ApiState>) -> Response {

@@ -338,7 +338,7 @@ pub fn bench_data(kind: &str) -> String {
     format!("http://localhost:8765/api/catalog/components/{kind}")
 }
 pub fn bench_drawing(id: &str) -> String {
-    format!("http://localhost:8765/diagrams/{id}")
+    format!("http://localhost:8765/documents/{id}")
 }
 
 /// `X.Y.Z[-dev.<commit>[.dirty]]` as version, commit and whether the source

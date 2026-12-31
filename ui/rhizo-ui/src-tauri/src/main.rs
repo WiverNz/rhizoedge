@@ -33,7 +33,7 @@ fn opens_outside(url: &Url) -> bool {
     }
     let path = url.path();
     let name = path
-        .strip_prefix("/diagrams/")
+        .strip_prefix("/documents/")
         .or_else(|| path.strip_prefix("/api/catalog/components/"));
     url.origin().ascii_serialization() == "http://localhost:8765"
         && url.query().is_none()
@@ -67,7 +67,7 @@ mod tests {
     #[test]
     fn only_drawings_and_documents_open_outside() {
         let check = |url: &str| opens_outside(&url.parse().unwrap());
-        assert!(check("http://localhost:8765/diagrams/current-bench-state"));
+        assert!(check("http://localhost:8765/documents/abc123"));
         assert!(check("http://localhost:8765/api/catalog/components/sen0601"));
         assert!(check("https://wiki.dfrobot.com/sen0601/?tab=a#pins"));
         for other in [
@@ -79,12 +79,12 @@ mod tests {
             "https://localhost/a",
             "https://192.168.1.1/a",
             "http://localhost:8765/",
-            "http://localhost:8765/diagrams/",
-            "http://localhost:8765/diagrams/a/b",
-            "http://localhost:8765/diagrams/a?b=c",
-            "http://localhost:8765/diagrams/a%20b",
-            "http://localhost:9000/diagrams/a",
-            "http://user@localhost:8765/diagrams/a",
+            "http://localhost:8765/documents/",
+            "http://localhost:8765/documents/a/b",
+            "http://localhost:8765/documents/a?b=c",
+            "http://localhost:8765/documents/a%20b",
+            "http://localhost:9000/documents/a",
+            "http://user@localhost:8765/documents/a",
             "file:///C:/Windows/System32/calc.exe",
         ] {
             assert!(!check(other), "{other}");

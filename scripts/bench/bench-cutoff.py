@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Records whether a power bank switches its output off under one load, with the P 4390.
 
-    python scripts/bench/bench-cutoff.py autonomous-node-2 --step 10 --load-ma 30 \
+    python scripts/bench/bench-cutoff.py RUN_ID --step STEP_ID --load-ma 30 \
         --from breakout:VBUS --to "R30:1" --timeout 300
 
 The owner sets up the load of one walkthrough step (meter in series, DC mA)
@@ -18,6 +18,7 @@ the pass or fail is the walkthrough's. The meter gives about two readings a
 second, so the delay is known to about a second and short dips are not seen.
 """
 import argparse
+import uuid
 import json
 import os
 import sys
@@ -36,7 +37,7 @@ MAX_GAP_S = 3.0    # longer without a frame is a gap: the result is not used
 def request(method, path, body=None, timeout=10):
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(URL + path, data=data, method=method,
-                                 headers={'Content-Type': 'application/json'})
+                                 headers={'Content-Type': 'application/json', 'Idempotency-Key': str(uuid.uuid4())})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         text = r.read()
         return json.loads(text) if text else None
@@ -107,8 +108,8 @@ class Detector:
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument('slug')
-    p.add_argument('--step', type=int, required=True)
+    p.add_argument('run', type=lambda value: str(uuid.UUID(value)) if '-' in value else uuid.UUID(value).hex)
+    p.add_argument('--step', required=True)
     p.add_argument('--load-ma', type=float, required=True, help='nominal load of the step')
     p.add_argument('--from', dest='src', required=True, help='contact the red lead is on')
     p.add_argument('--to', dest='dst', required=True, help='contact the black lead is on')
@@ -118,12 +119,12 @@ def main(argv=None):
         _, why = milliamps(request('GET', '/api/instruments/p4390/current'))
         if why:
             raise RuntimeError(why + ' (meter in DC mA, live, no HOLD/REL: python scripts/bench/bench-dmm.py status)')
-        diagram = request('GET', f'/api/files/{a.slug}')
+        diagram = request('GET', f'/api/runs/{a.run}')
         revision = diagram['revision']
         series = request('POST', '/api/instruments/p4390/series', {
             'label': f'power bank under {a.load_ma:g} mA',
-            'source': {'kind': 'diagram', 'id': a.slug, 'revision': revision},
-            'step': a.step, 'from': a.src, 'to': a.dst, 'power': 'on', 'probed': 'powered',
+            'source': {'run': a.run, 'step': a.step, 'revision': revision},
+            'from': a.src, 'to': a.dst, 'power': 'on', 'probed': 'powered',
             'criterion': f'output off or on after {a.timeout:g} s of stable load',
         })
         sid = series['id']
@@ -147,8 +148,8 @@ def main(argv=None):
                 break
             time.sleep(0.5)
     finally:
-        stats = request('POST', f'/api/instruments/p4390/series/{sid}/stop')
-        saved = request('POST', f'/api/instruments/p4390/series/{sid}/measurement')
+        stats = request('POST', f'/api/instruments/p4390/series/{sid}/stop', {})
+        saved = request('POST', f'/api/instruments/p4390/series/{sid}/measurement', {})
     out = det.result()
     out.update({'series': sid, 'measurement': (saved or {}).get('id'), 'nominal_ma': a.load_ma,
                 'problem': problem, 'frames': (stats or {}).get('frames')})

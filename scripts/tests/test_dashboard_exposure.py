@@ -41,6 +41,7 @@ EXPOSED = {
     '/api/v1/grow-lights/{id}': ('/api/v1/grow-lights/x-1', 'GET PUT'),
     '/api/v1/grow-lights/{id}/calibration': ('/api/v1/grow-lights/x-1/calibration', 'POST'),
     '/api/v1/grow-lights/{id}/stats': ('/api/v1/grow-lights/x-1/stats', 'GET'),
+    '/api/v1/hardware/bench-cursor': ('/api/v1/hardware/bench-cursor', ''),
     '/api/v1/hardware/bench-history': ('/api/v1/hardware/bench-history', ''),
     '/api/v1/hardware/boards': ('/api/v1/hardware/boards', 'GET'),
     '/api/v1/hardware/boards/{id}': ('/api/v1/hardware/boards/x-1', 'GET'),

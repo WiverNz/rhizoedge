@@ -9,7 +9,7 @@ Before any of it:
 
 1. Run the status check (`./scripts/firmware/esp-status.sh --json`) and read the local
    inventory, as the local agent instructions require.
-2. Get the current bench state from Bench Wiring (`GET /api/state/current`) and
+2. Get the current bench state from Bench Wiring (`GET /api/benches/{id}/current`) and
    draw the change as a walkthrough (AGENTS.md §Bench Wiring). Use the catalog
    part types named below.
 3. Wire with power off. Measure before power. Change one thing at a time.

@@ -967,6 +967,11 @@ CREATE TABLE component_units (
 );
 
 -- ADR-034. Only new facts need storage. Domain records remain authoritative.
+CREATE TABLE bench_cursors (
+    installation TEXT PRIMARY KEY,
+    cursor INTEGER NOT NULL CHECK(cursor >= 0)
+);
+
 CREATE TABLE observer_events (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, severity TEXT NOT NULL,
     occurred_at INTEGER NOT NULL, received_at INTEGER NOT NULL, source TEXT NOT NULL,

@@ -53,7 +53,6 @@ type Failure = Box<dyn std::error::Error + Send + Sync>;
 
 mod progress;
 struct Bridge {
-    progress: progress::Cursor,
     args: Args,
     http: Client,
     /// What the Hub has: the revision and the link it was made with.
@@ -112,11 +111,16 @@ impl Bridge {
 
     async fn draw(&self, link: &Link) -> Result<Wiring, Failure> {
         let stored = self
-            .ask(&format!("/api/files/{}", link.diagram), None)
+            .ask(&format!("/api/benches/{}/current", link.bench), None)
             .await?;
-        let drawing = &stored["diagram"];
-        let revision = stored["revision"].as_str().unwrap_or_default();
-        self.wiring(link, revision, drawing).await
+        let drawing = &stored["record"]["content"];
+        let revision = stored["current"].as_str().ok_or("no current state")?;
+        let mut result = self.wiring(link, revision, drawing).await?;
+        result.drawn_at = stored["record"]["created"]
+            .as_str()
+            .unwrap_or_default()
+            .into();
+        Ok(result)
     }
 
     async fn wiring(
@@ -125,8 +129,8 @@ impl Bridge {
         revision: &str,
         drawing: &Value,
     ) -> Result<Wiring, Failure> {
-        let body = json!({"board": {"type": "perfboard"}, "diagram": drawing});
-        let plan = self.ask("/api/solder-plan", Some(&body)).await?;
+        let body = json!({"diagram": drawing});
+        let plan = self.ask("/api/connectivity", Some(&body)).await?;
         let kinds: BTreeSet<&str> = drawing["devices"]
             .as_array()
             .into_iter()
@@ -140,7 +144,7 @@ impl Bridge {
             let path = format!("/api/catalog/components/{kind}?pins=all");
             catalog.insert(kind.to_owned(), self.ask(&path, None).await?);
         }
-        Ok(export(link, revision, drawing, &plan["diagram"], &catalog)?)
+        Ok(export(link, revision, drawing, &plan, &catalog)?)
     }
 
     /// Sends a changed drawing, or says that the last one is still current.
@@ -150,7 +154,7 @@ impl Bridge {
             let body = json!({"problem": "drawing_missing"});
             self.sent.remove(id);
             self.tell(Method::POST, &confirm, &body).await?;
-            return Err(format!("no drawing {}", link.diagram).into());
+            return Err(format!("no drawing {}", link.bench).into());
         };
         if let Some((sent, with, at)) = self.sent.get_mut(id)
             && sent == revision
@@ -183,7 +187,7 @@ impl Bridge {
             &serde_json::to_value(&wiring)?,
         )
         .await?;
-        tracing::info!(node = id, diagram = link.diagram, "drawing sent to the Hub");
+        tracing::info!(node = id, diagram = link.bench, "drawing sent to the Hub");
         self.sent
             .insert(id.to_owned(), (sent, link.clone(), Instant::now()));
         self.pictures(types).await
@@ -262,7 +266,7 @@ impl Bridge {
                 continue;
             };
             let link = Link {
-                diagram: "example".into(),
+                bench: "example".into(),
                 node: node.to_owned(),
                 components: BTreeMap::new(),
             };
@@ -326,10 +330,7 @@ impl Bridge {
     fn links(&self) -> Result<BTreeMap<String, Link>, Failure> {
         let links: BTreeMap<String, Link> =
             serde_json::from_slice(&std::fs::read(&self.args.links)?)?;
-        match links
-            .iter()
-            .find(|(id, l)| !is_id(id) || !is_id(&l.diagram))
-        {
+        match links.iter().find(|(id, l)| !is_id(id) || !is_id(&l.bench)) {
             Some((id, _)) => Err(format!("invalid name in the link of {id}").into()),
             None => Ok(links),
         }
@@ -341,8 +342,8 @@ impl Bridge {
             Err(error) => return self.report("links", Err(error)),
         };
         self.report("links", Ok(()));
-        // Name and revision of every stored drawing.
-        let saved = match self.ask("/api", None).await {
+        // Only assigned state revisions feed the hardware view.
+        let saved = match self.ask("/api/benches", None).await {
             Ok(saved) => saved,
             Err(error) => {
                 // A new version may come up with other pictures.
@@ -353,10 +354,19 @@ impl Bridge {
         };
         self.report("Bench Wiring", Ok(()));
         let types = self.catalog_types();
-        let result = self.history(&saved).await;
+        let result = self.history(&links).await;
         let mut good = self.report("walkthrough history", result);
         for (id, link) in links {
-            let result = self.node(&id, &link, saved[&link.diagram].as_str()).await;
+            let result = self
+                .node(
+                    &id,
+                    &link,
+                    saved
+                        .as_array()
+                        .and_then(|list| list.iter().find(|b| b["id"] == link.bench))
+                        .and_then(|b| b["current"].as_str()),
+                )
+                .await;
             good &= self.report(&id, result);
         }
         // After the drawings: this takes longer when it is new.
@@ -380,7 +390,6 @@ async fn main() -> Result<(), Failure> {
     let http = Client::builder().timeout(Duration::from_secs(10)).build()?;
     let (once, pause) = (args.once, Duration::from_secs(args.interval));
     let mut bridge = Bridge {
-        progress: progress::Cursor::default(),
         args,
         http,
         sent: BTreeMap::new(),

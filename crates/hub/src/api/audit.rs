@@ -57,6 +57,7 @@ async fn run(next: Next, request: Request) -> (StatusCode, HeaderMap, Bytes) {
 /// Requests that change no setting: a program repeats them on its own.
 fn is_routine(path: &str) -> bool {
     path == "/api/v1/hardware/bench-history"
+        || path == "/api/v1/hardware/bench-cursor"
         || path.starts_with("/api/v1/hardware/pictures/")
         || path.starts_with("/api/v1/hardware/parts/")
         || (path.starts_with("/api/v1/hardware/nodes/") && path.ends_with("/wiring/checked"))
