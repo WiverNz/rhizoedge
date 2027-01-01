@@ -1,6 +1,6 @@
 # PRD 170 - Grow lights and adaptive lighting
 
-**Milestone:** M13 · **Status:** software DONE for the prototype 2026-12-23, awaiting hardware · **Depends on:** PRD 132, ADR-023
+**Milestone:** M13 · **Status:** software DONE for the prototype 2026-12-23, first manual channel OPEN · **Depends on:** PRD 132, ADR-023
 **Decision:** [ADR-029](../adr/029-adaptive-lighting-and-plant-camera.md) · **Issues:** [M13-034](../issues/M13/034-grow-light-component.md) to [M13-037](../issues/M13/037-grow-light-bench-bring-up.md)
 
 Lighting is a main function next to soil monitoring and watering. A lamp is
@@ -9,7 +9,7 @@ here gates the first supervised watering (M11).
 
 ## Hardware and compatibility
 
-Ordered 2026-12-23: 2 x Secret Jardin Cosmorrow COP20FS, 2 x COM20 (ordered
+Invoice confirmed 2027-01-01, receipt unconfirmed. 2 x Secret Jardin Cosmorrow COP20FS, 2 x COM20 (ordered
 as COM20R1; the maker's pages list COM20). Read from the maker's datasheets
 (COP bulbs 2024-01-08, power supplies 2024-01-09), FAQ and DFRobot's wiki:
 
@@ -18,13 +18,14 @@ as COM20R1; the maker's pages list COM20). Read from the maker's datasheets
 | COP20FS | 24 V DC, 0.78 A, 47 cm (sold as 50 cm), IP65, 0-40 °C; 53 µmol/s, 2.85 µmol/J; 2700 K, 4000 K, 6500 K 23 % each, 660 nm 31 %; average 238 µmol/m²/s at 15 cm over 60 x 40 cm; 5.5 x 2.1 mm socket | One lamp per channel; nominal 18.7 W |
 | COM20 | 100-220 V in, 24 V DC out, 20 W max, one 20 W lamp, 5.5 x 2.1 x 10 mm plug, 0-40 °C; "not dimmable themselves" | Mains stays inside the supply. Switch the 24 V side only |
 | Dimming | FAQ: PWM dimmer for 24 V LED strips between supply and lamp, 100 Hz-3 kHz, down to about 1 W, about 0.8 A per 20 W lamp; never lower the voltage | DFR0457 at 500 Hz fits both; off until measured |
-| DFR0457 | VIN 5-36 V, 0-20 A (heatsink above 10 A), logic 3.3-10 V, 0-1 kHz, PH2.0-3P; VIN, GND, VOUT terminals | 0.78 A needs no heatsink. 3.3 V GPIO is at the bottom of its logic range: measure |
-| Reset | Pins float until configured | 10 kΩ pull-down at the control input; channels off at boot (firmware) |
+| DFR0457 | VIN 5-36 V, 0-20 A (heatsink above 10 A), logic 3.3-10 V, 0-1 kHz, PH2.0-3P; VIN, GND, VOUT terminals | 0.78 A needs no heatsink. 3.3 V is its lower logic limit. Check actual ON/OFF |
+| Reset | Pins float until configured | External pull-down at the control input (4.7 kΩ on Pico A2, 10 kΩ on DevKitM-1); channels off at boot (firmware) |
 
 Light sensors on hand or ordered: SEN0641 PAR (PPFD, RS485) and VEML7700
 (lux, I2C); INA260 power monitors for energy and electrical confirmation.
-Missing for wiring: 5.5 x 2.1 mm pigtails and 1 A wire ([bring-up](../hardware/bring-up.md)).
-Walkthrough: `docs/wiring/archive/grow-light-1-dfr0457.json`.
+Start with ESP32-C3 channel 1 on GPIO10 and [the original COM20R1 output lead](../hardware/bring-up.md#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20).
+[Walkthrough](../wiring/grow-light-1-dfr0457.json). The Hub configures ON/OFF.
+The Node needs USB `dim` for PWM. No sensor is required for manual switching.
 
 ## Functional requirements
 
@@ -44,8 +45,8 @@ Walkthrough: `docs/wiring/archive/grow-light-1-dfr0457.json`.
 | F-170-12 | Adaptive Eco: daylight first, hysteresis, minimum switch interval, catch-up, photoperiod and dark period, daily limit, bounded fallback with a warning; only with the owner's yes and confirmed targets | done |
 | F-170-13 | Node limits (continuous, 24 h, dark, switch interval, replay) from USB only; Hub limits before each command; off at boot and after a lost Hub; lights off before sleep | done |
 | F-170-14 | Simulator: daylight, lamp dead, supply off, covered sensor, stale sensor | done |
-| F-170-15 | Physical bring-up of both lamps, reset check, calibration and the unplugged-lamp warning | awaiting hardware (M13-037) |
-| F-170-16 | Dimming and intensity control (PPFD regulation) | open, after measuring PWM on the lamp |
+| F-170-15 | First lamp visibly follows UI ON/OFF on one channel | open (M13-037). Second lamp, reset checks, calibration and warning deferred |
+| F-170-16 | Manual hardware PWM for compatible bars | 500 Hz implemented, physical confirmation and UI-only setup open. Automatic PPFD regulation deferred |
 
 ## Safety
 

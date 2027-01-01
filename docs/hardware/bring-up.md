@@ -82,12 +82,12 @@ confirms the display, and only then the step is marked.
 | SEN0368 | VIN | V DC, on | 5-12 V | [SEN0368](#sen0368-level-switch-sen0368-owned) |
 | LS03 | both float positions | Ω, disconnected | down OL, up near zero | `m11-pump-first-dose` B2 |
 | DFR0457 | VOUT with control open | V DC, on | below 0.2 V | `m11-pump-first-dose` B5 |
-| DFR0457 | control at 3.3 V switches | with a lamp, from the lamp page | VOUT within 0.5 V of VIN | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
+| DFR0457 | control at 3.3 V switches | from the light Component page | lamp follows ON/OFF | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
 | DFR0523 | its supply | V DC, on, no load | near 5.95 V, positive and within 5-6 V including uncertainty | `m11-pump-first-dose` B1 |
 | DFR0523 | back-feed through D, switch off | V DC and scope, GlobTek disconnected then connected | driver supply magnitude below 0.5 V including peaks | `m11-pump-first-dose` C2 and C2b |
 | DFR0523 | cup calibration through the Hub | none | three runs, spread at most 10 % | calibration page |
 | DFR0845 | `+` at the logic side | V DC, on | 3.2-3.4 V | `m10-dfr0845-sen0601` |
-| COM20 | output, no load | V DC, on | 22.8-25.2 V | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
+| COM20 | output, no load | V DC, on | +22.8 to +24.0 V for this plan | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
 | Arducam Mega | pinout against the maker's sheet, test picture | none | a picture on the camera page | camera page |
 
 **Sources that disagree** (kept as they are, resolved only on the part):
@@ -105,7 +105,7 @@ the board's TX (resolved: T to TX, R to RX).
 | I2C pull-ups | Adafruit boards pull SDA/SCL to their VIN. Power them from **3.3 V** so the bus never sees 5 V |
 | RS485 | One bus, 9600 8N1. SEN0601 at 1/2/3, SEN0641 at 10. Readdress each device alone with the FIT0737. Terminate the two bus ends only if needed |
 | PWM | DFR0457 0-1 kHz; firmware 500 Hz. Secret Jardin's FAQ allows PWM dimming of the COP20FS at 100 Hz-3 kHz between the 24 V supply and the lamp, down to about 1 W, with a dimmer rated about 0.8 A per 20 W lamp; the datasheet says nothing about it. Keep `dim` off until measured on the bench |
-| GPIO at reset | Pump and light pins float until configured. Each needs a **10 kΩ pull-down** at the module input |
+| GPIO at reset | Pump and light pins float until configured. Keep M11 and DevKitM-1 light pull-downs at 10 kΩ. For Pico 2 WH A2 light outputs use **4.7 kΩ** to logic GND (RP2350-E9) |
 | Sensor outputs | SEN0368 output level is undocumented and may be its 5-12 V supply. SEN0454 contacts must be checked to be dry contacts. Neither may meet a GPIO until measured |
 | Contact sense | Inputs are closed-to-ground = safe, pulled up, so a broken wire is unsafe. `provision invert …` reverses that and **loses broken-wire detection**; prefer inverting at the sensor (SEN0368 IO1) or in the interface |
 | Supplies | Pump 5.95 V supply only to DFR0523. 12 V supply to SEN0601/SEN0641/SEN0454/SEN0368. One COM20 per COP20FS (20 W supply, 18.7 W lamp). Common ground only where the topology needs it; keep DFR0845's isolated side isolated |
@@ -318,8 +318,7 @@ Low-side option only after separate review of the VB trace cut and VBus
 connection to supply positive, with VIN+ on load return and VIN- on
 supply return. Leave VB and address jumpers unchanged for now.
 
-- Logic 3.3 V at VCC; I2C. Power path in series on the **high side** of each
-  lamp: COM20 + → VIN+ → VIN- → DFR0457 VIN (or lamp +).
+- Logic 3.3 V at VCC; I2C. Optional later lamp monitoring needs a separate ground-reference review. The INA260 is not isolated. Do not bridge the optocoupler with its logic GND. The first light omits it.
 - Address jumpers: 0x40 (none), 0x41 (A0), 0x45 (A0+A1).
 - `provision ina260 0x40 light-1`, `provision ina260 0x41 light-2`.
 - Expect `load_voltage` ≈ 24 V, `load_current` ≈ 0.78 A at full output,
@@ -439,51 +438,75 @@ contact in this profile. Keep the float and all safety requirements.
 
 [DFRobot pinout](https://wiki.dfrobot.com/dfr0457/) and
 [V1.0 schematic](https://dfimg.dfrobot.com/wiki/17549/DFR0457_mosfet-power-control-module_schematics_V1.0.pdf).
-Verify Gravity PH2.0-3P D and control return, VCC unused on V1.0.
-Keep the optocoupler input return separate from load GND on the module.
-The 20 A maximum depends on cooling (external heatsink above 10 A),
-fusing and rated wiring and connectors. Provide suitable flyback protection
-for inductive loads. Neither spare is assigned to the pump. GPIO4 is
-shared with the optional pump switch and cannot serve both functions.
+Use the [three-step procedure](http://localhost:8765/d01-bench01/grow-light-1-dfr0457)
+([tracked copy](../wiring/grow-light-1-dfr0457.json)). One COM20R1, one spare
+DFR0457 V1.0, one bar. Preserve soil-1, pump wiring and checks.
+Idunn readings pause while ESP USB is disconnected and the Node reboots.
+No light or power sensor is needed.
 
-- COM20 24 V → INA260 → DFR0457 VIN; DFR0457 VOUT → lamp +; lamp − to COM20 −.
-  Confirm the COM20 plug polarity with the multimeter.
-- DFR0457 control (Gravity) to the light pin with a 10 kΩ pull-down; control
-  GND to controller GND (the load side is opto-isolated on the module).
-- `provision light 1 on` (and `2`), no `dim`.
-- From the UI light panel or `PUT /nodes/{id}/lights/light-1
-  {"mode":"manual","output_percent":100}`: lamp on, `light_output` 100,
-  INA260 ≈ 0.78 A. Off: lamp off. Stop Hub: lamp off within 3 minutes.
-- Dimming: only after scoping lamp current at 500 Hz and a few duty cycles
-  and checking for flicker or noise; then `provision light 1 on dim`.
-- Watch lamp and supply temperature on a first long run. At 0.78 A the
-  DFR0457 needs no heatsink (DFRobot: above 10 A); the COM20 and COP20FS are
-  rated 0-40 °C.
-- **Missing parts, not in the inventory:** two 5.5 x 2.1 mm DC pigtails per
-  lamp (a female socket for the COM20 plug, a male plug for the lamp's
-  socket), or a cut and re-terminated 24 V lead, and wire rated for at least
-  1 A at 24 V. The 22 AWG hook-up wire (ORDER-15) carries 0.78 A over short
-  runs; the 2.54 mm terminals and Dupont leads do not. Do not buy before
-  the owner decides.
-- **Signal margin:** DFR0457 logic is 3.3-10 V and an ESP32 GPIO high is at
-  most 3.3 V. Measure the module's input threshold with the scope: the lamp
-  must turn fully on at the GPIO level and stay off with the pin floating
-  (pull-down fitted).
-- **Reset and boot:** with the scope on DFR0457 VOUT (lamp disconnected
-  first), reset, flash and power-cycle the Node: VOUT must stay at 0 V. Then
-  with the lamp: off at boot, off after a reset, off within 3 minutes of
-  stopping the Hub, off when the Node sleeps.
-- **Node limits** over USB only: `provision light 1 on max-on 960 max-day 960
-  min-dark 480` (minutes). Check that a renewed lamp still goes off after
-  `max-on`, and that an "on" within 60 s of the last switch or boot is
-  refused.
-- **Calibration and verification** (PRD 170): link the SEN0641 (and the
-  VEML7700 if used) on the lamp page, record "off" and "on" within a few
-  minutes or at night, then unplug the lamp's DC lead while it is on: the
-  Hub must show "not confirmed" with several possible causes, and the
-  INA260 must show 0 A. Never switch the 230 V side from a Node.
+1. **Supply alone.** Confirm the [COM20](https://www.secretjardin.com/wp-content/uploads/2024/06/20240109-COSMORROW-POWER-SUPPLIES-DATASHEET.pdf)
+   label covers local mains. A 100-220 V rating alone is insufficient at 230 V.
+   Follow the original barrel plug to the marked 24 V output. Keep the second
+   kit intact. Check the probe tips fit separately. With the lamp disconnected,
+   measure V DC at the intact plug, red VΩ inside and black COM on the sleeve.
+   Do not bridge the contacts. This plan requires +22.8 to +24.0 V DC unloaded.
+   The lower bound is a bench criterion. The [maker](https://www.secretjardin.com/faq/)
+   says never exceed 24 V. Stop on uncertainty. Unplug mains and confirm 0 V.
+2. **Cold wiring.** Keep the mains plug in sight and disconnect ESP USB.
+   Never open the supply or cut the mains cable. On the first supply only,
+   identify two insulated 24 V conductors. Leave slack away from strain reliefs.
+   Mark each conductor A or B on both sides of the intended cut. Cut one at
+   a time. Stop if the cable construction or pairing is unclear.
+   Trace the detached plug P by continuity. Transfer centre (+) and sleeve (-)
+   to the matching A/B marks on the supply side. Ignore wire colours.
+   Strip to suit the clamps (11 mm at WAGO). Use rated terminals and leads
+   (≥1 A at 24 V DC). Follow the table, check for shorts, confirm separate
+   grounds and trace the plug and control paths. Secure the cables against
+   pull and insulate terminals before plugging P into the lamp.
+3. **Manual control.** With COM20 still unplugged from mains, power ESP by
+   USB only. Follow [M13-037](../issues/M13/037-grow-light-bench-bring-up.md)
+   to set up the channel. Confirm OFF before powering COM20. Stop on unexpected
+   light, heat or loss of control. Unplug COM20 first, then ESP USB.
+
+```text
+ESP GPIO10 ---+---- P1.1   | opto |   PS1 + --> VIN --switch--> VOUT --> P centre
+            10k            |      |
+ESP GND ------+---- P1.3   |      |   PS1 - --> G ----+--> P sleeve
+                                                      +--> P2.2 GND
+```
+
+| From | To |
+| --- | --- |
+| [ESP32-C3-DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html), USB at row 40, J1 right. GPIO10 J1.11 at L I44 | L J44 to M F45. M J45 to Gravity P1.1 control (green on the pictured harness) |
+| GND J1.12 at L I43 | L J43 to M F43. M J43 to P1.3 logic GND (black) |
+| Gravity plug via 1x3 male header (2.54 mm) | M J43, J44, J45 down one column. P1.2 (red) at J44 only. Leave M F44-I44 empty |
+| M H43 | RL 10 kΩ upright to M H45. Keep the bent lead clear of other contacts. Leave R1, scope clips and the left half of M alone |
+| COM20R1 positive wire | SW1 VIN P2.1 |
+| COM20R1 negative wire, SW1 power GND P2.2 via 0.50 mm² jumper, P sleeve wire | WAGO 221-413 G positions 1, 2, 3 respectively |
+| SW1 VOUT P2.3 | P centre. Insert P into COP20FS only after cold checks |
+
+Check the loose harness against the actual P1 pinout without power. The
+centre pin marked VCC has no internal connection on the V1.0 schematic.
+Only the outer pins provide the signal and its return. Keep SW1 and the
+load circuit off the breadboard.
+
+In the drawing PS1 centre and sleeve represent the matching supply wires
+after cutting. P is the original plug end. The fixed supply illustration
+still shows its plug. No new plug, jack or extension is needed.
+
+The 3.3 V control is at the lower end of the DFR0457 range. Stop on weak
+or erratic switching. Never raise GPIO voltage. A module rating of 20 A
+does not rate the assembly. Select protection for the weakest conductor
+and connector. Inductive loads need separate flyback protection.
+
+For other compatible DC lamps keep the correct fixed-voltage supply per load.
+Check polarity, switch and harness ratings for that load. Use ON/OFF unless
+the lamp accepts supply PWM at 500 Hz. Never dim a COM supply, reduce the
+voltage or substitute a constant-current driver for a COP20FS.
 
 ## Recommended order
+
+The ESP32-C3 light above can start independently of the watering and sensor list.
 
 1. Controller on USB alone (status check, flash, console).
 2. SEN0601 path, already verified, as the reference.
@@ -492,9 +515,5 @@ shared with the optional pump switch and cannot serve both functions.
 4. SEN0641 readdressed on the FIT0737, then on the shared RS485 bus.
 5. Leak detector and level switches, unpowered contacts first.
 6. Pump pre-power captures, then the cup test (M11-009, M11-010).
-7. One lamp with DFR0457 and INA260 on/off; then the second lamp.
-8. Lamp calibration on the lamp page, then the unplugged-lamp warning test.
-9. Dimming measurements, only if dimming is wanted.
-9a. SEN0575 rain gauge on I2C, when bought (M13-044).
-10. First plant watering (the main milestone), then lighting schedules and,
-    with confirmed plant targets, Adaptive Eco.
+7. First supervised plant watering under M11.
+8. SEN0575 rain gauge on I2C when available (M13-044).

@@ -1,7 +1,7 @@
 # Rhizo Edge - hardware inventory
 
 **The source of truth for what hardware the project owns, has ordered or plans
-to use, and how far each item is integrated.** Updated 2026-12-30.
+to use, and how far each item is integrated.** Updated 2027-01-01.
 
 Growing materials in use are indexed by [plant](../README.md#living-plants).
 [Idunn's material record](../plants/idunn.md#pot-and-growing-materials) holds
@@ -76,9 +76,9 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | --- | ---: | --- | --- | --- | --- | --- | --- |
 | DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Hub manual and automatic, simulator; optional switched supply (M11-019) | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010). Owner-reported photos 2026-12-24: driver V1.0, motor NKP-DE-B08D, D / + / - connector, green/red/black harness; mapping and harness rating unverified |
 | DFRobot DFR0457 MOSFET power controller | 3 | owned | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot. Pump driver supply switch: `provision pump-switch dfr0457`, GPIO4 on the DevKitM-1, on only during a dose (M11-019, ADR-032). V1.0 schematic: no input pull-down, the power GND terminal must be wired | build verified, tests passed | unwired, unverified; off-state and back-feed through D not measured |
-| Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | ordered | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm, IP65, 47 cm; 53 µmol/s, 2.85 µmol/J (datasheet 2024-01-08) | Grow Light Component (PRD 170): leased `command.light`, Hub manual, schedule and Adaptive Eco, Hub and Node limits, verification, statistics, UI, simulator with lamp faults | tests passed, simulator verified | awaiting hardware. PWM dimming allowed by the maker's FAQ (100 Hz-3 kHz), not yet measured |
+| Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | ordered, invoiced | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm, IP65, 47 cm; 53 µmol/s, 2.85 µmol/J (datasheet 2024-01-08) | Grow Light Component (PRD 170): leased `command.light`, Hub manual, schedule and Adaptive Eco, Hub and Node limits, verification, statistics, UI, simulator with lamp faults | tests passed, simulator verified | Receipt unconfirmed. [Manufacturer FAQ](https://www.secretjardin.com/faq/) confirms 100 Hz-3 kHz PWM after the supply. 500 Hz on DFR0457 fits, physically untested |
 | DFRobot Gravity SEN0575 tipping-bucket rain gauge | 1 | ordered | `sen0575` ORDER-22 | I2C 0x1D fixed or UART; 3.3-5.5 V, <3 mA; about 0.28 mm per tip; adapter not waterproof | Rain Sensor Component (PRD 190): driver, provisioning, Hub rain state, plant location, rain-aware watering, UI, simulator | tests passed, simulator verified, build verified | awaiting hardware |
-| Secret Jardin Cosmorrow COM20 24 V supply (ordered as COM20R1; the maker lists COM20) | 2 | ordered | `com20` PLAN-02 | 100-220 V in, 24 V DC out, 20 W max, plug 5.5x2.1x10 mm, 0-40 °C; not dimmable | One per lamp, switched on its 24 V side; recorded as the lamp's supply | - | awaiting hardware. Check the label of the delivered unit against the datasheet |
+| Secret Jardin Cosmorrow COM20R1 supply with accessories (COM20, 1x 20 W) | 2 | ordered, invoiced | `com20` PLAN-02 | 100-220 V in, 24 V DC out, 20 W max, plug 5.5x2.1x10 mm, 0-40 °C; not dimmable | One per lamp, switched on its 24 V side; recorded as the lamp's supply | - | Receipt and polarity unconfirmed. [COM20 sheet](https://www.secretjardin.com/wp-content/uploads/2024/06/20240109-COSMORROW-POWER-SUPPLIES-DATASHEET.pdf) lists pole clips. Check actual AC label covers local mains before use |
 
 ## Communication, power and test equipment
 
@@ -226,13 +226,13 @@ See [bring-up](bring-up.md) for manufacturer links and pre-power checks.
   the address the probe found.
 - **Physical verification** of every item marked so, in the order in
   [bring-up.md](bring-up.md#recommended-order).
-- **PWM dimming** of the COP20FS: allowed by the maker's FAQ; measure before enabling `dim` on a channel.
+- **First light** on ESP32-C3 GPIO10 via [M13-037](../issues/M13/037-grow-light-bench-bring-up.md). ON/OFF from the UI first. PWM support is documented, bench confirmation and USB `dim` are separate from first light.
 - **USB PD source**: the [INIU P41-E2 specifications](power.md#power-06-manufacturer-specifications)
   list 15 V at 3 A. This profile is unverified on POWER-06. The single-USB-C Water Node (ADR-032, M13-056) needs one of at least 30 W.
 - **Independent pump stop**: the DFR0457 is driven by the same MCU. A stop the firmware
   cannot hold on (retriggerable timer in the enable line) is not in stock; needed before
   unattended watering, not for the supervised dose.
-- **Lamp wiring parts**: one Delock 65421 jack is on hand. No 5.5 x 2.1 mm DC pigtails are listed. ORDER-35 wire is pending and its rating for 1 A at 24 V is unconfirmed ([bring-up](bring-up.md#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20)).
+- **Lamp wiring parts**. Plan to interrupt one COM20R1 output lead on the 24 V side only. Reuse its original moulded plug. Keep the second kit intact. No additional DC adapters required. Reserve Delock 65421 for M11. Confirm ORDER-35, ORDER-45 and load path ≥1 A at 24 V DC ([bring-up](bring-up.md#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20)).
 - **Plant camera**: an Arducam Mega 3MP SPI camera (B0400, ORDER-23) is ordered and backordered, for the SPI camera driver of [M13-048](../issues/M13/048-esp32-camera-driver.md), besides the cameras of the two ESP32-S3 boards ([PRD 180](../prd/180-plant-camera-and-vision.md#hardware-proposals)). A second PAR sensor: proposal only.
 - **VEML7700 resolution** constant against the delivered part's datasheet.
 - **SEN0368 output level** and the interface circuit to a 3.3 V GPIO.

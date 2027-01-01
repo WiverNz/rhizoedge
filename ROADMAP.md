@@ -37,7 +37,7 @@ features remain supported directions, not prerequisites for this prototype.
 | M10 | Real soil sensor | SEN0601 over RS485 through ESP32-C3, MQTT, SQLite and API | Existing M9 sensor/config/telemetry interfaces; not M9-022 | 13 | DONE (prototype) |
 | M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 19 | IN PROGRESS |
 | M12 | Minimal Rust interface | Measurements, thresholds, manual water/stop and fault display | Existing M6 REST API; not M11 completion | 19 | READY |
-| M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 59 | DEFERRED |
+| M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 59 | M13-037 active in parallel, other deferred scope unchanged |
 | M14 | Field readiness | Field/cloud-scale planning only when needed | M13 when needed | 17 | DEFERRED |
 | M15 | Adaptive water model | Learn from actual usage later | M13 | 14 | DEFERRED |
 | M16 | Verified watering | Additional physical delivery witness later; scale software prototype 2026-12-26, Adafruit NAU7802 and DFRobot KIT0176 with three load cells 2026-12-27 ([report](docs/reports/M16-scales.md)), not hardware verified | M11 | 16 | DEFERRED |
@@ -50,6 +50,17 @@ is authorized. IN PROGRESS means unfinished work remains. DEFERRED means outside
 the current prototype path, not passed. DONE requires the current scoped exit
 criteria to be demonstrated; explicitly deferred work stays open in the backlog.
 M9 stays IN PROGRESS rather than being retroactively declared DONE.
+
+## First grow light in parallel with M11
+
+[**M13-037**](docs/issues/M13/037-grow-light-bench-bring-up.md) is active for
+one COP20FS on ESP32-C3 GPIO10. Follow the [three-step walkthrough](http://localhost:8765/d01-bench01/grow-light-1-dfr0457)
+([copy](docs/wiring/grow-light-1-dfr0457.json)). Confirm the
+[original 24 V cable and supply](docs/hardware/inventory.md#actuators-and-lighting),
+wire one spare DFR0457, then use the existing light Component in the UI for
+ON/OFF. Manual 500 Hz PWM follows on the same channel. No INA260, PAR sensor,
+automatic control or second lamp required. The ESP32-C3 watering path and all
+M11 gates stay unchanged. Neither prototype waits for the other.
 
 ## 2. Shortest path to the first plant watering
 
@@ -202,7 +213,7 @@ accepted.
 | Own plants, photos, hardware, arrangement, Node setup | [M13-033](docs/issues/M13/033-own-plants-hardware-and-node-setup.md), [PRD 132](docs/prd/132-owner-added-plants-and-hardware.md) | Done 2026-12-23, with monitoring peripherals through the Hub on the ESP32-C3 and plant photos synced to the Cloud. The local bench runs its own Cloud ([local development](docs/testing/local-development.md#the-local-bench-with-its-cloud)) |
 | Hardware setup through the Hub: shared board tables, guided setup, wiring guide, setup history, refusal reasons, calibration and diagnostics pages | [M13-057](docs/issues/M13/057-hardware-setup-through-the-hub.md), [ADR-033](docs/adr/033-hardware-setup-through-the-hub.md) | Done 2026-12-26 in software and with simulated Nodes: after the first USB setup, sensors, contacts, lights, the pump switch and monitors are set through the Hub (`config.hardware`); a pump's own range stays one USB step (SAFETY-007). ESP32-C3, three ESP32-C6 profiles and RP2350 built, not flashed. **Software done**; the physical checks are one list in [bring-up](docs/hardware/bring-up.md#m13-057-what-is-still-checked-by-hand), with meter criteria for automatic recording |
 | Power profiles, power sources, energy estimates, maintenance mode, Energy pages, simulated power bank, autonomous Node 2 | [M13-058](docs/issues/M13/058-power-profiles-and-autonomous-node.md), [PRD 210](docs/prd/210-power-management-and-autonomy.md), [ADR-035](docs/adr/035-power-profiles-and-autonomy.md) | Done 2026-12-27 in software, with simulated Nodes against a real Hub and in a browser; on the bench. No firmware change. Physical checks are the [Node 2 walkthrough](docs/hardware/power.md#node-2-plan); nothing measured yet |
-| Grow lights as Components, verification, statistics, Adaptive Eco, Node light limits | [M13-034](docs/issues/M13/034-grow-light-component.md) to [M13-036](docs/issues/M13/036-adaptive-eco-and-plant-light-targets.md), [PRD 170](docs/prd/170-grow-lights.md) | Done 2026-12-23 in software and with the simulator. Bring-up of the ordered COP20FS lamps is [M13-037](docs/issues/M13/037-grow-light-bench-bring-up.md) |
+| Grow lights as Components, verification, statistics, Adaptive Eco, Node light limits | [M13-034](docs/issues/M13/034-grow-light-component.md) to [M13-036](docs/issues/M13/036-adaptive-eco-and-plant-light-targets.md), [PRD 170](docs/prd/170-grow-lights.md) | Done 2026-12-23 in software and with the simulator. First manual light on ESP32-C3 is active in [M13-037](docs/issues/M13/037-grow-light-bench-bring-up.md) |
 | Plant cameras, photo diary, photo storage | [M13-038](docs/issues/M13/038-plant-camera.md), [M13-039](docs/issues/M13/039-photo-diary-and-storage.md), [PRD 180](docs/prd/180-plant-camera-and-vision.md) | Done 2026-12-23 for simulated and local snapshot cameras; camera pictures stay on the Hub. No camera bought |
 | AI plant health advice | [M13-040](docs/issues/M13/040-ai-plant-health-advice.md) | Designed only; advisory, never acts, external services only with consent |
 | Rain gauge SEN0575, plant location, rain-aware watering | [M13-041](docs/issues/M13/041-sen0575-rain-gauge-driver.md) to [M13-043](docs/issues/M13/043-rain-aware-watering.md), [PRD 190](docs/prd/190-rain-and-weather-aware-watering.md) | Done 2026-12-23 in software and with the simulator. Rain only postpones automatic doses. Gauge ordered 2026-12-23; bring-up is [M13-044](docs/issues/M13/044-sen0575-bench-bring-up.md) |
@@ -254,7 +265,7 @@ until bring-up evidence exists:
 - Leased grow-light control on DFR0457 channels with Hub manual, schedule and
   Adaptive Eco modes, Hub and Node light limits, lamp verification and
   statistics, off at boot, after a lost Hub and before sleep (ADR-029). The
-  two COP20FS lamps and COM20 supplies are ordered (2026-12-23).
+  two COP20FS bars and two COM20R1 supplies are invoiced. Receipt and wiring remain unconfirmed.
 - Reservoir minimum and high-level switches and leak contacts with optional
   inversion.
 - `command.calibrate` executed by the firmware through the water gate

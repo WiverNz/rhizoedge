@@ -372,6 +372,24 @@ so and continue with the docs; do not invent catalog types.
    the document only to record wiring already on the bench and put planned
    changes in procedures.
 
+### Preparation for every walkthrough
+
+- Include a short English and Russian preparation list in the procedure
+  description. Separate what stays on the bench from what to bring. Give
+  quantities, part numbers, connector ends, tools and leads. Flag missing or
+  uncertain items. Use the existing Preparation panel without adding a step.
+- Populate structured devices, wiring, step layouts and action targets. Check
+  Preparation against the reviewed bench revision for the whole procedure
+  and each step. An installed part that stays in use cannot count as a spare.
+  Distinguish built-in cable ends and mated plugs from extra jumper wires.
+  Explain any counting limits in the list.
+- Review edits and run diagnostics before sharing. For a manually authored
+  procedure without an assembly map, set `reviewRequired` to false after
+  review. Otherwise every row can show "Check on bench". For generated guides
+  check the assembly map against the baseline. Verify the saved revision's
+  quantities and resolve or explain unknown rows. Never mark equipment as
+  prepared or wiring as verified on the strength of this review.
+
 ### Running a walkthrough with the owner
 
 1. Start a run for a procedure revision and bench, or resume an existing run.

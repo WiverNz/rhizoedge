@@ -1,0 +1,1726 @@
+{
+  "version": 2,
+  "title": {
+    "en": "First grow light · ESP32-C3 + COP20FS",
+    "ru": "Первая фитолампа · ESP32-C3 + COP20FS"
+  },
+  "verification": {
+    "en": "Plan for D01-BENCH01 v7. No lamp wiring or measurements confirmed. Stop if the record or parts differ.",
+    "ru": "План для D01-BENCH01 v7. Подключение лампы и замеры не подтверждены. При отличиях в записи или деталях остановитесь."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "board",
+      "type": "steckboard3k5v",
+      "x": 0,
+      "y": 0,
+      "label": {
+        "ru": "FREI STECKBOARD 3K5V · EIC-406",
+        "en": "FREI STECKBOARD 3K5V · EIC-406"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 175,
+      "y": 916,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "DevKitM-1 · L · B40-B54 / I40-I54",
+        "ru": "DevKitM-1 · L · B40-B54 / I40-I54"
+      },
+      "description": {
+        "en": "USB up at row 40. J3 left, J1 right.",
+        "ru": "USB вверх у ряда 40. Слева J3, справа J1."
+      },
+      "evidence": "observed",
+      "name": "D01-N01 C3 Odin"
+    },
+    {
+      "id": "oled",
+      "type": "sh1106",
+      "x": 162,
+      "y": 452,
+      "label": {
+        "ru": "SH1106 · L · I10-I13",
+        "en": "SH1106 · L · I10-I13"
+      },
+      "description": {
+        "ru": "Сверху вниз VCC, GND, SCK, SDA. Свободные концы в J3, J5, J2 и J1 соответственно.",
+        "en": "Top to bottom VCC, GND, SCK, SDA. Parked ends in J3, J5, J2 and J1 respectively."
+      },
+      "rotation": 90,
+      "mount": "board",
+      "evidence": "observed"
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "x": 521,
+      "y": 914,
+      "rotation": 0,
+      "ohms": 10000,
+      "label": {
+        "en": "R1 · 10 kΩ · M · D35-D40",
+        "ru": "R1 · 10 кОм · M · D35-D40"
+      },
+      "description": {
+        "en": "Section M. GPIO5 end at row 35.",
+        "ru": "Секция M. Сторона GPIO5 у ряда 35."
+      },
+      "mount": "board",
+      "leadHoles": [
+        "dM35",
+        "dM40"
+      ],
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol",
+      "type": "scope",
+      "x": -360,
+      "y": -220,
+      "label": {
+        "ru": "RIGOL DHO814 · CH1 / CH2",
+        "en": "RIGOL DHO814 · CH1 / CH2"
+      },
+      "rotation": 0,
+      "settings": {
+        "channel1": "on",
+        "channel2": "on",
+        "ratio1": "10X",
+        "ratio2": "10X"
+      }
+    },
+    {
+      "id": "P1",
+      "type": "probe",
+      "x": -560,
+      "y": 900,
+      "ratio": 10,
+      "label": {
+        "en": "CH1 ×10 · GPIO5",
+        "ru": "CH1 ×10 · GPIO5"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "P2",
+      "type": "probe",
+      "x": -560,
+      "y": 760,
+      "ratio": 10,
+      "label": {
+        "en": "CH2 ×10 · 3V3",
+        "ru": "CH2 ×10 · 3V3"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "usb-cable",
+      "type": "usb",
+      "x": 224,
+      "y": 898,
+      "label": {
+        "en": "ESP · USB",
+        "ru": "ESP · USB"
+      },
+      "usbPower": "on",
+      "rotation": 90
+    },
+    {
+      "id": "black-free",
+      "type": "post",
+      "x": -420,
+      "y": 1080,
+      "label": {
+        "ru": "Один конец GND · CH1 + CH2",
+        "en": "One GND pin · CH1 + CH2"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "tx",
+      "type": "post",
+      "x": 190,
+      "y": 1030,
+      "rotation": 270,
+      "mount": "board",
+      "label": {
+        "en": "TX · L A42",
+        "ru": "TX · L A42"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "rx",
+      "type": "post",
+      "x": 190,
+      "y": 1014,
+      "rotation": 270,
+      "mount": "board",
+      "label": {
+        "en": "RX · L A41",
+        "ru": "RX · L A41"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "gnd",
+      "type": "post",
+      "x": 190,
+      "y": 998,
+      "rotation": 270,
+      "mount": "board",
+      "label": {
+        "en": "GND · L A40",
+        "ru": "GND · L A40"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "v33",
+      "type": "post",
+      "x": 390,
+      "y": 1190,
+      "rotation": 90,
+      "mount": "board",
+      "label": {
+        "en": "3V3 · L J52",
+        "ru": "3V3 · L J52"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -360,
+      "y": 60,
+      "label": {
+        "ru": "120 Ω OFF",
+        "en": "120 Ω OFF"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "cable",
+      "type": "gravityCable",
+      "x": -250,
+      "y": 290,
+      "mount": "iso",
+      "label": {
+        "ru": "Gravity · T R − +",
+        "en": "Gravity · T R − +"
+      },
+      "rotation": 0,
+      "evidence": "observed"
+    },
+    {
+      "id": "SOIL1",
+      "type": "sen0601",
+      "x": -900,
+      "y": 40,
+      "label": {
+        "ru": "SEN0601 · №1",
+        "en": "SEN0601 · #1"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "pico2",
+      "type": "rp2350w",
+      "mount": "board",
+      "evidence": "observed",
+      "x": 800,
+      "y": 925,
+      "rotation": 0,
+      "label": {
+        "en": "Pico 2 WH · R · C35-C54 / H35-H54",
+        "ru": "Pico 2 WH · R · C35-C54 / H35-H54"
+      },
+      "description": {
+        "en": "USB toward row 35. No jumpers.",
+        "ru": "USB к ряду 35. Без перемычек."
+      }
+    },
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": 1250,
+      "y": 300,
+      "rotation": 0,
+      "label": {
+        "en": "PeakTech P 4390",
+        "ru": "PeakTech P 4390"
+      },
+      "description": {
+        "en": "Right of the board. Test leads connected to nothing.",
+        "ru": "Справа от платы. Щупы никуда не подключены."
+      }
+    },
+    {
+      "id": "RL",
+      "type": "resistor",
+      "x": 617,
+      "y": 1018,
+      "label": {
+        "en": "RL · 10 kΩ",
+        "ru": "RL · 10 кОм"
+      },
+      "evidence": "planned",
+      "mount": "board",
+      "leadHoles": [
+        "hM43",
+        "hM45"
+      ],
+      "ohms": 10000
+    },
+    {
+      "id": "SW1",
+      "type": "dfr0457",
+      "x": 1260,
+      "y": 1040,
+      "label": {
+        "en": "Light 1 · DFR0457",
+        "ru": "Свет 1 · DFR0457"
+      },
+      "rotation": 180
+    },
+    {
+      "id": "G",
+      "type": "leverSplice",
+      "x": 1700,
+      "y": 1210,
+      "label": {
+        "en": "G · 24 V return",
+        "ru": "G · Минус 24 В"
+      }
+    },
+    {
+      "id": "PS1",
+      "type": "com20",
+      "x": 750,
+      "y": 1510,
+      "label": {
+        "en": "COM20R1 · 24 V side only",
+        "ru": "COM20R1 · только выход 24 В"
+      }
+    },
+    {
+      "id": "P",
+      "type": "dcPlug",
+      "x": 1960,
+      "y": 865,
+      "label": {
+        "en": "P · original COM20R1 plug",
+        "ru": "P · штатный штекер COM20R1"
+      },
+      "part": "COM20R1 · 5.5 × 2.1 × 10 mm"
+    },
+    {
+      "id": "L1",
+      "type": "cop20fs",
+      "x": 2280,
+      "y": 808,
+      "label": {
+        "en": "COP20FS · 20 W",
+        "ru": "COP20FS · 20 Вт"
+      }
+    },
+    {
+      "id": "HDR",
+      "type": "pinHeader",
+      "ways": 3,
+      "x": 674.5,
+      "y": 1041.5,
+      "rotation": 90,
+      "mount": "board",
+      "evidence": "planned",
+      "label": {
+        "en": "HDR · 3 pins · J43-45",
+        "ru": "HDR · 3 штыря · J43-45"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "supply",
+      "power": "on",
+      "title": {
+        "en": "1 · Check the intact supply",
+        "ru": "1 · Проверка целого БП"
+      },
+      "instruction": {
+        "en": "Expand the title for exact parts and counts. Start unplugged. Verify COM20R1 for one COP20FS, DC 24 V. Check the AC label against local mains. The sheet says 100-220 V. At 230 V stop unless the unit explicitly covers 230 V. P 4390 on USB, HOLD/REL off.",
+        "ru": "Разверните заголовок для точного списка деталей. Начните без питания. Сверьте COM20R1 для одной COP20FS, выход 24 В DC. Проверьте вход по шильдику. В паспорте 100-220 В. Для сети 230 В нужен явный допуск 230 В на самом БП. P 4390 по USB, HOLD/REL выкл."
+      },
+      "expected": {
+        "en": "Near +24 V, centre positive. No load.",
+        "ru": "Около +24 В, плюс в центре. Без нагрузки."
+      },
+      "stop": {
+        "en": "Unplug if reversed, outside +22.8 to +24.0 V DC, unstable or unclear. Do not reverse wires to compensate.",
+        "ru": "При обратном знаке, выходе за +22,8...+24,0 В DC, нестабильном или неясном результате отключите БП. Не меняйте провода местами."
+      },
+      "leads": [],
+      "completableBy": "person",
+      "layout": {
+        "absent": [
+          "esp",
+          "oled",
+          "R1",
+          "rigol",
+          "P1",
+          "P2",
+          "usb-cable",
+          "black-free",
+          "tx",
+          "rx",
+          "gnd",
+          "v33",
+          "iso",
+          "cable",
+          "SOIL1",
+          "board",
+          "SW1",
+          "P",
+          "G",
+          "L1",
+          "RL",
+          "pico2",
+          "HDR"
+        ],
+        "devices": [
+          {
+            "id": "PS1",
+            "x": 400,
+            "y": 840
+          }
+        ],
+        "wires": [
+          {
+            "id": "plus",
+            "via": [
+              [
+                1500,
+                660
+              ],
+              [
+                1500,
+                1160
+              ],
+              [
+                1230,
+                1160
+              ]
+            ]
+          },
+          {
+            "id": "minus",
+            "via": [
+              [
+                1377,
+                700
+              ],
+              [
+                1430,
+                700
+              ],
+              [
+                1430,
+                1120
+              ],
+              [
+                1290,
+                1120
+              ]
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "jack",
+          "title": {
+            "en": "Identify the DC lead",
+            "ru": "Опознать выходной кабель"
+          },
+          "instruction": {
+            "en": "Unplug mains and lamp. Follow the barrel plug back to the marked 24 V output. Keep the AC cord separate. Check the probe tips can touch centre and sleeve separately without bridging or forcing them.",
+            "ru": "БП вне розетки, лампа отсоединена. Проследите провод от круглого штекера до выхода 24 В БП. Отложите сетевой шнур отдельно. Проверьте, что щупы касаются центра и гильзы раздельно, без замыкания и усилия."
+          },
+          "expected": {
+            "en": "Known 24 V lead, cable intact. Stop if uncertain.",
+            "ru": "Кабель 24 В точно определён и цел. При сомнениях остановитесь."
+          },
+          "targets": [
+            "PS1"
+          ]
+        },
+        {
+          "id": "volts",
+          "title": {
+            "en": "Check DC polarity",
+            "ru": "Проверить полярность DC"
+          },
+          "instruction": {
+            "en": "V DC. With no lamp, power COM20. Black COM on the outer sleeve, red VΩ inside the original plug. Do not bridge. Lift probes, unplug mains and wait for 0 V across the same contacts. Remove probes.",
+            "ru": "V DC. Включите COM20 без лампы. Чёрный COM на внешнюю гильзу, красный VΩ внутрь штатного штекера. Не замкните контакты. Уберите щупы, выньте вилку из розетки и дождитесь 0 В на тех же контактах. Снимите щупы."
+          },
+          "expected": {
+            "en": "Centre positive, +22.8 to +24.0 V DC.",
+            "ru": "Плюс в центре, от +22,8 до +24,0 В DC."
+          },
+          "targets": [
+            "minus",
+            "plus"
+          ],
+          "leads": [
+            "minus",
+            "plus"
+          ],
+          "min": 22.8,
+          "max": 24,
+          "unit": "V"
+        }
+      ],
+      "meter": "DMM",
+      "mode": "voltage"
+    },
+    {
+      "id": "wire",
+      "power": "off",
+      "title": {
+        "en": "2 · Wire without power",
+        "ru": "2 · Монтаж без питания"
+      },
+      "instruction": {
+        "en": "Mains plug out and in sight, 0 V confirmed. Disconnect ESP USB at the PC. Lamp unplugged. Verify IO10 at L I44 and GND at L I43 with J1 on the right. Check Gravity by pin number. Keep 24 V off the breadboard.",
+        "ru": "Сетевая вилка вынута и на виду, 0 В подтверждено. Отсоедините USB ESP от ПК. Лампа отключена. Справа на J1 сверьте IO10 в L I44 и GND в L I43. Сверьте Gravity по номерам контактов. 24 В только вне макетной платы."
+      },
+      "expected": {
+        "en": "Firm terminals. No stray strands or bridges.",
+        "ru": "Зажимы затянуты. Нет торчащих жил и перемычек между цепями."
+      },
+      "stop": {
+        "en": "Stop on a mismatch, short or any connection across the optocoupler barrier.",
+        "ru": "Стоп при несовпадении, КЗ или связи между сторонами оптопары."
+      },
+      "leads": [],
+      "completableBy": "person",
+      "layout": {
+        "absent": [
+          "oled",
+          "rigol",
+          "P1",
+          "P2",
+          "black-free",
+          "tx",
+          "rx",
+          "gnd",
+          "v33",
+          "iso",
+          "cable",
+          "SOIL1",
+          "pico2"
+        ],
+        "wires": [
+          {
+            "id": "plus",
+            "to": "SW1:VIN",
+            "via": [
+              [
+                1560,
+                680
+              ],
+              [
+                1560,
+                1193
+              ]
+            ]
+          },
+          {
+            "id": "minus",
+            "to": "SW1:GND",
+            "via": [
+              [
+                1377,
+                730
+              ],
+              [
+                1590,
+                730
+              ],
+              [
+                1590,
+                1143
+              ]
+            ]
+          }
+        ],
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "off"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "bias",
+          "title": {
+            "en": "RL · M H43 ↔ H45",
+            "ru": "RL · M H43 ↔ H45"
+          },
+          "instruction": {
+            "en": "Check a separate 10 kΩ resistor in Ω. Fit it upright between H43 and H45 in M. Keep the bent lead clear of row 44 and the other lead. Leave R1 in place.",
+            "ru": "Проверьте отдельный резистор 10 кОм в режиме Ω. Вставьте стоймя в H43 и H45 секции M. Отогнутая ножка не должна касаться контактов ряда 44 или второй ножки. R1 оставьте на месте."
+          },
+          "expected": {
+            "en": "10 kΩ between signal and logic GND.",
+            "ru": "10 кОм между сигналом и землёй управления."
+          },
+          "targets": [
+            "RL"
+          ]
+        },
+        {
+          "id": "fit-ground-link",
+          "title": {
+            "en": "L J43 → M F43",
+            "ru": "L J43 → M F43"
+          },
+          "instruction": {
+            "en": "Fit a male-male jumper, L J43 → M F43.",
+            "ru": "Перемычка папа-папа L J43 → M F43."
+          },
+          "expected": {
+            "en": "GND · J1.12",
+            "ru": "GND · J1.12"
+          },
+          "targets": [
+            "ground-link",
+            "esp"
+          ]
+        },
+        {
+          "id": "fit-io10-link",
+          "title": {
+            "en": "L J44 → M F45",
+            "ru": "L J44 → M F45"
+          },
+          "instruction": {
+            "en": "Fit a male-male jumper, L J44 → M F45.",
+            "ru": "Перемычка папа-папа L J44 → M F45."
+          },
+          "expected": {
+            "en": "GPIO10 · J1.11",
+            "ru": "GPIO10 · J1.11"
+          },
+          "targets": [
+            "io10-link"
+          ]
+        },
+        {
+          "id": "fit-ref",
+          "title": {
+            "en": "HDR · M J43, J44, J45",
+            "ru": "Гребёнка · M J43, J44, J45"
+          },
+          "instruction": {
+            "en": "Seat the 3-pin 2.54 mm male header down column J in M, one pin per numbered row. Keep F44 to I44 empty. Use only a firm fit. Keep SW1 off the breadboard.",
+            "ru": "Поставьте гребёнку 1×3 с шагом 2,54 мм вдоль столбца J в секции M, по штырю в каждый из трёх рядов. F44, G44, H44 и I44 свободны. Проверьте плотную посадку. Сам SW1 оставьте вне макетки."
+          },
+          "expected": {
+            "en": "Three separate rows. No shared strip or rail.",
+            "ru": "Три отдельных ряда. Штыри не соединены общей полосой."
+          },
+          "targets": [
+            "HDR"
+          ]
+        },
+        {
+          "id": "fit-pwm",
+          "title": {
+            "en": "Gravity · black, red, green",
+            "ru": "Gravity · чёрный, красный, зелёный"
+          },
+          "instruction": {
+            "en": "Trace the unpowered harness to P1.3 GND, P1.2 unused, P1.1 control. For the pictured cable, put its socket on HDR with black at J43, red at J44 and green at J45. Check the keyed plug at SW1. Stop if the mapping differs.",
+            "ru": "Без питания сверьте жгут с P1.3 GND, P1.2 свободен, P1.1 сигнал. Наденьте колодку с фото на гребёнку в M. Чёрный в J43, красный в J44, зелёный в J45. Проверьте ключ разъёма SW1. При несовпадении остановитесь."
+          },
+          "expected": {
+            "en": "Black to ESP GND, green to GPIO10. Red has its own empty row. No 3.3 V, 5 V or 24 V here.",
+            "ru": "Чёрный идёт на GND ESP, зелёный на GPIO10. У красного отдельный свободный ряд. Питание на красный не подавайте."
+          },
+          "targets": [
+            "ref",
+            "unused-red",
+            "pwm"
+          ]
+        },
+        {
+          "id": "cut-dc",
+          "title": {
+            "en": "Mark and cut the 24 V pair",
+            "ru": "Пометить и разрезать пару 24 В"
+          },
+          "instruction": {
+            "en": "Only on the first supply, leave slack on both sides, clear of strain reliefs. Identify two insulated conductors. Label the same conductor A on both sides, the other B. Cut one at a time. Stop if the construction or pairing is unclear.",
+            "ru": "Только на первом БП оставьте запас длины с обеих сторон вдали от вводов. Найдите две изолированные жилы. Одну пометьте A с обеих сторон разреза, вторую B. Режьте по одной. При неясной конструкции или соответствии жил остановитесь."
+          },
+          "expected": {
+            "en": "Two matching pairs A-A and B-B, no exposed strands touching.",
+            "ru": "Две пары A-A и B-B, оголённые жилы не соприкасаются."
+          },
+          "targets": [
+            "PS1",
+            "P"
+          ]
+        },
+        {
+          "id": "trace-plug",
+          "title": {
+            "en": "Trace the original plug P",
+            "ru": "Прозвонить штатный штекер P"
+          },
+          "instruction": {
+            "en": "Strip to suit each clamp. With P 4390 in continuity, trace centre and sleeve to the loose plug wires. Mark centre + and sleeve - on both matching halves using A/B. Do not infer polarity from colours.",
+            "ru": "Зачистите жилы под зажимы. P 4390 в режиме прозвонки. На отрезке со штекером найдите жилы центра и гильзы. По меткам A/B перенесите плюс центра и минус гильзы на обе половины. Цвет не определяет полярность."
+          },
+          "expected": {
+            "en": "Each contact maps to one wire only. Stop if either pair is uncertain.",
+            "ru": "Каждый контакт звонится с одной жилой. При сомнении в любой паре остановитесь."
+          },
+          "targets": [
+            "P",
+            "PS1"
+          ]
+        },
+        {
+          "id": "fit-return",
+          "title": {
+            "en": "COM20 − → WAGO G 1",
+            "ru": "Минус БП → WAGO G 1"
+          },
+          "instruction": {
+            "en": "Supply negative to WAGO 221-413 port 1. Strip 11 mm at WAGO ends, close each lever and tug gently.",
+            "ru": "Минус со стороны БП на контакт 1 WAGO 221-413. Для WAGO зачистите 11 мм, закройте каждый рычаг и слегка потяните."
+          },
+          "expected": {
+            "en": "Firm fit",
+            "ru": "Надёжный контакт"
+          },
+          "targets": [
+            "return"
+          ]
+        },
+        {
+          "id": "fit-driver",
+          "title": {
+            "en": "G port 2 to SW1 power GND (P2.2)",
+            "ru": "G контакт 2 на силовой GND SW1 (P2.2)"
+          },
+          "instruction": {
+            "en": "Use the short 0.50 mm² jumper from G port 2 to SW1 power GND (middle screw P2.2). Keep clear of Gravity GND.",
+            "ru": "Короткой перемычкой 0,50 мм² соедините контакт 2 на G с силовым GND SW1 (средний винт P2.2). Не соединяйте с GND Gravity."
+          },
+          "expected": {
+            "en": "Firm fit",
+            "ru": "Надёжный контакт"
+          },
+          "targets": [
+            "driver"
+          ]
+        },
+        {
+          "id": "fit-sleeve",
+          "title": {
+            "en": "P sleeve wire → G port 3",
+            "ru": "Жила гильзы P → G контакт 3"
+          },
+          "instruction": {
+            "en": "Original plug sleeve wire (−) to G port 3.",
+            "ru": "Жилу гильзы штатного штекера (минус) на контакт 3 WAGO G."
+          },
+          "expected": {
+            "en": "Firm fit",
+            "ru": "Надёжный контакт"
+          },
+          "targets": [
+            "sleeve"
+          ]
+        },
+        {
+          "id": "fit-vin",
+          "title": {
+            "en": "COM20 + → VIN (P2.1)",
+            "ru": "Плюс БП → VIN (P2.1)"
+          },
+          "instruction": {
+            "en": "Supply positive to SW1 VIN (P2.1). Check A/B labels and board markings.",
+            "ru": "Плюс со стороны БП на SW1 VIN (P2.1). Сверьте метки A/B и маркировку модуля."
+          },
+          "expected": {
+            "en": "Firm fit",
+            "ru": "Надёжный контакт"
+          },
+          "targets": [
+            "vin"
+          ]
+        },
+        {
+          "id": "fit-out",
+          "title": {
+            "en": "SW1 VOUT (P2.3) → P centre wire",
+            "ru": "SW1 VOUT (P2.3) → жила центра P"
+          },
+          "instruction": {
+            "en": "SW1 VOUT (P2.3) → P centre wire.",
+            "ru": "SW1 VOUT (P2.3) → жила центра P."
+          },
+          "expected": {
+            "en": "Firm fit",
+            "ru": "Надёжный контакт"
+          },
+          "targets": [
+            "out"
+          ]
+        },
+        {
+          "id": "cold",
+          "title": {
+            "en": "Check before mating",
+            "ru": "Проверить до подключения"
+          },
+          "instruction": {
+            "en": "Mains and USB out. P 4390 continuity. Stop on a persistent short from power GND to VIN, VOUT or P1.3. Confirm supply + at VIN by its label. Trace VOUT to P centre, power GND to sleeve, J1.11 to P1.1 and J1.12 to P1.3. Lift leads. Check the red row is isolated from both neighbours.",
+            "ru": "БП вне розетки, USB снят. P 4390, прозвонка. Стоп при устойчивом КЗ силового GND с VIN, VOUT или P1.3. Проверьте по метке плюс БП на VIN. Прозвоните VOUT до центра P, силовой GND до гильзы, J1.11 до P1.1 и J1.12 до P1.3. Уберите щупы. Проверьте, что красный не звонится с соседними рядами."
+          },
+          "expected": {
+            "en": "Four paths closed. Power return stays isolated from logic GND.",
+            "ru": "Четыре пути проводят. Силовой минус изолирован от земли управления."
+          },
+          "targets": [
+            "minus",
+            "plus"
+          ],
+          "leads": [
+            "minus",
+            "plus"
+          ]
+        },
+        {
+          "id": "fit-bar",
+          "title": {
+            "en": "Insert P into the COP20FS socket",
+            "ru": "Вставьте P в гнездо COP20FS"
+          },
+          "instruction": {
+            "en": "With mains still unplugged, secure cables against pull, cover terminals and insert the original plug P into COP20FS.",
+            "ru": "БП по-прежнему вне розетки. Закрепите кабели от натяжения, закройте клеммы и вставьте штатный штекер P в COP20FS."
+          },
+          "expected": {
+            "en": "Lamp secured, pointing away from eyes and water.",
+            "ru": "Лампа закреплена вдали от воды и направлена от глаз."
+          },
+          "targets": [
+            "bar",
+            "P",
+            "L1"
+          ]
+        }
+      ],
+      "meter": "DMM",
+      "mode": "continuity"
+    },
+    {
+      "id": "manual",
+      "power": "on",
+      "title": {
+        "en": "3 · Manual light",
+        "ru": "3 · Ручное управление"
+      },
+      "instruction": {
+        "en": "Keep COM20 off mains until the last action. Use D01-N01 C3 Odin only. Preserve soil-1, always_on and all other settings. Leave pump disconnected.",
+        "ru": "COM20 отключён от сети до последнего действия. Только D01-N01 C3 Odin. Сохраните soil-1, always_on и все остальные настройки. Насос остаётся отключённым."
+      },
+      "expected": {
+        "en": "Dark at first, then visible ON and OFF. light_output is the Node output, not measured light.",
+        "ru": "Сначала темно, затем лампа загорается и гаснет. light_output показывает выход узла, освещённость не измеряется."
+      },
+      "stop": {
+        "en": "If the Node, control or output differs, unplug COM20 immediately. Keep it disconnected until resolved.",
+        "ru": "Если узел, управление или свет не соответствуют ожиданию, немедленно отключите COM20 от сети до выяснения причины."
+      },
+      "leads": [],
+      "completableBy": "person",
+      "layout": {
+        "absent": [
+          "oled",
+          "R1",
+          "rigol",
+          "P1",
+          "P2",
+          "black-free",
+          "tx",
+          "rx",
+          "gnd",
+          "v33",
+          "iso",
+          "cable",
+          "SOIL1",
+          "DMM",
+          "pico2"
+        ],
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "on"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "usb",
+          "title": {
+            "en": "Restore ESP USB and set channel 1",
+            "ru": "Вернуть USB ESP и настроить канал 1"
+          },
+          "instruction": {
+            "en": "Reconnect USB at PC. Confirm node-579814 online and soil-1 present. In #/hardware/nodes/node-579814/config add DFR0457 once. Set ID light-1. Advanced mode, Light, channel 1 (GPIO10). Apply only this addition.",
+            "ru": "Верните USB в ПК. Убедитесь, что node-579814 онлайн и soil-1 на месте. В #/hardware/nodes/node-579814/config добавьте один DFR0457. Задайте ID light-1. В расширенном режиме выберите «Свет», канал 1 (GPIO10). Примените только это добавление."
+          },
+          "expected": {
+            "en": "Online, applied, soil-1 and light-1 after reboot.",
+            "ru": "После перезапуска online, applied, есть soil-1 и light-1."
+          },
+          "targets": [
+            "esp-micro-usb"
+          ]
+        },
+        {
+          "id": "on-off",
+          "title": {
+            "en": "OFF → ON → OFF",
+            "ru": "Выкл. → Вкл. → Выкл."
+          },
+          "instruction": {
+            "en": "Open #/hardware/nodes/node-579814/components/light-1. Select Off. Refresh for a fresh 0%. Power COM20. Only if dark, wait 60 s from restart or last Off, select On then Off. Use 0/100 until PWM is enabled and verified.",
+            "ru": "Откройте #/hardware/nodes/node-579814/components/light-1. Нажмите «Выкл.». Обновите для свежих 0%. Подключите COM20 к сети. Только если темно, через 60 с от перезапуска или последнего «Выкл.» нажмите «Вкл.», затем «Выкл.». До настройки и проверки ШИМ только 0/100."
+          },
+          "expected": {
+            "en": "Lamp responds and stays off. Unplug COM20 after use.",
+            "ru": "Лампа загорается и гаснет. После работы отключите COM20 от сети."
+          },
+          "targets": [
+            "PS1",
+            "L1",
+            "SW1"
+          ]
+        }
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-green-io5",
+      "from": "board:aL45",
+      "to": "board:eM35",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "via": [
+        [
+          194,
+          1094
+        ],
+        [
+          194,
+          918
+        ],
+        [
+          558,
+          918
+        ]
+      ],
+      "label": {
+        "en": "GPIO5 · L A45 → M E35",
+        "ru": "GPIO5 · L A45 → M E35"
+      },
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "evidence": "observed"
+    },
+    {
+      "id": "wire-blue-gnd",
+      "from": "board:aL48",
+      "to": "board:eM40",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "via": [
+        [
+          194,
+          1142
+        ],
+        [
+          194,
+          998
+        ],
+        [
+          574,
+          998
+        ],
+        [
+          574,
+          1014
+        ]
+      ],
+      "label": {
+        "en": "GND · L A48 → M E40",
+        "ru": "GND · L A48 → M E40"
+      },
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "evidence": "observed"
+    },
+    {
+      "id": "wire-purple",
+      "from": "board:jL53",
+      "to": "P2:tip",
+      "color": "#8b5cf6",
+      "kind": "circuit",
+      "via": [
+        [
+          402,
+          1222
+        ],
+        [
+          402,
+          1340
+        ],
+        [
+          -340,
+          1340
+        ],
+        [
+          -340,
+          784
+        ]
+      ],
+      "label": {
+        "en": "3V3 · L J53 → CH2",
+        "ru": "3V3 · L J53 → CH2"
+      },
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "evidence": "observed"
+    },
+    {
+      "id": "wire-white",
+      "from": "board:cM35",
+      "to": "P1:tip",
+      "color": "#dbe4ec",
+      "kind": "circuit",
+      "label": {
+        "en": "GPIO5 · M C35 → CH1",
+        "ru": "GPIO5 · M C35 → CH1"
+      },
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "via": [
+        [
+          526,
+          902
+        ],
+        [
+          -356,
+          902
+        ],
+        [
+          -356,
+          924
+        ]
+      ],
+      "evidence": "observed"
+    },
+    {
+      "id": "wire-black",
+      "from": "board:cM40",
+      "to": "black-free:leg",
+      "color": "#1f2937",
+      "kind": "circuit",
+      "label": {
+        "en": "GND · M C40 → CH1 + CH2",
+        "ru": "GND · M C40 → CH1 + CH2"
+      },
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "via": [
+        [
+          510,
+          1014
+        ],
+        [
+          510,
+          1316
+        ],
+        [
+          -412,
+          1316
+        ]
+      ],
+      "evidence": "observed"
+    },
+    {
+      "id": "oled-brown-vcc",
+      "from": "board:jL10",
+      "to": "board:jL3",
+      "color": "#a56a45",
+      "kind": "circuit",
+      "via": [
+        [
+          428,
+          534
+        ],
+        [
+          428,
+          422
+        ]
+      ],
+      "label": {
+        "ru": "VCC · L J10 → J3",
+        "en": "VCC · L J10 → J3"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-red-gnd",
+      "from": "board:jL11",
+      "to": "board:jL5",
+      "color": "#e04553",
+      "kind": "circuit",
+      "via": [
+        [
+          413,
+          550
+        ],
+        [
+          413,
+          454
+        ]
+      ],
+      "label": {
+        "ru": "GND · L J11 → J5",
+        "en": "GND · L J11 → J5"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-orange-sck",
+      "from": "board:jL12",
+      "to": "board:jL2",
+      "color": "#f59e0b",
+      "kind": "circuit",
+      "via": [
+        [
+          443,
+          566
+        ],
+        [
+          443,
+          406
+        ]
+      ],
+      "label": {
+        "ru": "SCK · L J12 → J2",
+        "en": "SCK · L J12 → J2"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-yellow-sda",
+      "from": "board:jL13",
+      "to": "board:jL1",
+      "color": "#eab308",
+      "kind": "circuit",
+      "via": [
+        [
+          458,
+          582
+        ],
+        [
+          458,
+          390
+        ]
+      ],
+      "label": {
+        "ru": "SDA · L J13 → J1",
+        "en": "SDA · L J13 → J1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "rigol-ch1-bnc",
+      "from": "rigol:CH1",
+      "to": "P1:BNC",
+      "color": "#ffcd3c",
+      "kind": "circuit",
+      "via": [],
+      "label": {
+        "en": "RIGOL CH1 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol-ch2-bnc",
+      "from": "rigol:CH2",
+      "to": "P2:BNC",
+      "color": "#33cdf2",
+      "kind": "circuit",
+      "via": [],
+      "label": {
+        "en": "RIGOL CH2 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH2"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "esp-micro-usb",
+      "from": "usb-cable:USB",
+      "to": "esp:USB",
+      "color": "#94a3b8",
+      "kind": "circuit",
+      "label": {
+        "en": "USB · check step power",
+        "ru": "USB · питание по шагу"
+      },
+      "evidence": "observed",
+      "via": []
+    },
+    {
+      "id": "ground-1",
+      "kind": "circuit",
+      "from": "P1:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH1 clip on the shared black jumper pin",
+        "ru": "Зажим CH1 на общем штыре чёрного провода"
+      },
+      "via": []
+    },
+    {
+      "id": "ground-2",
+      "kind": "circuit",
+      "from": "P2:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH2 clip on the shared black jumper pin",
+        "ru": "Зажим CH2 на общем штыре чёрного провода"
+      },
+      "via": []
+    },
+    {
+      "id": "dfr-t",
+      "kind": "circuit",
+      "from": "cable:green",
+      "to": "tx:test",
+      "color": "#1c9b5e",
+      "via": [
+        [
+          -234,
+          380
+        ],
+        [
+          130,
+          380
+        ],
+        [
+          130,
+          1046
+        ]
+      ],
+      "label": {
+        "en": "T ← GPIO18 · L A42",
+        "ru": "T ← GPIO18 · L A42"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-r",
+      "kind": "circuit",
+      "from": "cable:blue",
+      "to": "rx:test",
+      "color": "#2450a4",
+      "via": [
+        [
+          -210,
+          370
+        ],
+        [
+          140,
+          370
+        ],
+        [
+          140,
+          1030
+        ]
+      ],
+      "label": {
+        "en": "R → GPIO19 · L A41",
+        "ru": "R → GPIO19 · L A41"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-gnd",
+      "kind": "circuit",
+      "from": "cable:black",
+      "to": "gnd:test",
+      "color": "#161c27",
+      "via": [
+        [
+          -186,
+          360
+        ],
+        [
+          150,
+          360
+        ],
+        [
+          150,
+          1014
+        ]
+      ],
+      "label": {
+        "en": "− · GND · L A40",
+        "ru": "− · GND · L A40"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-3v3",
+      "kind": "circuit",
+      "from": "cable:red",
+      "to": "v33:test",
+      "color": "#d9302c",
+      "via": [
+        [
+          -162,
+          350
+        ],
+        [
+          440,
+          350
+        ],
+        [
+          440,
+          1206
+        ]
+      ],
+      "label": {
+        "en": "+ · 3V3 · L J52",
+        "ru": "+ · 3V3 · L J52"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-brown",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "SOIL1:VCC",
+      "color": "#8b5a2b",
+      "via": [
+        [
+          -117,
+          20
+        ],
+        [
+          -470,
+          20
+        ],
+        [
+          -470,
+          63
+        ]
+      ],
+      "label": {
+        "en": "Brown · VCC → RS485 12V",
+        "ru": "Коричневый · VCC → 12V RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-black",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "SOIL1:GND",
+      "color": "#1f2937",
+      "via": [
+        [
+          -150,
+          30
+        ],
+        [
+          -462,
+          30
+        ],
+        [
+          -462,
+          93
+        ]
+      ],
+      "label": {
+        "en": "Black · GND → RS485 GND (isolated)",
+        "ru": "Чёрный · GND → GND RS485 (изолирована)"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-yellow",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "SOIL1:A",
+      "color": "#eab308",
+      "via": [
+        [
+          -183,
+          40
+        ],
+        [
+          -454,
+          40
+        ],
+        [
+          -454,
+          123
+        ]
+      ],
+      "label": {
+        "en": "Yellow · A → RS485 A",
+        "ru": "Жёлтый · A → A RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-blue",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "SOIL1:B",
+      "color": "#2563eb",
+      "via": [
+        [
+          -217,
+          50
+        ],
+        [
+          -446,
+          50
+        ],
+        [
+          -446,
+          153
+        ]
+      ],
+      "label": {
+        "en": "Blue · B → RS485 B",
+        "ru": "Синий · B → B RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "ref",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#161c27",
+      "via": [
+        [
+          1180,
+          1062
+        ],
+        [
+          1180,
+          1126
+        ]
+      ],
+      "from": "HDR:1b",
+      "to": "SW1:signalGND"
+    },
+    {
+      "id": "pwm",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#008960",
+      "via": [
+        [
+          1140,
+          1094
+        ],
+        [
+          1140,
+          1159
+        ]
+      ],
+      "from": "HDR:3b",
+      "to": "SW1:control"
+    },
+    {
+      "id": "return",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#161c27",
+      "via": [
+        [
+          1722,
+          1726
+        ]
+      ],
+      "from": "PS1:sleeve",
+      "to": "G:1"
+    },
+    {
+      "id": "driver",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#161c27",
+      "via": [
+        [
+          1759,
+          1370
+        ],
+        [
+          1640,
+          1370
+        ],
+        [
+          1640,
+          1143
+        ]
+      ],
+      "from": "G:2",
+      "to": "SW1:GND"
+    },
+    {
+      "id": "sleeve",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#161c27",
+      "via": [
+        [
+          1796,
+          1350
+        ],
+        [
+          1860,
+          1350
+        ],
+        [
+          1860,
+          911
+        ]
+      ],
+      "from": "G:3",
+      "to": "P:sleeve"
+    },
+    {
+      "id": "vin",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#d62728",
+      "via": [],
+      "from": "PS1:center",
+      "to": "SW1:VIN"
+    },
+    {
+      "id": "out",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#d62728",
+      "via": [
+        [
+          1660,
+          1092
+        ],
+        [
+          1660,
+          883
+        ]
+      ],
+      "from": "SW1:VOUT",
+      "to": "P:center"
+    },
+    {
+      "id": "bar",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#64748b",
+      "via": [],
+      "from": "P:plug",
+      "to": "L1:jack"
+    },
+    {
+      "id": "minus",
+      "kind": "lead",
+      "evidence": "planned",
+      "color": "#161c27",
+      "via": [],
+      "from": "DMM:COM",
+      "to": "PS1:sleeve"
+    },
+    {
+      "id": "plus",
+      "kind": "lead",
+      "evidence": "planned",
+      "color": "#d62728",
+      "via": [],
+      "from": "DMM:VΩ",
+      "to": "PS1:center"
+    },
+    {
+      "id": "ground-link",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#161c27",
+      "via": [],
+      "from": "board:jL43",
+      "to": "board:fM43",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "io10-link",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#008960",
+      "via": [
+        [
+          468,
+          1078
+        ],
+        [
+          468,
+          1094
+        ]
+      ],
+      "from": "board:jL44",
+      "to": "board:fM45",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "unused-red",
+      "from": "HDR:2b",
+      "to": "SW1:signalVCC",
+      "color": "#d62728",
+      "kind": "circuit",
+      "evidence": "planned",
+      "via": [
+        [
+          1160,
+          1078
+        ],
+        [
+          1160,
+          1143
+        ]
+      ],
+      "label": {
+        "en": "Red · isolated row",
+        "ru": "Красный · свободный ряд"
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "en": "Dry bench. Keep mains accessible. Never open the supply or cut the AC lead. Only cut the identified 24 V output after unplugging mains and checking 0 V. Stop on heat, smell or unexpected light. Unplug COM20 first, then ESP USB.",
+      "ru": "Сухой стенд, вилка в доступе. Не вскрывайте БП и не режьте сетевой шнур. Разрезать можно только точно опознанный выход 24 В после отключения вилки от сети и проверки 0 В. При нагреве, запахе или неожиданном свете отключите сначала COM20 от сети, затем USB ESP."
+    },
+    {
+      "en": "24 V stays off the breadboard. Keep power return separate from ESP and RS485. No probe ground clips on this circuit. Hidden parts stay in place.",
+      "ru": "24 В только вне макетной платы. Силовой минус отдельно от ESP и RS485. Земли осциллографа сюда не подключать. Скрытые детали остаются на месте."
+    },
+    {
+      "en": "KNOWN ISSUE - RISK ACCEPTED (PROTOTYPE), 2026-12-20: 3V3 briefly exceeds 3.6 V at USB power-up. Details: docs/hardware/rigol-dho814.md.",
+      "ru": "ИЗВЕСТНАЯ ПРОБЛЕМА - РИСК ПРИНЯТ (ПРОТОТИП), 2026-12-20: при подаче USB 3V3 кратко превышает 3,6 В. Подробности: docs/hardware/rigol-dho814.md."
+    }
+  ],
+  "kind": "procedure",
+  "description": {
+    "en": "Preparation · D01-N01 C3 Odin\n• On the bench · ESP32-C3 in L with USB, P 4390, R1, scope, OLED and soil sensor. Keep all existing wiring. USB interruption pauses Idunn readings. Pump disconnected.\n• Step 1 · One intact COM20R1 and insulated COM and VΩ probes. Keep the second kit intact. Check all parts before cutting.\n• Step 2 · One COP20FS, spare DFR0457 V1.0 with PH2.0-3P harness, extra 10 kΩ resistor RL, a 3-pin 2.54 mm male header and 2 male-male jumpers, WAGO 221-413, one short 0.50 mm² wire to SW1 power GND, labels, cutters, stripper, screwdriver, insulation and strain relief. Check clamp fit and ratings (24 V DC, ≥1 A).\n• Step 3 · Use the same assembly. P represents the original plug end after the cut. The COM20 drawing still shows its moulded plug. There is only one plug. The plain jumper rows (vin, out, bar) are cable cores and a mating connection. Bring only the jumpers, harness and short wire listed above. The default header title says 4-pin. Use the 3-pin variant shown in the drawing.",
+    "ru": "Подготовка · D01-N01 C3 Odin\n• На стенде · ESP32-C3 в L с USB, P 4390, R1, осциллограф, OLED и датчик почвы. Существующую разводку сохраните. Без USB показания Idunn временно прервутся. Насос отключён.\n• Шаг 1 · Один целый COM20R1 и изолированные щупы COM и VΩ. Второй комплект оставьте целым. Проверьте наличие всего до разреза.\n• Шаг 2 · Одна COP20FS, отдельный DFR0457 V1.0 со жгутом PH2.0-3P, дополнительный резистор 10 кОм RL, гребёнка 1×3 с шагом 2,54 мм и 2 перемычки папа-папа, WAGO 221-413, короткий провод 0,50 мм² на силовой GND SW1, метки, бокорезы, стриппер, отвёртка, изоляция и крепёж для разгрузки кабеля. Проверьте зажимы и допуски силовых деталей (24 В DC, ≥1 А).\n• Шаг 3 · Всё уже собрано. P обозначает отрезок со штатным штекером. На рисунке БП штекер тоже виден, физически он один. Строка перемычек без указания контактов (vin, out, bar) обозначает жилы и стык разъёмов. Достаточно перечисленных выше перемычек, жгута и короткого провода. В списке может быть базовое название «4-пиновый». На схеме выбрана гребёнка из 3 штырей."
+  },
+  "requiredNets": [
+    [
+      "board:iL44",
+      "SW1:control"
+    ],
+    [
+      "board:iL43",
+      "SW1:signalGND"
+    ],
+    [
+      "board:iL44",
+      "RL:2"
+    ],
+    [
+      "board:iL43",
+      "RL:1"
+    ],
+    [
+      "PS1:center",
+      "SW1:VIN"
+    ],
+    [
+      "PS1:sleeve",
+      "SW1:GND"
+    ],
+    [
+      "SW1:VOUT",
+      "P:center"
+    ],
+    [
+      "PS1:sleeve",
+      "P:sleeve"
+    ],
+    [
+      "P:center",
+      "L1:center"
+    ],
+    [
+      "P:sleeve",
+      "L1:sleeve"
+    ],
+    [
+      "board:jM43",
+      "SW1:signalGND"
+    ],
+    [
+      "board:jM44",
+      "SW1:signalVCC"
+    ],
+    [
+      "board:jM45",
+      "SW1:control"
+    ]
+  ],
+  "reviewRequired": false
+}

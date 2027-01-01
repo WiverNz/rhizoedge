@@ -232,8 +232,7 @@ on these contacts".
 
 ## M13-057 checks prepared for automatic recording
 
-The meter checks of the [M13-057 list](bring-up.md#m13-057-what-is-still-checked-by-hand)
-that no walkthrough step holds yet. Record them against the walkthrough drawn
+Meter checks from the [M13-057 list](bring-up.md#m13-057-what-is-still-checked-by-hand) and [first lamp](../wiring/grow-light-1-dfr0457.json). Record them against the walkthrough drawn
 for the part on the day it is wired (AGENTS.md §Bench Wiring), with these labels
 and criteria. Inside the range is no pass until the owner confirms the display.
 
@@ -248,7 +247,7 @@ and criteria. Inside the range is no pass until the owner confirms the display.
 | SEN0368 IO2 high | V DC | on, IO2 on no GPIO | 2.4-3.6 V | `--label sen0368-io2-high --criterion "2.4 V to 3.6 V"` |
 | SEN0368 VIN | V DC | on | 5-12 V | `--label sen0368-vin --criterion "5 V to 12 V"` |
 | DFR0845 logic `+` | V DC | on | 3.2-3.4 V | `--label dfr0845-plus --criterion "3.2 V to 3.4 V"` |
-| COM20 output | V DC | on, no load | 22.8-25.2 V | `--label com20 --criterion "22.8 V to 25.2 V"` |
+| COM20 output | V DC | on, no load | +22.8 to +24.0 V, intact DC plug before cutting, red inside and black on sleeve. Check 0 V after unplugging mains | `--label com20 --criterion "22.8 V to 24.0 V"` |
 | Board 3V3 rail (C6, Pico) | V DC | USB on | 3.2-3.4 V | `--label 3v3-<board> --criterion "3.2 V to 3.4 V"` |
 
 ## M11 checks prepared for automatic recording
