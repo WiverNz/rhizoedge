@@ -10,8 +10,8 @@
     "ru": "План. Фото A1-A3 есть. Электрические проверки M11 не подтверждены."
   },
   "description": {
-    "en": "7 phases. Check loose parts while Idunn streams data. Only relevant parts are visible. Leave hidden wiring in place. Confirm the 2026-12-31 EIC-406 record before assembly. Use Fit to view (Ctrl+0) for an overview. Hover over a wire to see both ends. Crossings without a contact are not connections.",
-    "ru": "7 этапов. Сначала проверьте свободные детали, пока Idunn передаёт данные. На экране только нужная часть стенда. Скрытое остаётся на месте. Запись EIC-406 от 31.12.2026 сверить перед монтажом. Для обзора нажмите «Вся схема» (Ctrl+0). Наведите курсор на провод, чтобы увидеть оба конца. Пересечение без контакта не соединяет провода."
+    "en": "Preparation for D01-BENCH01 · record v7. Check actual items and deliveries. Gather only what the next step needs.\n• Already recorded · EIC-406, ESP32-C3 #1 with USB, DFR0845 with Gravity cable, SEN0601 in Idunn, R1 10 kΩ and existing jumpers. Leave hidden equipment in place.\n• Add · 1 DFR0523 with driver and suitable harness, 1 DFR0457 V1.0 with Gravity harness, 1 LS03-1A66-PA-500W, 1 SEN0454. Bring 1 × 1 kΩ (RD) and 2 × 10 kΩ (RG and temporary RT). Leave R1 installed.\n• Power · 1 GlobTek 5.95 V / 3 A with 1 Tensility 10-03671 (5.5 × 2.5 mm) for the pump. 1 Seeed 12 V / 2 A with 1 Delock 65421 (5.5 × 2.1 mm) for SEN0454 only. Keep both unplugged.\n• Protection · 1 IMAXX H7120 holder, 1 FK1 MINI 3 A fuse, 1 WAGO 221-415 (G), 2 WAGO 221-412 (P, Q), 2 lengths of 0.5 mm² wire for GND and VIN.\n• Instruments · PeakTech P 4390 and Rigol DHO814 already recorded. Check both USB data links. Bring 1 black COM and 1 red VΩ lead. For simultaneous capture use 4 ×10 probes with ground clips. P1 and P2 are recorded, add P3 and P4.\n• Signal wiring · 4 male-to-male jumpers for control, 2 more for scope grounds, 3 hook posts for CH1-3 (reuse the two old taps if suitable). Prepare 4 insulated pin adapters for the sensors, 1 pin for D and 1 pin-to-bare lead for G2. The automatic jumper count includes plugs and harness connections.\n• B3c only · 1 AA 1.5 V, 1 holder, RT from above and 3 insulated clip links.\n• Tools and supplies · screwdriver, wire stripper, insulation, ties, water and wipes. For the dose add 1 reservoir, 1 tray, inlet and outlet tubing and 1 graduated 10 mL cylinder.\n\n7 phases. Check loose parts while Idunn streams data. Only relevant parts are visible. Leave hidden wiring in place. Confirm the 2026-12-31 EIC-406 record before assembly. Use Fit to view (Ctrl+0) for an overview. Hover over a wire to see both ends. Crossings without a contact are not connections.",
+    "ru": "Подготовка для D01-BENCH01 · запись v7. Сверьте наличие и получение деталей. Доставайте только нужное для ближайшего шага.\n• Уже на стенде по записи · EIC-406, ESP32-C3 №1 с USB, DFR0845 с кабелем Gravity, SEN0601 в грунте Idunn, R1 10 кОм и перемычки. Скрытое оборудование оставьте на месте.\n• Добавить · по одному DFR0523 с драйвером и подходящим жгутом, DFR0457 V1.0 с жгутом Gravity, LS03-1A66-PA-500W и SEN0454. Резисторы 1 кОм × 1 (RD) и 10 кОм × 2 (RG и временный RT). R1 не снимать.\n• Питание · для насоса 1 GlobTek 5,95 В / 3 А и 1 Tensility 10-03671 (5,5 × 2,5 мм). Только для SEN0454 1 Seeed 12 В / 2 А и 1 Delock 65421 (5,5 × 2,1 мм). Оба БП оставить отключёнными.\n• Защита · 1 держатель IMAXX H7120, 1 предохранитель FK1 MINI 3 А, 1 WAGO 221-415 (G), 2 WAGO 221-412 (P, Q), 2 отрезка провода 0,5 мм² для GND и VIN.\n• Приборы · PeakTech P 4390 и Rigol DHO814 уже в записи. Сверить оба USB-кабеля передачи данных. Подготовить 1 чёрный щуп COM и 1 красный VΩ. Для одновременной записи нужны 4 щупа ×10 с зажимами земли. P1 и P2 уже учтены, добавить P3 и P4.\n• Сигналы · 4 перемычки папа-папа для управления, ещё 2 для земли щупов, 3 штыря под крючки CH1-3 (два старых отвода можно использовать повторно, если подходят). Для датчиков 4 изолированных переходника на штырь, для D ещё 1 штырь, для G2 1 провод со штырём и зачищенным концом. Автосписок перемычек включает штекеры и соединения жгутов.\n• Только B3c · 1 AA 1,5 В, 1 держатель, указанный выше RT и 3 соединения изолированными зажимами.\n• Инструменты и расходники · отвёртка, стриппер, изоляция, стяжки, вода и салфетки. Для дозы добавить 1 бак, 1 поддон, входную и выходную трубки и 1 мерный цилиндр на 10 мл.\n\n7 этапов. Сначала проверьте свободные детали, пока Idunn передаёт данные. На экране только нужная часть стенда. Скрытое остаётся на месте. Запись EIC-406 от 31.12.2026 сверить перед монтажом. Для обзора нажмите «Вся схема» (Ctrl+0). Наведите курсор на провод, чтобы увидеть оба конца. Пересечение без контакта не соединяет провода."
   },
   "power": "on",
   "devices": [
@@ -1969,8 +1969,8 @@
       "completableBy": "person",
       "id": "bench",
       "title": {
-        "en": "1 · Idunn bench",
-        "ru": "1 · Стенд Idunn"
+        "en": "1 · Idunn bench and preparation",
+        "ru": "1 · Стенд Idunn и подготовка"
       },
       "leads": [],
       "layout": {
@@ -2047,6 +2047,10 @@
             ]
           }
         ]
+      },
+      "hint": {
+        "en": "For B2 gather only the loose LS03, P 4390, its USB cable and both leads. Open Preparation for the entire procedure. Recorded on bench refers to D01-BENCH01. To prepare shows the extra quantity. Expand the procedure title below for harnesses, tools and consumables. Check actual availability.",
+        "ru": "Для B2 нужны только свободный LS03, P 4390, его USB-кабель и пара щупов. Откройте «Подготовка» для всей процедуры. «По схеме стенда» показывает, что учтено на D01-BENCH01, «Подготовить» показывает, сколько добавить. Жгуты, инструменты и расходники перечислены под названием процедуры внизу. Сверьте наличие."
       }
     },
     {
@@ -4366,5 +4370,5 @@
     }
   ],
   "requiredNets": [],
-  "reviewRequired": true
+  "reviewRequired": false
 }

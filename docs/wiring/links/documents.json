@@ -15,9 +15,9 @@
     },
     "m11-pump-first-dose.json": {
       "document": "f39daacf-dd81-4e42-a243-248b5f6ac72d",
-      "bench": null,
+      "bench": "66809d8c-8e62-4783-bc77-7dde7d037f88",
       "slug": "m11-pump-first-dose",
-      "revision": "76892c16-fc1a-4e67-859c-35c1980f69ad"
+      "revision": "f9071f36-480c-4d33-a7fc-142ac7bd342d"
     },
     "p4390-decoder-check.json": {
       "document": "e5c9ee66-acdd-4564-9d7f-d23dad3d0a51",
