@@ -1119,10 +1119,20 @@ fn Status(ctx: Ctx) -> impl IntoView {
     let contact = move || {
         let d = ctx.node()?;
         let Some(at) = d.last_seen_at.as_deref().and_then(millis) else {
-            return Some(t("never").to_owned());
+            return Some(t("never").into_any());
         };
-        let age = d.sample_age_seconds? + ctx.since_fetch();
-        Some(format!("{} · {}", age_label(age), ctx.zone.get().full(at)))
+        let age = d.sample_age_seconds?;
+        Some(
+            view! {
+                <span class="contact-age"
+                    data-hours=age_label(23.0 * 3600.0 + 59.0 * 60.0)
+                    data-days=age_label(9999.0 * 86400.0 + 23.0 * 3600.0)>
+                    <span>{move || age_label(age + ctx.since_fetch())}</span>
+                </span>
+                " · "{ctx.zone.get().full(at)}
+            }
+            .into_any(),
+        )
     };
     view! {
         <section class="status" aria-label=t("node")>
@@ -1143,7 +1153,7 @@ fn Status(ctx: Ctx) -> impl IntoView {
                     {interval.map(|s| format!(" · {}",msg!("interval", duration_label(s))))}</span>
             })}
             <a class="details" href=move || Route::Node(ctx.selected.get()).href() hidden=move || ctx.selected.with(String::is_empty)>{t("h_details")}</a>
-            <span class="contact">{t("last_contact")}" "<b>{move || contact().unwrap_or(t("unknown").into())}</b></span>
+            <span class="contact">{t("last_contact")}" "<b>{move || contact().unwrap_or_else(|| t("unknown").into_any())}</b></span>
         </section>
     }
 }

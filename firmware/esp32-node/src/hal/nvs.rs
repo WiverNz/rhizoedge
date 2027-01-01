@@ -26,6 +26,7 @@
 use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs, NvsDefault};
 use rhizo_node_app::persist::{crc32, PersistedState};
 use rhizo_node_app::ports::{NvsError, NvsStore};
+use rhizo_node_app::telemetry_journal::{Journal, JournalStore, MAX_BYTES};
 
 /// The namespace every key lives under.
 pub const NAMESPACE: &str = "rhizo";
@@ -42,6 +43,54 @@ const ACTIVE_KEY: &str = "state_active";
 /// in those bounds, not a reason to truncate: `store` returns
 /// [`NvsError::OutOfSpace`] and the caller aborts whatever it was about to do.
 const MAX_BLOB: usize = 32 * 1024;
+
+/// Telemetry never participates in the state slot flip or a dose commit.
+pub struct History(EspNvs<NvsDefault>);
+
+impl History {
+    pub fn open(
+        partition: EspDefaultNvsPartition,
+        node: rhizo_mqtt_contract::NodeId,
+    ) -> Result<Journal<Self>, NvsError> {
+        let nvs = EspNvs::new(partition, "telemetry", true).map_err(|_| NvsError::WriteFailed)?;
+        Journal::open(Self(nvs), node)
+    }
+}
+
+impl JournalStore for History {
+    fn read(&self, slot: usize) -> Result<Option<Vec<u8>>, NvsError> {
+        let mut bytes = vec![0; MAX_BYTES];
+        let len = match self.0.get_blob(&format!("v1_{slot}"), &mut bytes) {
+            Ok(Some(value)) => value.len(),
+            Ok(None) => return Ok(None),
+            Err(_) => return Err(NvsError::Corrupt),
+        };
+        bytes.truncate(len);
+        Ok(Some(bytes))
+    }
+
+    fn write(&mut self, slot: usize, bytes: &[u8]) -> Result<(), NvsError> {
+        // Reserve three full state blobs plus 16 KiB for metadata, OTA and
+        // page turnover. NVS entries carry at most 32 bytes each.
+        const RESERVE: usize = (3 * MAX_BLOB + 16 * 1024) / 32;
+        let mut stats = esp_idf_sys::nvs_stats_t::default();
+        // SAFETY: null selects the default partition, stats is a live output.
+        let result = unsafe { esp_idf_sys::nvs_get_stats(core::ptr::null(), &mut stats) };
+        if result != 0 || stats.available_entries < RESERVE + MAX_BYTES / 32 + 4 {
+            return Err(NvsError::OutOfSpace);
+        }
+        self.0
+            .set_blob(&format!("v1_{slot}"), bytes)
+            .map_err(|_| NvsError::WriteFailed)
+    }
+
+    fn remove(&mut self, slot: usize) -> Result<(), NvsError> {
+        self.0
+            .remove(&format!("v1_{slot}"))
+            .map(|_| ())
+            .map_err(|_| NvsError::WriteFailed)
+    }
+}
 
 /// ESP-IDF NVS with two CRC-protected slots.
 pub struct EspNvsStore {

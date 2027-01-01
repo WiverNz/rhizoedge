@@ -588,7 +588,30 @@ whose removal leaves the smallest gap. Thus a day at five-minute intervals
 retains up to 16 actual readings spanning the day, with less detail as the
 outage grows. On a fresh reply the Node sends them oldest first with `age_ms`.
 Telemetry has no application acknowledgement. A failure during delivery can
-still lose data. Reboot and deep sleep clear the ring.
+still lose data. Reboot and deep sleep clear the RAM ring.
+
+**ESP32 flash journal (always-on).** After 150 s without a Hub reply, the
+first eligible isolated reading and then one at most every 30 minutes go
+to NVS instead of the RAM ring. At 10 s between samples this saves 22
+checkpoints in 11 hours. The journal keeps 32 batches, thinning the densest
+part when full and preserving both endpoints. A power cut loses the RAM
+samples, including the tail since the last checkpoint. The Pico 2 W still
+uses RAM only.
+
+The Node needs one time sync in the current boot to date checkpoints. Until
+then all readings stay in RAM. The last Hub time plus monotonic elapsed time
+estimates the acquisition time even after sync expires. This estimate is
+for history only. It cannot authorize watering. After a reboot, replay waits
+for fresh Hub time and keeps the original batch id. Each checkpoint stays
+until its MQTT PUBACK. A retry is deduplicated by Node and batch id on the
+Hub. PUBACK does not guarantee a database commit.
+
+The existing NVS partition has a separate `telemetry` namespace with 33 keys
+of up to 1024 bytes each, including one spare. Each record has a CRC-32.
+The Node verifies a new record before evicting an older one. Boot scans the
+keys for this Node and skips damaged records. Low space, a failed write or
+an oversized batch leaves the reading in RAM. Writes reserve space for the
+state slots and OTA. The partition table and dosing ledger format are unchanged.
 
 **Watering.** ESP32 runs the same offline evaluator on fresh local readings
 when Wi-Fi fails or the Hub stops answering, including during MQTT retries.

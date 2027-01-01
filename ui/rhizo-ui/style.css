@@ -137,9 +137,16 @@ small { font-weight: 400; color: var(--muted) }
 .top { padding: 12px 0; border-bottom: 1px solid var(--line) }
 .top .brand { display: flex; align-items: center; gap: 9px; font-size: 16px; line-height: 1.15 }
 .brand small { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 400 }
-.status { padding: 12px 0 }
+.status { padding: 12px 0; column-gap: 8px }
+.status select { font-size: 13px; padding-inline: 6px }
+.status .badge { padding-inline: 6px }
 .contact { margin-left: auto; color: var(--muted); font-size: 13px }
 .contact b { color: var(--ink); font-variant-numeric: tabular-nums }
+/* Size the counter to the wider localized format, even on the first tick. */
+.contact-age { display: inline-grid; vertical-align: baseline; white-space: nowrap; text-align: center }
+.contact-age > span, .contact-age::before, .contact-age::after { grid-area: 1 / 1 }
+.contact-age::before { content: attr(data-hours); visibility: hidden }
+.contact-age::after { content: attr(data-days); visibility: hidden }
 
 label { color: var(--muted); font-size: 13px }
 select, button, input {

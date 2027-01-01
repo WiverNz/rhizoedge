@@ -367,6 +367,19 @@ fn main() {
     let mut pump = board.pump;
     let contacts = board.contacts;
     let mut daily_clock = rhizo_node_app::budget::DailyClock::default();
+    let mut journal = match hal::nvs::History::open(partition.clone(), node_id.clone()) {
+        Ok(journal) => {
+            log::info!(
+                "telemetry journal: {} checkpoints recovered",
+                journal.count()
+            );
+            Some(journal)
+        }
+        Err(error) => {
+            log::warn!("telemetry journal unavailable ({error:?}); keeping RAM samples");
+            None
+        }
+    };
 
     let mut station = match net::wifi::Station::new(modem, sysloop, partition) {
         Ok(station) => station,
@@ -443,6 +456,7 @@ fn main() {
             contacts: contacts.as_ref(),
             state: &mut state,
             nvs: &mut nvs,
+            journal: journal.as_mut(),
             daily_clock: &mut daily_clock,
             pump: &mut pump,
             identity,

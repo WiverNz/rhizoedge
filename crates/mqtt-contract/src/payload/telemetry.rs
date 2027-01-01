@@ -529,8 +529,8 @@ pub struct TelemetryBatch {
     pub batch_id: Uuid,
     /** One to 64 samples. */
     pub samples: Vec<MeasurementSample>,
-    /** Milliseconds on the Node's monotonic clock from taking the readings to
-    publishing this message (§5.2). Absent from Nodes built before it. */
+    /** Milliseconds from acquisition to publication, monotonic within one
+    boot or estimated from Hub time across boots (§5.2). */
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub age_ms: Option<u64>,
 }

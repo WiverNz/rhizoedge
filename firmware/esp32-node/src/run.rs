@@ -60,6 +60,9 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub state: &'a mut PersistedState,
     /// Durable storage.
     pub nvs: &'a mut N,
+    /// Optional offline telemetry, independent of safety storage.
+    pub journal:
+        Option<&'a mut rhizo_node_app::telemetry_journal::Journal<crate::hal::nvs::History>>,
     /// Observed time for the daily limit.
     pub daily_clock: &'a mut rhizo_node_app::budget::DailyClock,
     /// The pump.
@@ -390,6 +393,9 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                     }
                     context.wake.session_up(now_mono);
                     clock.session_started(now_mono);
+                    if let Some(journal) = context.journal.as_mut() {
+                        journal.session_started();
+                    }
                     replays.kick(now_mono);
                     publish_online_status(context, session, clock, cycle, now_mono);
                 }
@@ -422,6 +428,11 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                 Inbound::PublishAcknowledged(id) => {
                     log::debug!("broker acknowledged publish {id} (not delivery)");
                     context.wake.acknowledged(id, now_mono);
+                    if let Some(journal) = context.journal.as_mut() {
+                        if let Err(error) = journal.acknowledged(id) {
+                            log::warn!("telemetry journal retirement failed: {error:?}");
+                        }
+                    }
                 }
             }
         }
@@ -470,6 +481,21 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             && !publish_telemetry(context, session, clock, ring, now_mono)
         {
             return SessionEnd::Dropped;
+        }
+
+        // Live samples and safety results go first. Pace flash replay by
+        // PUBACK, using this boot for the envelope and the original batch id.
+        if let Some(journal) = context.journal.take() {
+            let result = journal.replay(clock, now_mono, |batch| {
+                let envelope =
+                    envelope_for(context, clock, MessageKind::TelemetryBatch, now_mono, batch);
+                let topic = Topic::Telemetry(context.node_id.clone());
+                publish_with_id(session.client(), &topic, &envelope)
+            });
+            context.journal = Some(journal);
+            if let Err(error) = result {
+                log::warn!("telemetry journal replay failed: {error:?}");
+            }
         }
 
         // Battery mode: announce and sleep once the reading is delivered and
@@ -575,7 +601,18 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
     // be: the evidence an operator needs to understand an autonomous dose is
     // the same evidence the decision was made on.
     let batch = read_batch(context, now_mono);
-    ring.sampled(batch.clone(), now_mono);
+    // A checkpoint goes through the journal instead of the RAM send queue.
+    // Both paths advance the same cadence and evaluate the same fresh batch.
+    let saved = match (&mut context.journal, &batch) {
+        (Some(journal), Some(reading)) if cycle.mode() != PowerMode::Battery => journal
+            .checkpoint(clock, now_mono, reading)
+            .unwrap_or_else(|error| {
+                log::warn!("telemetry checkpoint failed ({error:?}); keeping RAM sample");
+                false
+            }),
+        _ => false,
+    };
+    ring.sampled(if saved { None } else { batch.clone() }, now_mono);
 
     let Some(plant_id) = plant_to_evaluate(context.state).map(ToOwned::to_owned) else {
         // SAFETY-013. No activated policy is not permission; it is the

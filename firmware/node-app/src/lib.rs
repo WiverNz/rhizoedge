@@ -136,6 +136,7 @@ pub mod sensors;
 pub mod sha256;
 pub mod stepped;
 pub mod telemetry;
+pub mod telemetry_journal;
 pub mod wake;
 pub mod will;
 

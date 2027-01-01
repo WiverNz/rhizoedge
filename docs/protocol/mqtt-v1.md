@@ -414,7 +414,7 @@ One message per sampling cycle, carrying every sample taken in that cycle.
 | `samples[].quality` | string | yes | `ok` \| `uncalibrated` \| `suspect` \| `fault` |
 | `samples[].sensor_id` | string | no | MUST match a declared capability when present |
 | `samples[].calibration_ref` | string | no | opaque reference to a calibration record |
-| `age_ms` | integer | no | milliseconds on the Node's monotonic clock from taking the readings to publishing this message; `0` for a live cycle |
+| `age_ms` | integer | no | milliseconds from acquisition to publication, monotonic within one boot, estimated across a restart as described below, `0` for a live cycle |
 
 Normative behaviour:
 
@@ -437,8 +437,13 @@ Normative behaviour:
   is late by the transit time only. Never later than arrival. It records which
   in `time_basis` (`node_clock`, `arrival_offset`, or `arrival` for a batch
   without `age_ms`), so a reconstructed time is never presented as measured.
-  A batch from an earlier boot cannot be placed this way; the bench ring is in
-  RAM and does not survive a reboot.
+  For a checkpoint from an earlier boot, the Node MUST have recorded a UTC
+  estimate from that boot's last accepted Hub time plus monotonic elapsed
+  time. It MUST wait for a fresh sync later than that estimate, subtract the
+  saved time from the current Hub-based time for `age_ms`, and preserve the
+  original `batch_id` for deduplication. The envelope belongs to the sending
+  boot. The estimate includes oscillator drift and MUST NOT restore clock
+  validity or credit elapsed time to a watering budget.
 
 ### 5.3 `actuator.state` → `actuator`
 

@@ -95,6 +95,17 @@ impl HubClock {
         self.sync.is_synced(now_monotonic_ms)
     }
 
+    /// Estimate when an offline sample was taken from the last Hub anchor
+    /// in this boot. Only for recording history. This does not extend clock
+    /// validity for commands, dosing, or any of the clock consumers.
+    pub(crate) fn history_time_ms(&self, taken_ms: u64) -> Option<i64> {
+        let elapsed = taken_ms.checked_sub(self.applied_at_monotonic_ms)?;
+        self.sync
+            .last_applied()?
+            .0
+            .checked_add(i64::try_from(elapsed).ok()?)
+    }
+
     /// The wall time now, or `None` when unsynchronised or aged out.
     #[must_use]
     pub fn now_ms_at(&self, now_monotonic_ms: u64) -> Option<i64> {
