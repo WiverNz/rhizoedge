@@ -126,6 +126,7 @@ a pump to a program, and the limits should be visible at that moment.
 | F-120-11 | Plant detail: current values, state, recommendation with reasons, water budget, last watering |
 | F-120-12 | Charts: moisture, EC, weight over selectable ranges, with the target band shaded and watering events marked |
 | F-120-13 | Watering history with mode, requested, delivered, and status |
+| F-120-47 | [Weekly report](../issues/M12/007-implement-charts.md#daily-averages-and-weekly-report) with total water applied across plants and per plant, average water per day, and daily and weekly summaries of temperature, humidity and soil moisture. Show gaps and distinguish estimates from measurements. |
 | F-120-14 | Node page: online state, firmware, sample age, sensor health, config drift, hard limits |
 | F-120-15 | Profile editor with **client-side validation mirroring the server's**, and server 422 errors rendered specifically |
 | F-120-16 | Events view: Node events with severity |

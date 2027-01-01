@@ -20,6 +20,7 @@ Render the time series that make trends legible.
 - Watering events marked
 - Axis labels and a legend
 - Graceful handling of gaps and missing series
+- Daily averages and a weekly report (F-120-47)
 
 ## Non-goals
 
@@ -39,6 +40,33 @@ interactivity is deferred rather than prioritised.
 Gaps must render as gaps, not as interpolated lines - an interpolated gap hides
 exactly the outage the operator needs to see.
 
+### Daily averages and weekly report
+
+Open the report from the telemetry dashboard. Default to the last completed
+Monday through Sunday in the displayed time zone. Allow earlier weeks. Show
+the dates, the total water applied across all plants and the average in mL/day.
+Selecting a plant shows its own totals and seven daily rows alongside its
+growing conditions. Use the Hub REST API so the report works without Cloud.
+
+**Water applied.** Count each watering once on the day it occurred, even if
+the Node uploaded it later. Use the measured volume when available, otherwise
+label the Node's delivered volume as an estimate. Include recorded hand
+watering as a separate user-reported contribution. Exclude suspected watering,
+calibration runs, requested doses and safety budget credits. Count an
+unassigned run once in the overall total and show it separately. The report
+cannot infer how much water the plant absorbed.
+
+For a complete week, divide the total by seven, including days with no
+watering. If a volume is unknown or watering history has a gap, show the
+known subtotal, flag the affected days and withhold the full-week average.
+
+**Growing conditions.** For each day and the week, show the time-weighted
+mean, minimum and maximum for air and soil temperature separately, relative
+humidity and soil moisture where available. Use valid readings over covered
+time, show coverage per series and preserve gaps and calibration boundaries.
+Show missing readings as unavailable. Compute weekly statistics from the
+underlying history before chart downsampling.
+
 ## Acceptance criteria
 
 - [ ] All three series render as inline SVG.
@@ -48,6 +76,13 @@ exactly the outage the operator needs to see.
 - [ ] **Gaps render as gaps, not interpolated.**
 - [ ] A missing series (no scale fitted) is handled cleanly.
 - [ ] No JavaScript library is used.
+- [ ] A week with 100 mL of estimated Node delivery, 40 mL of hand watering
+  and five dry days shows 140 mL and 20 mL/day. Replaying a dose leaves both
+  figures unchanged.
+- [ ] An unknown dose flags a partial total. A sensor outage reduces coverage
+  for that series without changing a complete watering total.
+- [ ] Daily and weekly conditions reflect unequal sample intervals. A week
+  spanning a daylight saving change still has seven local dates.
 
 ## Verification
 
