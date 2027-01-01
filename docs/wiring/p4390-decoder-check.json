@@ -2,8 +2,8 @@
   "version": 2,
   "kind": "procedure",
   "title": {
-    "en": "P 4390 · decoder check over USB",
-    "ru": "P 4390 · проверка декодера по USB"
+    "en": "Decoder check over USB · P 4390",
+    "ru": "Проверка декодера по USB · P 4390"
   },
   "verification": {
     "en": "Procedure only · readings are taken by the meter",

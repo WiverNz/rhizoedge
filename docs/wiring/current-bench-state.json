@@ -1,8 +1,8 @@
 {
   "version": 2,
   "title": {
-    "en": "Current bench - FREI STECKBOARD 3K5V (EIC-406)",
-    "ru": "Текущий стенд - FREI STECKBOARD 3K5V (EIC-406)"
+    "en": "Wiring diagram · D01-BENCH01",
+    "ru": "Схема подключения · D01-BENCH01"
   },
   "verification": {
     "en": "Owner reported on 2026-12-31 that ESP, Pico and R1 moved with all wires kept on the same contacts. Hole columns inside each strip and the R1 orientation follow the 2026-12-30 record. No continuity tests.",

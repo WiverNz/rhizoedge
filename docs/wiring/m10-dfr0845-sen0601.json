@@ -1,8 +1,8 @@
 {
   "version": 2,
   "title": {
-    "en": "M10 · ESP32-C3 #1 → DFR0845 → SEN0601",
-    "ru": "M10 · ESP32-C3 №1 → DFR0845 → SEN0601"
+    "en": "SEN0601 connection via DFR0845 · M10",
+    "ru": "Подключение SEN0601 через DFR0845 · M10"
   },
   "verification": {
     "en": "Proposed · not yet wired or measured",
