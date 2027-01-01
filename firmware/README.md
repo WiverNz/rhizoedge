@@ -806,7 +806,7 @@ as part of this software implementation.
 
 **First real reading (selected path: ESP32-C3 → DFR0845 → SEN0601).** Follow the
 Bench Wiring walkthrough [`docs/wiring/m10-dfr0845-sen0601.json`](../docs/wiring/m10-dfr0845-sen0601.json)
-(`http://localhost:8765/3k5v/m10-dfr0845-sen0601`). Logic side, 3.3 V only:
+(`http://localhost:8765/d01-bench01/m10-dfr0845-sen0601`). Logic side, 3.3 V only:
 module **T ← GPIO18 (TX)**, **R → GPIO19 (RX)**, − to GND, + to 3V3. In the DFRobot
 V1.0 schematic T is the transceiver's driver input, so it is not crossed. One
 sensor runs from the module's isolated 12 V output (2 W, about 160 mA): brown 12V,

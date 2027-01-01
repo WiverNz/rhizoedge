@@ -366,6 +366,11 @@ so and continue with the docs; do not invent catalog types.
    Compare the exact published whole state and assign its revision through
    `PUT /api/benches/{id}/current` with confirmed and approved set to true.
    On conflict re-read, compare and ask the owner to confirm the revised change.
+   A bench whose `follows` names its state document (D01-BENCH01, `d01-bench01`, since
+   2027-01-01 by owner decision) takes every published save of that document
+   as its record automatically. There the owner's approval is given once: edit
+   the document only to record wiring already on the bench and put planned
+   changes in procedures.
 
 ### Running a walkthrough with the owner
 
@@ -407,7 +412,7 @@ identify nothing. Keep both in step with
 `scripts/wiring/sync-document.py` ([details](docs/bench-library.md#tracked-copies)):
 `check` after every library change, `pull` after an edit in Bench Wiring, `push`
 after an edit of the file, or keep `sync docs/wiring` running, which does both
-as changes happen (`--adopt 3k5v` also tracks new documents of that bench). Never edit the
+as changes happen (`--adopt d01-bench01` also tracks new documents of that bench). Never edit the
 library database or bypass a reported conflict; compare and ask. The tool never
-assigns a bench record. Short links are `http://localhost:8765/<bench>/<slug>`, the
-recorded state `http://localhost:8765/<bench>` (EIC-406 is `3k5v`).
+assigns a bench record itself; a save of a followed state document does (see above). Short links are `http://localhost:8765/<bench>/<slug>`, the
+recorded state `http://localhost:8765/<bench>` (D01-BENCH01 is `d01-bench01`).

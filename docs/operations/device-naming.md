@@ -1,12 +1,13 @@
 # Device Naming Conventions
 
-Use these optional conventions to find Hubs and Nodes by location and match
+Use these optional conventions to find Hubs, Nodes and test benches by location and match
 them to labels on enclosures. Owners can choose other display names.
 
 | Device | Display name format | Example |
 | --- | --- | --- |
 | Hub | `<LocationType><LocationNumber>-HUB<HubNumber> [Alias]` | `D01-HUB01 Asgard` |
 | Node | `<LocationType><LocationNumber>-N<NodeNumber> <BoardCode> [Alias]` | `D01-N01 C3 Odin` |
+| Bench | `<LocationType><LocationNumber>-BENCH<BenchNumber> [Alias]` | `D01-BENCH01` |
 
 The first part is the human-readable address. Separate the parts with a
 space. Omit the brackets when writing an alias. Use Latin letters, digits,
@@ -95,6 +96,20 @@ verification. Extend this table when adding a platform.
 | `P2` | Raspberry Pi Pico 2 W | Implemented. The [firmware guide](../../firmware/README.md) records a running Pico 2 WH. |
 | `S3` | ESP32-S3 | Reserved. The catalog lists the boards as planned. |
 | `P1` | Raspberry Pi Pico W | Reserved. The catalog has no board entry for this platform. |
+
+## Bench naming convention
+
+A bench is a physical test setup recorded in Bench Wiring: the breadboard, the
+parts on it and the instruments around it. In `D01-BENCH01`, `D01` is the
+development location and `BENCH01` the first bench there. Number benches per
+location like Hubs. An alias is optional, as for a Hub. Do not name a bench
+after its breadboard model: the board can be replaced and the bench stays.
+
+The Bench Wiring short name used in links is the display name address in lower
+case, such as `d01-bench01` in `http://localhost:8765/d01-bench01/<document>`.
+Short names allow only lower-case Latin letters, digits and hyphens. The bench
+ID in Bench Wiring is the technical ID: Node bindings and documents refer to
+it, so a rename keeps them.
 
 ## Optional aliases
 
@@ -203,14 +218,15 @@ Cloud name fields can therefore be empty even when sync is up to date.
 
 ## Current Rhizo Edge development setup
 
-The table recommends labels for the development bench. Keep all three
-technical IDs unchanged.
+The table recommends labels for the development bench. Keep all technical IDs
+unchanged.
 
 | Device | Technical ID | Recommended display name |
 | --- | --- | --- |
 | Hub | `home-01` | `D01-HUB01 Asgard` |
 | ESP32-C3 | `node-579814` | `D01-N01 C3 Odin` |
 | Raspberry Pi Pico 2 W | `node-86d3d4` | `D01-N02 P2 Thor` |
+| Bench | `66809d8c-8e62-4783-bc77-7dde7d037f88`, short name `d01-bench01` | `D01-BENCH01` |
 
 ## Possible future improvements
 

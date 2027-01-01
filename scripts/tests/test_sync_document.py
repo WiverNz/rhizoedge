@@ -76,7 +76,7 @@ def serve(lib):
                     time.sleep(0.02)
                 return self.reply(200, lib.page(int(query["after"])))
             if parts == ["benches"]:
-                return self.reply(200, [{"id": "b1", "slug": "3k5v"}])
+                return self.reply(200, [{"id": "b1", "slug": "d01-bench01"}])
             if parts[0] == "documents":
                 return self.reply(200, lib.documents[parts[1]])
             self.reply(200, {"id": parts[1], "content": lib.revisions[parts[1]]})

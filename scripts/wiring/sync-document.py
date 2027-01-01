@@ -453,7 +453,7 @@ def main(argv=None):
                         help="copies; check without files checks the whole index; sync takes the folder")
     parser.add_argument("--watch", action="store_true", help="push: send each save after a pause")
     parser.add_argument("--create", action="store_true", help="push: create a document for an untracked copy")
-    parser.add_argument("--bench", default="3k5v", help="push --create: short name of its bench")
+    parser.add_argument("--bench", default="d01-bench01", help="push --create: short name of its bench")
     parser.add_argument("--unbound", action="store_true", help="push --create: bind it to no bench")
     parser.add_argument("--slug", help="push --create: short name for links")
     parser.add_argument("--status", choices=["draft", "published"], default="draft")
