@@ -23,6 +23,8 @@ class Library:
         self.revisions = {"r1": {"version": 2, "kind": "state", "title": "A"}}
         self.documents = {"d1": {"id": "d1", "slug": "a", "bench": "b1", "head": "r1", "version": 1}}
         self.saves = []
+        self.owners = {"r1": "d1"}
+        self.runs = {}
         self.events = []
         self.lock = threading.Lock()
 
@@ -30,6 +32,7 @@ class Library:
         with self.lock:
             rid = f"r{len(self.revisions) + 1}"
             self.revisions[rid] = content
+            self.owners[rid] = doc["id"]
             doc.update(head=rid, version=doc["version"] + 1)
             self.saves.append(rid)
             self.events.append({"cursor": len(self.events) + 1, "actor": actor, "entity": doc["id"],
@@ -42,6 +45,26 @@ class Library:
         doc = {"id": did, "slug": slug, "bench": bench, "head": None, "version": 0}
         self.documents[did] = doc
         return self.save(doc, content, actor, created=True)
+
+    def event(self, type, entity, actor, payload):
+        with self.lock:
+            self.events.append({"cursor": len(self.events) + 1, "actor": actor, "entity": entity,
+                                "type": type, "payload": payload})
+
+    def start_run(self, rid, revision):
+        self.runs[rid] = {"id": rid, "revision": revision, "marks": {}, "status": "active"}
+        self.event("run.start", rid, "agent", dict(self.runs[rid]))
+
+    def mark(self, rid, step, action=None, completed=True):
+        run = self.runs[rid]
+        steps = self.revisions[run["revision"]]["steps"]
+        if completed:
+            run["marks"][action or step] = True
+        else:
+            run["marks"].pop(action or step, None)
+        run["status"] = "completed" if all(run["marks"].get(s["id"]) for s in steps) else "active"
+        self.event("run.mark", rid, "person", {"revision": run["revision"], "step": step,
+                                               "action": action, "completed": completed})
 
     def page(self, after):
         items = [e for e in self.events if e["cursor"] > after]
@@ -79,7 +102,11 @@ def serve(lib):
                 return self.reply(200, [{"id": "b1", "slug": "d01-bench01"}])
             if parts[0] == "documents":
                 return self.reply(200, lib.documents[parts[1]])
-            self.reply(200, {"id": parts[1], "content": lib.revisions[parts[1]]})
+            if parts == ["runs"]:
+                return self.reply(200, list(lib.runs.values()))
+            if parts[0] == "runs":
+                return self.reply(200, lib.runs[parts[1]])
+            self.reply(200, {"id": parts[1], "document": lib.owners[parts[1]], "content": lib.revisions[parts[1]]})
 
         def do_POST(self):
             body = self.body()
@@ -307,6 +334,61 @@ class LiveSyncTests(Bench):
         self.until(lambda: self.title() == "UI2")
         time.sleep(0.8)
         self.assertEqual(len(self.lib.saves), 3)
+
+    def test_runs_of_tracked_procedures_report_each_mark(self):
+        steps = [{"id": "s1", "title": {"en": "Check float", "ru": "x"}, "actions": [{"id": "a1", "title": "Lift"}]},
+                 {"id": "s2", "title": {"en": "Dose"}}]
+        self.lib.save(self.lib.documents["d1"], {"version": 2, "kind": "procedure", "title": "P", "steps": steps})
+        self.track()
+        self.lib.create(None, None, {"version": 2, "kind": "procedure", "title": "Other", "steps": steps})
+        head = self.lib.documents["d1"]["head"]
+        self.lib.start_run("run-old-1", head)
+        self.lib.mark("run-old-1", "s1")
+        self.start()
+        self.until(lambda: "run run-old- state.json: active" in self.out.getvalue())
+        self.assertIn('1/2 steps done, next step 2 "Dose"', self.out.getvalue())
+        lines = lambda: [l for l in self.out.getvalue().splitlines() if l.startswith("run run-new-")]
+        self.lib.start_run("run-untracked", self.lib.documents["d2"]["head"])
+        self.lib.mark("run-untracked", "s1")
+        for n, change in enumerate([lambda: self.lib.start_run("run-new-2", head),
+                                    lambda: self.lib.mark("run-new-2", "s1", "a1"),
+                                    lambda: self.lib.mark("run-new-2", "s1", "a1", completed=False),
+                                    lambda: self.lib.mark("run-new-2", "s1"),
+                                    lambda: self.lib.mark("run-new-2", "s2")], 1):
+            change()
+            self.until(lambda: len(lines()) == n)
+        lines = lines()
+        self.assertEqual(lines, [
+            f"run run-new- state.json: started by agent at revision {head}, 0/2 steps done, next step 1 \"Check float\"",
+            'run run-new- state.json: step 1 "Check float" action 1 "Lift" done by person; 0/2 steps done, next step 1 "Check float"',
+            'run run-new- state.json: step 1 "Check float" action 1 "Lift" undone by person; 0/2 steps done, next step 1 "Check float"',
+            'run run-new- state.json: step 1 "Check float" done by person; 1/2 steps done, next step 2 "Dose"',
+            'run run-new- state.json: step 2 "Dose" done by person; 2/2 steps done; run completed',
+        ])
+        self.assertNotIn("run-untr", self.out.getvalue())
+
+    def test_a_continued_run_is_reported_with_the_dropped_marks(self):
+        self.lib.save(self.lib.documents["d1"], {"version": 2, "kind": "procedure", "title": "P",
+                                                 "steps": [{"id": "s1", "title": "One"}, {"id": "s2", "title": "Two"}]})
+        self.track()
+        self.start()
+        old = self.lib.documents["d1"]["head"]
+        self.lib.start_run("run-aaaa1", old)
+        self.lib.mark("run-aaaa1", "s1")
+        self.lib.mark("run-aaaa1", "s2")
+        self.until(lambda: "run completed" in self.out.getvalue())
+        new = self.lib.save(self.lib.documents["d1"], {"version": 2, "kind": "procedure", "title": "P",
+                                                       "steps": [{"id": "s1", "title": "One"},
+                                                                 {"id": "s2", "title": "Two, revised"}]})["head"]
+        self.lib.runs["run-aaaa1"].update(status="superseded", next="run-bbbb2")
+        self.lib.event("run.supersede", "run-aaaa1", "agent", {"next": "run-bbbb2", "revision": new})
+        self.lib.runs["run-bbbb2"] = {"id": "run-bbbb2", "revision": new, "marks": {"s1": True}, "status": "active"}
+        self.lib.event("run.start", "run-bbbb2", "agent", {"previous": "run-aaaa1", "dropped": ["s2"]})
+        self.until(lambda: "continues run" in self.out.getvalue())
+        self.assertIn("run run-aaaa state.json: closed, continued as run run-bbbb", self.out.getvalue())
+        self.assertIn(f'run run-bbbb state.json: continues run run-aaaa at revision {new} after a save by agent; '
+                      'marks dropped for changed items: s2; 1/2 steps done, next step 2 "Two, revised"',
+                      self.out.getvalue())
 
 
 if __name__ == "__main__":

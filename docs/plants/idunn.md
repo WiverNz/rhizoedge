@@ -22,6 +22,7 @@ unknown. The individual name follows the project's Norse naming convention.
 | 2026-12-30 22:45:48.970 UTC | First live packet after the gap | Hub timeline note `01a2c92d-bf0f-74ba-a37a-49c57c3f7f73`. This marks telemetry resuming. Exact insertion time unknown |
 | 2026-12-30 | Bound Idunn to D01-N01 C3 Odin (`node-579814`) | Verified fresh SEN0601 readings for moisture, temperature and EC on `soil-1`. All three advisory and uncalibrated. No actuator, automatic watering off |
 | 2026-12-31 | Cleared earlier bench readings from the local Hub at the owner's request | Removed 40,659 sets of three readings and their rollups. All three Idunn series start at 2026-12-30 22:45:48.970 UTC |
+| 2027-01-01 ~14:38 +01:00 | Manual watering, 30 mL | Owner report. Time approximated from the message. Hub event `01a2d17a-0bc5-73ce-8b76-f16457545987` |
 
 Append an event for each repotting, substrate change, move, fertilization,
 watering, probe placement or relocation, calibration and significant change in

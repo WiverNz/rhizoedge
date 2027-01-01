@@ -14,6 +14,9 @@ overwriting. sync keeps running and does both: it follows the Bench Wiring
 event log and the files, and moves each change to the side that did not make
 it. A document changed on both sides since the index revision is a conflict:
 nothing is overwritten and the library version is put in local/wiring-sync/.
+sync also reports runs of the tracked procedures as lines that start with
+"run ": a start, every step or action marked done or undone and by whom, so an
+agent that reads its output sees progress on the real bench without polling.
 No command assigns the recorded state of a bench or deletes a file.
 
 Exit codes: 0 done, 1 error, 3 conflict, 4 check found differences.
@@ -145,6 +148,13 @@ def document_of(index, path):
         raise Failure(f"{index.key(path)}: the document is now on bench {document.get('bench')}, "
                       f"the index says {entry.get('bench')}. Review before syncing")
     return entry, document
+
+
+def words(text):
+    """English text of a translated field, or any text there is."""
+    if isinstance(text, dict):
+        return text.get("en") or next(iter(text.values()), "")
+    return text or ""
 
 
 def revision(rid):
@@ -283,6 +293,7 @@ class Sync:
         self.seen = {}  # copy -> file state sync last saw or wrote
         self.changed = {}  # copy -> when its file last changed
         self.events = queue.Queue()
+        self.revisions = {}  # revision -> (tracked copy or None, content), for runs
 
     def index(self):
         index = Index()
@@ -365,7 +376,64 @@ class Sync:
                       f"Keep it with pull --overwrite, or merge into the copy and "
                       f"push --force-after-review", True)
 
+    def procedure(self, rid):
+        """The tracked copy and content of a run's revision, or None if untracked."""
+        if rid not in self.revisions:
+            r = call("GET", f"revisions/{rid}")
+            self.revisions[rid] = (self.index().owner(r["document"]), r["content"])
+        return self.revisions[rid]
+
+    def progress(self, run):
+        key, content = self.procedure(run["revision"])
+        steps = content.get("steps", [])
+        done = [s for s in steps if run["marks"].get(s["id"])]
+        nxt = next((i for i, s in enumerate(steps, 1) if not run["marks"].get(s["id"])), None)
+        text = f"{len(done)}/{len(steps)} steps done"
+        if nxt:
+            text += f", next step {nxt} \"{words(steps[nxt - 1].get('title'))}\""
+        return key, text
+
+    def report_run(self, event):
+        run = call("GET", f"runs/{event['entity']}")
+        key, content = self.procedure(run["revision"])
+        if key is None:
+            return
+        head = f"run {run['id'][:8]} {key}:"
+        by = event.get("actor", "?")
+        if event["type"] == "run.start":
+            payload = event.get("payload") or {}
+            if payload.get("previous"):
+                dropped = ", ".join(payload.get("dropped") or []) or "none"
+                return self.print(f"{head} continues run {payload['previous'][:8]} at revision {run['revision']} "
+                                  f"after a save by {by}; marks dropped for changed items: {dropped}; "
+                                  f"{self.progress(run)[1]}")
+            return self.print(f"{head} started by {by} at revision {run['revision']}, {self.progress(run)[1]}")
+        if event["type"] == "run.supersede":
+            return self.print(f"{head} closed, continued as run {run.get('next', '?')[:8]}")
+        if event["type"] != "run.mark":
+            return self.print(f"{head} {event['type']} by {by}, {self.progress(run)[1]}")
+        payload = event["payload"]
+        steps = content.get("steps", [])
+        i = next((n for n, st in enumerate(steps, 1) if st["id"] == payload["step"]), None)
+        what = f"step {i} \"{words(steps[i - 1].get('title'))}\"" if i else f"step {payload['step']}"
+        if i and payload.get("action"):
+            actions = steps[i - 1].get("actions") or []
+            j = next((n for n, a in enumerate(actions, 1) if a["id"] == payload["action"]), None)
+            what += f" action {j} \"{words(actions[j - 1].get('title'))}\"" if j else f" action {payload['action']}"
+        state = "done" if payload.get("completed") else "undone"
+        self.print(f"{head} {what} {state} by {by}; {self.progress(run)[1]}"
+                   + ("; run completed" if run.get("status") == "completed" else ""))
+
+    def active_runs(self):
+        for run in call("GET", "runs"):
+            if run.get("status") == "active" and self.procedure(run["revision"])[0]:
+                run = call("GET", f"runs/{run['id']}")
+                key, text = self.progress(run)
+                self.print(f"run {run['id'][:8]} {key}: active at revision {run['revision']}, {text}")
+
     def take(self, event):
+        if event["type"].startswith("run."):
+            return self.report_run(event)
         if not event["type"].startswith("document."):
             return
         index = self.index()
@@ -409,6 +477,7 @@ class Sync:
         for key in keys:
             self.reconcile(key)
             self.seen[COPIES / key] = self.stamp(COPIES / key)
+        self.active_runs()
         threading.Thread(target=self.listen, args=(cursor, stop), daemon=True).start()
         while not stop.is_set():
             try:
