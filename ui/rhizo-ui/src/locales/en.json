@@ -146,6 +146,7 @@
   "language": "Language",
   "title": "Telemetry",
   "zone": "Time zone",
+  "show_offset": "Show UTC offset after times",
   "local": "Local ({})",
   "refresh": "Refresh",
   "refresh_tip": "How often this page asks the Hub for data. It does not change how often the Node measures.",

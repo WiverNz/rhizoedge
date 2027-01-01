@@ -146,6 +146,7 @@
   "language": "Sprache",
   "title": "Messwerte",
   "zone": "Zeitzone",
+  "show_offset": "UTC-Abweichung nach der Uhrzeit anzeigen",
   "local": "Ortszeit ({})",
   "refresh": "Aktualisierung",
   "refresh_tip": "Wie oft diese Seite Daten vom Hub abruft. Das Messintervall des Nodes bleibt gleich.",

@@ -597,10 +597,9 @@ fn context(shared: Option<(Ctx, String)>) -> Ctx {
     let series = RwSignal::new(None::<Series>);
     let zone = common.map_or_else(
         || {
-            RwSignal::new(if setting("zone").as_deref() == Some("utc") {
-                Zone::Utc
-            } else {
-                Zone::Local
+            RwSignal::new(Zone {
+                utc: setting("zone").as_deref() == Some("utc"),
+                show_offset: setting("show-offset").as_deref() == Some("true"),
             })
         },
         |c| c.zone,
@@ -920,13 +919,22 @@ fn Preferences(ctx: Ctx) -> impl IntoView {
             <select id="zone" on:change=move |e| {
                 let id = event_target_value(&e);
                 save_setting("zone", &id);
-                ctx.zone.set(if id == "utc" { Zone::Utc } else { Zone::Local });
+                ctx.zone.update(|zone| zone.utc = id == "utc");
             }>
-                <option value="local" selected=ctx.zone.get_untracked() == Zone::Local>
-                    {msg!("local", zone_label(Zone::Local.offset(now())))}
+                <option value="local" selected=!ctx.zone.get_untracked().utc>
+                    {msg!("local", zone_label(Zone::local_offset(now())))}
                 </option>
-                <option value="utc" selected=ctx.zone.get_untracked() == Zone::Utc>"UTC"</option>
+                <option value="utc" selected=ctx.zone.get_untracked().utc>"UTC"</option>
             </select>
+        </label>
+        <label class="check">
+            <input id="show-offset" type="checkbox" prop:checked=move || ctx.zone.get().show_offset
+                on:change=move |e| {
+                    let show = event_target_checked(&e);
+                    save_setting("show-offset", &show.to_string());
+                    ctx.zone.update(|zone| zone.show_offset = show);
+                }/>
+            {t("show_offset")}
         </label>
         <label>{t("refresh")}" "
             <select id="refresh" title=t("refresh_tip")
@@ -1400,7 +1408,7 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
                     <label>{t("from")}" "<input type="datetime-local" required prop:value=from on:input=move |e| from.set(event_target_value(&e))/></label>
                     <label>{t("to")}" "<input type="datetime-local" required prop:value=to on:input=move |e| to.set(event_target_value(&e))/></label>
                     <button class="primary" type="submit">{t("apply")}</button>
-                    <span class="muted">{move || if ctx.zone.get() == Zone::Utc { "UTC" } else { t("local_time") }}</span>
+                    <span class="muted">{move || if ctx.zone.get().utc { "UTC" } else { t("local_time") }}</span>
                     {move || problem.get().map(|text| view! { <span class="alert" role="alert">{text}</span> })}
                 </form>
             </Show>

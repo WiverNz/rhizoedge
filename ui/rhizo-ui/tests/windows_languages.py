@@ -27,6 +27,7 @@ def check(page, url, expected, restore=False):
         print("ok restored Spanish after restart")
         return
     prefer(page, "zone", "utc")
+    on_settings(page, page.locator("#show-offset").check)
     for code in ["de", "en", "ru", "es"]:
         strings = catalog.words(code)
         prefer(page, "language", code)

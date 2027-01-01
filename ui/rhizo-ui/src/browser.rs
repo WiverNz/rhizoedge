@@ -288,26 +288,24 @@ pub fn apply_theme(theme: &str) {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Zone {
-    Local,
-    Utc,
+pub struct Zone {
+    pub utc: bool,
+    pub show_offset: bool,
 }
 
 impl Zone {
     /// Milliseconds east of UTC at an instant, including daylight saving.
     pub fn offset(self, ms: i64) -> i64 {
-        match self {
-            Self::Utc => 0,
-            Self::Local => {
-                let date = js_sys::Date::new(&JsValue::from_f64(ms as f64));
-                -(date.get_timezone_offset() * 60_000.) as i64
-            }
-        }
+        if self.utc { 0 } else { Self::local_offset(ms) }
+    }
+    pub fn local_offset(ms: i64) -> i64 {
+        let date = js_sys::Date::new(&JsValue::from_f64(ms as f64));
+        -(date.get_timezone_offset() * 60_000.) as i64
     }
     pub fn format(self, ms: i64, format: &str) -> String {
         formatted(ms + self.offset(ms), format)
     }
-    /// Date, time and zone, for a value that stands alone.
+    /// Date and time in the selected zone, with an optional UTC offset.
     pub fn full(self, ms: i64) -> String {
         // The year, unless it is this one.
         let year = self.format(ms, "%Y") != self.format(now(), "%Y");
@@ -316,10 +314,11 @@ impl Zone {
         } else {
             "%b %-d, %H:%M:%S"
         };
-        format!(
-            "{} {}",
-            self.format(ms, format),
-            zone_label(self.offset(ms))
-        )
+        let mut stamp = self.format(ms, format);
+        if self.show_offset {
+            stamp.push(' ');
+            stamp.push_str(&zone_label(self.offset(ms)));
+        }
+        stamp
     }
 }

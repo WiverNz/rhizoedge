@@ -146,6 +146,7 @@
   "language": "Idioma",
   "title": "Telemetría",
   "zone": "Zona horaria",
+  "show_offset": "Mostrar la diferencia con UTC después de la hora",
   "local": "Hora local ({})",
   "refresh": "Actualizar",
   "refresh_tip": "Frecuencia de consulta al Hub. No cambia la frecuencia de medición del Nodo.",

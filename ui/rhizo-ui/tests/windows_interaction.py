@@ -531,7 +531,7 @@ def check_custom(page, hub):
     page.get_by_role("button", name="Apply").click()
     settle(page)
     assert hub.queries[-1][2] == {"start": "2026-03-02T10:00:00.000Z", "end": "2026-03-09T10:00:00.000Z"}
-    expect(page.locator(".shown")).to_have_text("Mar 2, 10:00:00 UTC to Mar 9, 10:00:00 UTC")
+    expect(page.locator(".shown")).to_have_text("Mar 2, 10:00:00 to Mar 9, 10:00:00")
     assert page.locator(".x-axis").first.locator("span").first.inner_text() == "Mar 4"
     prefer(page, "zone", "local")
     expect(page.locator(".shown")).to_contain_text(
@@ -567,11 +567,19 @@ def check_settings(page, url):
     assert light != dark
     prefer(page, "theme", "light")
     assert background(page) == light
+    offset = page.locator("#show-offset")
+    expect(page.locator(".contact")).not_to_contain_text("UTC")
+    on_settings(page, lambda: expect(offset).not_to_be_checked())
+    on_settings(page, offset.check)
+    expect(page.locator(".contact")).to_contain_text(" UTC")
     prefer(page, "zone", "utc")
     open_page(page, url)
     assert background(page) == light, "a saved theme overrides the OS after a reload"
     assert preferred(page, "zone") == "utc"
     expect(page.locator(".card").first).to_contain_text(" UTC")
+    on_settings(page, offset.uncheck)
+    expect(page.locator(".card").first).not_to_contain_text("UTC")
+    assert preferred(page, "zone") == "utc"
     page.emulate_media(color_scheme="light")
     prefer(page, "theme", "dark")
     assert background(page) == dark

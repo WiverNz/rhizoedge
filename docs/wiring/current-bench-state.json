@@ -8,7 +8,7 @@
     "en": "Owner reported on 2026-12-31 that ESP, Pico and R1 moved with all wires kept on the same contacts. Hole columns inside each strip and the R1 orientation follow the 2026-12-30 record. No continuity tests.",
     "ru": "31.12.2026 владелец сообщил: ESP, Pico и R1 перенесены, все провода остались на тех же контактах. Столбцы внутри полосок и ориентация R1 взяты по записи от 30.12.2026. Проверок на непрерывность не было."
   },
-  "power": "off",
+  "power": "on",
   "devices": [
     {
       "id": "board",
@@ -125,10 +125,10 @@
       "x": 224,
       "y": 898,
       "label": {
-        "ru": "USB · без питания",
-        "en": "USB · off"
+        "ru": "USB · питание есть",
+        "en": "USB · powered"
       },
-      "usbPower": "off",
+      "usbPower": "on",
       "rotation": 90
     },
     {
@@ -257,8 +257,8 @@
         "ru": "PeakTech P 4390"
       },
       "description": {
-        "en": "Right of the board. Test leads not recorded.",
-        "ru": "Справа от платы. Щупы не записаны."
+        "en": "Right of the board. Test leads connected to nothing.",
+        "ru": "Справа от платы. Щупы никуда не подключены."
       }
     }
   ],
@@ -541,8 +541,8 @@
       "color": "#94a3b8",
       "kind": "lead",
       "label": {
-        "ru": "DevKit · USB без питания по схеме",
-        "en": "DevKit · USB shown off"
+        "ru": "DevKit · USB, питание есть",
+        "en": "DevKit · USB powered"
       },
       "evidence": "observed",
       "via": []
@@ -788,8 +788,8 @@
   ],
   "warnings": [
     {
-      "ru": "Питание показано выключенным по утверждённой схеме. Фактическое отсутствие напряжения не измерялось. Насос отключён.",
-      "en": "Power shown off as approved. Absence of voltage was not measured. Pump disconnected."
+      "ru": "ESP запитан по USB от компьютера (со слов владельца 2027-01-01). Другого питания нет, насос отключён.",
+      "en": "ESP powered over USB from the computer (owner, 2027-01-01). No other supply; pump disconnected."
     },
     {
       "ru": "Шины D1-D5 и клеммы не используются. Питание и подтяжки OLED требуют проверки перед включением.",
