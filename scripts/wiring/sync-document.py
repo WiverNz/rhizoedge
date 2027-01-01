@@ -10,7 +10,11 @@ Bench Wiring stays the only writer of its library: push sends a copy as a new
 revision through the API, pull writes the current revision into the copy,
 check compares them. A push needs the revision in the index to be the current
 one: when the document was saved in Bench Wiring since, it stops instead of
-overwriting. No command assigns the recorded state of a bench.
+overwriting. sync keeps running and does both: it follows the Bench Wiring
+event log and the files, and moves each change to the side that did not make
+it. A document changed on both sides since the index revision is a conflict:
+nothing is overwritten and the library version is put in local/wiring-sync/.
+No command assigns the recorded state of a bench or deletes a file.
 
 Exit codes: 0 done, 1 error, 3 conflict, 4 check found differences.
 """
@@ -18,7 +22,9 @@ import argparse
 import hashlib
 import json
 import os
+import queue
 import sys
+import threading
 import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -31,6 +37,8 @@ URL = os.environ.get("BENCH_WIRING_URL", "http://127.0.0.1:8765").rstrip("/").re
 ROOT = Path(__file__).resolve().parents[2]
 COPIES = Path(os.environ.get("WIRING_COPIES") or ROOT / "docs" / "wiring")
 INDEX = COPIES / "links" / "documents.json"
+# Library versions of conflicting documents, for comparison. Not tracked.
+CONFLICTS = ROOT / "local" / "wiring-sync"
 CONFLICT, DIFFERENT = 3, 4
 
 
@@ -40,12 +48,12 @@ class Failure(Exception):
         self.code = code
 
 
-def call(method, path, body=None, headers=None):
+def call(method, path, body=None, headers=None, timeout=30):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
     request = Request(f"{URL}/api/{path}", data=data, method=method,
                       headers={"Content-Type": "application/json", **(headers or {})})
     try:
-        with urlopen(request, timeout=30) as response:
+        with urlopen(request, timeout=timeout) as response:
             return json.load(response)
     except HTTPError as error:
         try:
@@ -184,10 +192,11 @@ def push(args, index, path):
         index.record(path, document, document["head"])
         print(f"{index.key(path)}: unchanged, revision {document['head']}")
         return
-    if entry["revision"] != document["head"]:
+    if entry["revision"] != document["head"] and not args.force_after_review:
         raise Failure(f"{index.key(path)}: the document was saved in Bench Wiring after revision "
                       f"{entry['revision']} of this copy (now {document['head']}). "
-                      "Compare, then pull or merge by hand", CONFLICT)
+                      "Compare, then pull --overwrite, or merge into the copy and "
+                      "push --force-after-review", CONFLICT)
     key = "sync-" + hashlib.sha256(document["head"].encode() + encode(content)).hexdigest()[:40]
     saved = call("PUT", f"documents/{document['id']}", {"content": content},
                  {"If-Match": f'"{document["version"]}"', "Idempotency-Key": key})
@@ -258,12 +267,190 @@ def watch(args, index, path, settle=2.0, poll=0.5):
                 print(error, file=sys.stderr)
 
 
+class Sync:
+    """Both directions at once, for the copies in the index, until stopped.
+
+    Every change on either side leads to the same three-way comparison of the
+    copy, the revision in the index and the current revision, so a change that
+    sync itself made comes back as a no-op and nothing is sent twice.
+    """
+
+    def __init__(self, adopt=None, settle=2.0, poll=0.5, wait=25, out=None):
+        self.settle, self.poll, self.wait, self.out = settle, poll, wait, out
+        self.installation = None
+        self.adopt = adopt
+        self.said = {}  # what was last reported per copy, to say it once
+        self.seen = {}  # copy -> file state sync last saw or wrote
+        self.changed = {}  # copy -> when its file last changed
+        self.events = queue.Queue()
+
+    def index(self):
+        index = Index()
+        if index.installation not in (None, self.installation):
+            raise Failure(f"{INDEX} now belongs to installation {index.installation}")
+        index.installation = self.installation
+        return index
+
+    def say(self, key, text, error=False):
+        if self.said.get(key) != text:
+            self.said[key] = text
+            self.print(f"{key}: {text}", error)
+
+    def print(self, text, error=False):
+        print(text, file=self.out or (sys.stderr if error else sys.stdout), flush=True)
+
+    @staticmethod
+    def stamp(path):
+        try:
+            state = path.stat()
+            return state.st_mtime_ns, state.st_size
+        except FileNotFoundError:
+            return None
+
+    def write(self, path, content):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(encode(content))
+        self.seen[path] = self.stamp(path)
+
+    def reconcile(self, key):
+        index = self.index()
+        entry = index.entries.get(key)
+        if entry is None:
+            return
+        path = COPIES / key
+        try:
+            document = call("GET", f"documents/{entry['document']}")
+        except Failure as error:
+            return self.say(key, f"paused: {error}", True)
+        if document.get("bench") != entry.get("bench"):
+            return self.say(key, f"paused: the document is now on bench {document.get('bench')}, "
+                                 f"the index says {entry.get('bench')}", True)
+        head = document["head"]
+        try:
+            mine = read_copy(path) if path.exists() else None
+        except Failure as error:
+            return self.say(key, f"not sent: {error}", True)
+        library = revision(head)
+        if mine is None or (mine == library and entry["revision"] != head):
+            if mine is None:
+                self.write(path, library)
+            index.record(path, document, head)
+            index.save()
+            return self.say(key, f"wrote revision {head}" if mine is None else f"matches revision {head}")
+        if mine == library:
+            return self.say(key, f"matches revision {head}")
+        if entry["revision"] == head:
+            try:
+                diagnose(mine)
+            except Failure as error:
+                return self.say(key, f"not sent: {error}", True)
+            saved = call("PUT", f"documents/{document['id']}", {"content": mine},
+                         {"If-Match": f'"{document["version"]}"',
+                          "Idempotency-Key": "sync-" + hashlib.sha256(
+                              head.encode() + encode(mine)).hexdigest()[:40]})
+            index.record(path, saved, saved["head"])
+            index.save()
+            return self.say(key, f"saved revision {saved['head']}")
+        base = revision(entry["revision"]) if entry["revision"] else None
+        if mine == base:
+            self.write(path, library)
+            index.record(path, document, head)
+            index.save()
+            return self.say(key, f"wrote revision {head}")
+        theirs = CONFLICTS / (key.removesuffix(".json") + ".library.json")
+        theirs.parent.mkdir(parents=True, exist_ok=True)
+        theirs.write_bytes(encode(library))
+        self.say(key, f"conflict: changed in the copy and in Bench Wiring (revision {head}) since "
+                      f"revision {entry['revision']}. Bench Wiring's version is in {theirs}. "
+                      f"Keep it with pull --overwrite, or merge into the copy and "
+                      f"push --force-after-review", True)
+
+    def take(self, event):
+        if not event["type"].startswith("document."):
+            return
+        index = self.index()
+        key = index.owner(event["entity"])
+        if key:
+            if COPIES / key in self.changed:
+                return  # the copy is being edited: compare once it settles
+            return self.reconcile(key)
+        payload = event.get("payload") or {}
+        if (event["type"] == "document.create" and self.adopt
+                and payload.get("bench") == self.adopt and payload.get("head")):
+            name = f"{payload.get('slug') or payload['id']}.json"
+            path = COPIES / name
+            if path.exists():
+                return self.say(name, f"not adopted: the file exists, document {payload['id']}", True)
+            self.write(path, revision(payload["head"]))
+            index.record(path, payload, payload["head"])
+            index.save()
+            self.say(name, f"adopted document {payload['id']} revision {payload['head']}")
+
+    def listen(self, cursor, stop):
+        while not stop.is_set():
+            try:
+                page = call("GET", f"events?after={cursor}&wait={self.wait}", timeout=self.wait + 15)
+            except Failure as error:
+                self.events.put(("error", str(error)))
+                stop.wait(5)
+                continue
+            for item in page["items"]:
+                self.events.put(("event", item))
+            cursor = page["cursor"]
+
+    def run(self, stop=None):
+        stop = stop or threading.Event()
+        self.installation = call("GET", "info")["installation"]
+        cursor = call("GET", "info")["cursor"]
+        keys = sorted(self.index().entries)
+        self.print(f"Syncing {len(keys)} copies in {COPIES} with {URL}"
+                   + (" and adopting new documents of the bench" if self.adopt else "")
+                   + ". Ctrl+C stops.")
+        for key in keys:
+            self.reconcile(key)
+            self.seen[COPIES / key] = self.stamp(COPIES / key)
+        threading.Thread(target=self.listen, args=(cursor, stop), daemon=True).start()
+        while not stop.is_set():
+            try:
+                kind, item = self.events.get(timeout=self.poll)
+                if kind == "error":
+                    self.say("events", item, True)
+                else:
+                    self.said.pop("events", None)
+                    self.take(item)
+            except queue.Empty:
+                pass
+            except Failure as error:
+                self.print(str(error), True)
+            try:
+                self.files()
+            except Failure as error:
+                self.print(str(error), True)
+
+    def files(self):
+        now = time.monotonic()
+        for key in sorted(self.index().entries):
+            path = COPIES / key
+            state = self.stamp(path)
+            if path not in self.seen:
+                self.seen[path] = state
+            elif state != self.seen[path]:
+                self.seen[path] = state
+                self.changed[path] = now
+        for path, when in list(self.changed.items()):
+            if now - when >= self.settle:
+                del self.changed[path]
+                self.reconcile(path.relative_to(COPIES).as_posix())
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="replace")
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", choices=["push", "pull", "check"])
-    parser.add_argument("files", nargs="*", type=Path, help="copies; check without files checks the whole index")
+    parser.add_argument("command", choices=["push", "pull", "check", "sync"])
+    parser.add_argument("files", nargs="*", type=Path,
+                        help="copies; check without files checks the whole index; sync takes the folder")
     parser.add_argument("--watch", action="store_true", help="push: send each save after a pause")
     parser.add_argument("--create", action="store_true", help="push: create a document for an untracked copy")
     parser.add_argument("--bench", default="3k5v", help="push --create: short name of its bench")
@@ -273,8 +460,19 @@ def main(argv=None):
     parser.add_argument("--document", help="pull: start tracking this copy as the document with this ID")
     parser.add_argument("--overwrite", action="store_true",
                         help="pull: replace a copy even when it has changes not in Bench Wiring")
+    parser.add_argument("--force-after-review", action="store_true",
+                        help="push: save the copy over a newer revision you have compared and merged")
+    parser.add_argument("--adopt", metavar="BENCH",
+                        help="sync: track new documents created for this bench (short name) as <slug>.json")
     args = parser.parse_args(argv)
-    if args.command != "check" and not args.files:
+    if args.command == "sync":
+        global COPIES, INDEX
+        if len(args.files) > 1:
+            parser.error("sync takes one folder")
+        if args.files:
+            COPIES = args.files[0].resolve()
+            INDEX = COPIES / "links" / "documents.json"
+    elif args.command != "check" and not args.files:
         parser.error("give the copy to sync")
     if (args.watch or args.document) and len(args.files) != 1:
         parser.error("--watch and --document work with one file")
@@ -283,6 +481,15 @@ def main(argv=None):
         index.library()
         if args.command == "check":
             return check(index, args.files)
+        if args.command == "sync":
+            adopt = None
+            if args.adopt:
+                found = [b for b in call("GET", "benches") if b.get("slug") == args.adopt]
+                if not found:
+                    raise Failure(f"No bench with short name {args.adopt}")
+                adopt = found[0]["id"]
+            index.save()
+            return Sync(adopt).run()
         if args.watch:
             return watch(args, index, args.files[0])
         try:

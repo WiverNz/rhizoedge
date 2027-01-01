@@ -406,7 +406,8 @@ records which copy is which document (ID, bench, last matched revision); names
 identify nothing. Keep both in step with
 `scripts/wiring/sync-document.py` ([details](docs/bench-library.md#tracked-copies)):
 `check` after every library change, `pull` after an edit in Bench Wiring, `push`
-(or `push --watch` while authoring) after an edit of the file. Never edit the
+after an edit of the file, or keep `sync docs/wiring` running, which does both
+as changes happen (`--adopt 3k5v` also tracks new documents of that bench). Never edit the
 library database or bypass a reported conflict; compare and ask. The tool never
 assigns a bench record. Short links are `http://localhost:8765/<bench>/<slug>`, the
 recorded state `http://localhost:8765/<bench>` (EIC-406 is `3k5v`).

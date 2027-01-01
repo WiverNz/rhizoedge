@@ -91,6 +91,8 @@ AGENTS.override.md
 # Test and build output saved next to local work.
 /local/*.log
 /local/esp.env
+# Bench Wiring versions of conflicting copies (scripts/wiring/sync-document.py sync).
+/local/wiring-sync/
 
 # Private hardware inventory and internal reference documents
 /docs/internal/
