@@ -90,7 +90,9 @@ embedded-graphics = "=0.8.2"
 embuild = { version = "=0.33.7", features = ["espidf", "elf"] }
 
 [profile.release]
-opt-level = "s"
+# With the offline telemetry journal, "s" leaves less than the required 5 %
+# free in the ESP32-C6 OTA slots. Optimise for minimum image size.
+opt-level = "z"
 # Whole-program optimisation (ADR-026, M13-027): with the signed update client
 # the image left 6 % of a slot free without it and 14 % with it, measured on
 # 2026-12-24. Costs about a minute per release build.

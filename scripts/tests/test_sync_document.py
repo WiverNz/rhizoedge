@@ -9,7 +9,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from contextlib import redirect_stdout
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from script_test import load_script
 
 sync = load_script("wiring/sync-document.py")
@@ -161,6 +161,13 @@ class Bench(unittest.TestCase):
 
 class SyncTests(Bench):
 
+    def test_windows_sharing_conflicts_are_bounded(self):
+        operation = Mock(side_effect=[PermissionError(), b"complete"])
+        with patch.object(sync.sys, "platform", "win32"), patch.object(sync.time, "sleep"):
+            self.assertEqual(sync.file_io(operation), b"complete")
+            with self.assertRaises(sync.Failure):
+                sync.file_io(Mock(side_effect=PermissionError("still locked")))
+
     def test_tracking_records_document_and_revision_not_the_name(self):
         self.track()
         self.assertEqual(self.index(), {"installation": "inst-1", "documents": {
@@ -176,6 +183,25 @@ class SyncTests(Bench):
         self.assertEqual(self.tool("push"), 0)
         self.assertEqual(self.lib.saves, ["r2"])
         self.assertEqual(self.index()["documents"]["state.json"]["revision"], "r2")
+
+    def test_index_stays_readable_until_the_new_revision_is_published(self):
+        self.track()
+        index = sync.Index()
+        index.entries["state.json"]["revision"] = "r2"
+
+        def interrupted(source, destination):
+            self.assertEqual(Path(destination), sync.INDEX)
+            self.assertEqual(Path(source).parent, sync.INDEX.parent)
+            self.assertEqual(sync.Index().entries["state.json"]["revision"], "r1")
+            self.assertEqual(json.loads(Path(source).read_bytes())["documents"], index.entries)
+            raise OSError("interrupted replacement")
+
+        with patch.object(sync.os, "replace", interrupted), self.assertRaises(sync.Failure):
+            index.save()
+        self.assertEqual(list(sync.INDEX.parent.iterdir()), [sync.INDEX])
+        self.assertEqual(sync.Index().entries["state.json"]["revision"], "r1")
+        index.save()
+        self.assertEqual(sync.Index().entries, index.entries)
 
     def test_a_file_with_the_same_name_elsewhere_or_untracked_changes_nothing(self):
         self.track()

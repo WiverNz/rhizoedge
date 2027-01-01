@@ -27,6 +27,7 @@ import json
 import os
 import queue
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -63,6 +64,8 @@ def call(method, path, body=None, headers=None, timeout=30):
             message = json.load(error)["error"]["message"]
         except (ValueError, KeyError, TypeError):
             message = error.reason
+        finally:
+            error.close()
         raise Failure(f"Bench Wiring answered {error.code} to {method} {path}: {message}",
                       CONFLICT if error.code == 412 else 1) from None
     except URLError as error:
@@ -74,9 +77,36 @@ def encode(content):
     return (json.dumps(content, ensure_ascii=False, indent=2) + "\n").encode()
 
 
+def file_io(operation, *args):
+    """On Windows an open reader and a rename can briefly block each other."""
+    retries = 5 if sys.platform == "win32" else 0
+    for attempt in range(retries + 1):
+        try:
+            return operation(*args)
+        except PermissionError as error:
+            if attempt == retries:
+                raise Failure(str(error)) from error
+            time.sleep(0.01)
+
+
+def write_atomic(path, data):
+    """A concurrent sync must see either the previous JSON or the complete new one."""
+    try:
+        fd, name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as temp:
+                temp.write(data)
+            file_io(os.replace, name, path)
+        except BaseException:
+            Path(name).unlink(missing_ok=True)
+            raise
+    except OSError as error:
+        raise Failure(f"Cannot save {path}: {error}") from error
+
+
 def read_copy(path):
     try:
-        content = json.loads(path.read_bytes())
+        content = json.loads(file_io(path.read_bytes))
     except FileNotFoundError:
         raise Failure(f"{path} does not exist") from None
     except ValueError as error:
@@ -91,7 +121,7 @@ class Index:
 
     def __init__(self):
         try:
-            data = json.loads(INDEX.read_bytes())
+            data = json.loads(file_io(INDEX.read_bytes))
         except FileNotFoundError:
             data = {"installation": None, "documents": {}}
         self.installation = data["installation"]
@@ -134,8 +164,9 @@ class Index:
         INDEX.parent.mkdir(parents=True, exist_ok=True)
         data = {"installation": self.installation,
                 "documents": dict(sorted(self.entries.items()))}
-        if not INDEX.exists() or INDEX.read_bytes() != encode(data):
-            INDEX.write_bytes(encode(data))
+        encoded = encode(data)
+        if not INDEX.exists() or file_io(INDEX.read_bytes) != encoded:
+            write_atomic(INDEX, encoded)
 
 
 def document_of(index, path):
@@ -221,13 +252,13 @@ def pull(args, index, path):
         index.record(path, call("GET", f"documents/{args.document}"), None)
     entry, document = document_of(index, path)
     content = revision(document["head"])
-    if path.exists() and path.read_bytes() != encode(content) and not args.overwrite:
+    if path.exists() and file_io(path.read_bytes) != encode(content) and not args.overwrite:
         mine = read_copy(path)
         base = revision(entry["revision"]) if entry["revision"] else None
         if mine != content and mine != base:
             raise Failure(f"{index.key(path)} has changes that are not in Bench Wiring. "
                           "Push them first or give --overwrite to drop them", CONFLICT)
-    path.write_bytes(encode(content))
+    write_atomic(path, encode(content))
     index.record(path, document, document["head"])
     print(f"{index.key(path)}: wrote revision {document['head']}")
 
@@ -243,7 +274,7 @@ def check(index, paths):
         name = index.key(path)
         if not path.exists():
             different.append(f"{name}: missing, document {document['id']}")
-        elif path.read_bytes() != encode(revision(document["head"])):
+        elif file_io(path.read_bytes) != encode(revision(document["head"])):
             different.append(f"{name}: differs from revision {document['head']}")
         elif entry["revision"] != document["head"]:
             different.append(f"{name}: same as revision {document['head']}, the index still says "
@@ -320,7 +351,7 @@ class Sync:
 
     def write(self, path, content):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(encode(content))
+        write_atomic(path, encode(content))
         self.seen[path] = self.stamp(path)
 
     def reconcile(self, key):
@@ -370,7 +401,7 @@ class Sync:
             return self.say(key, f"wrote revision {head}")
         theirs = CONFLICTS / (key.removesuffix(".json") + ".library.json")
         theirs.parent.mkdir(parents=True, exist_ok=True)
-        theirs.write_bytes(encode(library))
+        write_atomic(theirs, encode(library))
         self.say(key, f"conflict: changed in the copy and in Bench Wiring (revision {head}) since "
                       f"revision {entry['revision']}. Bench Wiring's version is in {theirs}. "
                       f"Keep it with pull --overwrite, or merge into the copy and "
