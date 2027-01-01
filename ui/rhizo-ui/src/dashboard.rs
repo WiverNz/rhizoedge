@@ -1119,17 +1119,17 @@ fn Status(ctx: Ctx) -> impl IntoView {
     let contact = move || {
         let d = ctx.node()?;
         let Some(at) = d.last_seen_at.as_deref().and_then(millis) else {
-            return Some(t("never").into_any());
+            return Some(view! { {t("last_contact")}" "<b>{t("never")}</b> }.into_any());
         };
         let age = d.sample_age_seconds?;
         Some(
             view! {
-                <span class="contact-age"
-                    data-hours=age_label(23.0 * 3600.0 + 59.0 * 60.0)
-                    data-days=age_label(9999.0 * 86400.0 + 23.0 * 3600.0)>
-                    <span>{move || age_label(age + ctx.since_fetch())}</span>
+                <span class="contact-age">
+                    <span>{t("last_contact")}" "<b>{move || age_label(age + ctx.since_fetch())}</b></span>
+                    <span aria-hidden="true">{t("last_contact")}" "<b>{age_label(23.0 * 3600.0 + 59.0 * 60.0)}</b></span>
+                    <span aria-hidden="true">{t("last_contact")}" "<b>{age_label(9999.0 * 86400.0 + 23.0 * 3600.0)}</b></span>
                 </span>
-                " · "{ctx.zone.get().full(at)}
+                <b>" · "{ctx.zone.get().full(at)}</b>
             }
             .into_any(),
         )
@@ -1149,11 +1149,18 @@ fn Status(ctx: Ctx) -> impl IntoView {
                 <b class=format!("badge state {tone}")>{text}</b>
                 {source.get().map(|(class, text)| view! { <b class=format!("badge source {class}")>{text}</b> })}
                 {wake.map(|at| view! { <span class="wake">{move || msg!("next_wake", ctx.zone.get().full(at))}</span> })}
-                <span class="muted">{if tone=="sleeping" || ctx.registry_unavailable.get() { String::new() } else {format!("{} · ",known(&connectivity))}}{t("firmware")}" "{firmware.unwrap_or(t("unknown").into())}
+                <span class="muted">{if tone=="sleeping" || ctx.registry_unavailable.get() { String::new() } else {format!("{} · ",known(&connectivity))}}{t("firmware")}" "{firmware.map_or_else(|| t("unknown").into_any(), |full| {
+                    let version = full.strip_prefix("rhizo-node-").unwrap_or(&full);
+                    let short = match version.split_once("-dev.") {
+                        Some((base, hash)) if hash.len() >= 7 && hash.bytes().all(|c| c.is_ascii_hexdigit()) => format!("{base}-dev"),
+                        _ => version.to_owned(),
+                    };
+                    view! { <span title=full>{short}</span> }.into_any()
+                })}
                     {interval.map(|s| format!(" · {}",msg!("interval", duration_label(s))))}</span>
             })}
             <a class="details" href=move || Route::Node(ctx.selected.get()).href() hidden=move || ctx.selected.with(String::is_empty)>{t("h_details")}</a>
-            <span class="contact">{t("last_contact")}" "<b>{move || contact().unwrap_or_else(|| t("unknown").into_any())}</b></span>
+            <span class="contact">{move || contact().unwrap_or_else(|| view! { {t("last_contact")}" "<b>{t("unknown")}</b> }.into_any())}</span>
         </section>
     }
 }

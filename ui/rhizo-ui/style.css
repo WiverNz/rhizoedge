@@ -143,10 +143,9 @@ small { font-weight: 400; color: var(--muted) }
 .contact { margin-left: auto; color: var(--muted); font-size: 13px }
 .contact b { color: var(--ink); font-variant-numeric: tabular-nums }
 /* Size the counter to the wider localized format, even on the first tick. */
-.contact-age { display: inline-grid; vertical-align: baseline; white-space: nowrap; text-align: center }
-.contact-age > span, .contact-age::before, .contact-age::after { grid-area: 1 / 1 }
-.contact-age::before { content: attr(data-hours); visibility: hidden }
-.contact-age::after { content: attr(data-days); visibility: hidden }
+.contact-age { display: inline-grid; white-space: nowrap; text-align: right }
+.contact-age > span { grid-area: 1 / 1 }
+.contact-age > [aria-hidden] { visibility: hidden }
 
 label { color: var(--muted); font-size: 13px }
 select, button, input {
