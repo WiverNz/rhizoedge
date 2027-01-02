@@ -307,24 +307,38 @@
       "label": {
         "en": "COM20R1 · 24 V side only",
         "ru": "COM20R1 · только выход 24 В"
-      }
+      },
+      "span": [
+        0,
+        0.5
+      ],
+      "stripped": [
+        "b"
+      ]
     },
     {
       "id": "P",
-      "type": "dcPlug",
-      "x": 1960,
-      "y": 865,
+      "type": "com20",
+      "x": 1842,
+      "y": 827,
       "label": {
         "en": "P · original COM20R1 plug",
         "ru": "P · штатный штекер COM20R1"
       },
-      "part": "COM20R1 · 5.5 × 2.1 × 10 mm"
+      "piece": "PS1",
+      "span": [
+        0.5,
+        1
+      ],
+      "stripped": [
+        "a"
+      ]
     },
     {
       "id": "L1",
       "type": "cop20fs",
-      "x": 2280,
-      "y": 808,
+      "x": 2108,
+      "y": 796,
       "label": {
         "en": "COP20FS · 20 W",
         "ru": "COP20FS · 20 Вт"
@@ -342,6 +356,19 @@
       "label": {
         "en": "HDR · 3 pins · J43-45",
         "ru": "HDR · 3 штыря · J43-45"
+      }
+    },
+    {
+      "id": "SWC",
+      "type": "gravityCable3",
+      "x": 1217,
+      "y": 1117,
+      "rotation": 180,
+      "mount": "SW1",
+      "evidence": "planned",
+      "label": {
+        "en": "SW1 cable · green, red, black",
+        "ru": "Кабель SW1 · зелёный, красный, чёрный"
       }
     }
   ],
@@ -397,7 +424,9 @@
           {
             "id": "PS1",
             "x": 400,
-            "y": 840
+            "y": 840,
+            "span": null,
+            "stripped": null
           }
         ],
         "wires": [
@@ -502,8 +531,8 @@
         "ru": "Сетевая вилка вынута и на виду, 0 В подтверждено. Отсоедините USB ESP от ПК. Лампа отключена. Справа на J1 сверьте IO10 в L I44 и GND в L I43. Сверьте Gravity по номерам контактов. 24 В только вне макетной платы."
       },
       "expected": {
-        "en": "Firm terminals. No stray strands or bridges.",
-        "ru": "Зажимы затянуты. Нет торчащих жил и перемычек между цепями."
+        "en": "Terminals firm, no stray strands or bridges. Leave the plug free for the continuity check.",
+        "ru": "Зажимы затянуты, торчащих жил и замыканий нет. Штекер свободен для прозвонки."
       },
       "stop": {
         "en": "Stop on a mismatch, short or any connection across the optocoupler barrier.",
@@ -525,7 +554,8 @@
           "iso",
           "cable",
           "SOIL1",
-          "pico2"
+          "pico2",
+          "L1"
         ],
         "wires": [
           {
@@ -657,9 +687,10 @@
             "ru": "Чёрный идёт на GND ESP, зелёный на GPIO10. У красного отдельный свободный ряд. Питание на красный не подавайте."
           },
           "targets": [
-            "ref",
-            "unused-red",
-            "pwm"
+            "SWC",
+            "SWC-black",
+            "SWC-red",
+            "SWC-green"
           ]
         },
         {
@@ -679,6 +710,32 @@
           "targets": [
             "PS1",
             "P"
+          ],
+          "cut": [
+            "P"
+          ]
+        },
+        {
+          "id": "strip-dc",
+          "title": {
+            "en": "Strip the four cut ends",
+            "ru": "Зачистить четыре конца разреза"
+          },
+          "instruction": {
+            "en": "Mains still unplugged. Strip the four cut ends one at a time, only as long as the SW1 screw clamps take. Twist the strands, none loose. Keep the A/B labels on. The two WAGO ends get their 11 mm when they are fitted.",
+            "ru": "Сетевая вилка вынута. Зачистите четыре конца разреза по одному, только на длину винтовых зажимов SW1. Скрутите жилки, без торчащих. Метки A/B сохраните. Концы для WAGO дозачистите до 11 мм при установке."
+          },
+          "expected": {
+            "en": "Four bare ends, no strands touching, labels readable.",
+            "ru": "Четыре зачищенных конца, жилки не касаются друг друга, метки читаются."
+          },
+          "targets": [
+            "PS1",
+            "P"
+          ],
+          "strip": [
+            "PS1",
+            "P"
           ]
         },
         {
@@ -688,8 +745,8 @@
             "ru": "Прозвонить штатный штекер P"
           },
           "instruction": {
-            "en": "Strip to suit each clamp. With P 4390 in continuity, trace centre and sleeve to the loose plug wires. Mark centre + and sleeve - on both matching halves using A/B. Do not infer polarity from colours.",
-            "ru": "Зачистите жилы под зажимы. P 4390 в режиме прозвонки. На отрезке со штекером найдите жилы центра и гильзы. По меткам A/B перенесите плюс центра и минус гильзы на обе половины. Цвет не определяет полярность."
+            "en": "With P 4390 in continuity, trace the centre and sleeve of the plug to the stripped ends of P. Mark centre + and sleeve - on both matching halves using A/B. Do not infer polarity from colours.",
+            "ru": "P 4390 в режиме прозвонки. Найдите, какие зачищенные концы P звонятся с центром и гильзой штекера. По меткам A/B перенесите плюс центра и минус гильзы на обе половины. Цвет не определяет полярность."
           },
           "expected": {
             "en": "Each contact maps to one wire only. Stop if either pair is uncertain.",
@@ -812,26 +869,6 @@
             "minus",
             "plus"
           ]
-        },
-        {
-          "id": "fit-bar",
-          "title": {
-            "en": "Insert P into the COP20FS socket",
-            "ru": "Вставьте P в гнездо COP20FS"
-          },
-          "instruction": {
-            "en": "With mains still unplugged, secure cables against pull, cover terminals and insert the original plug P into COP20FS.",
-            "ru": "БП по-прежнему вне розетки. Закрепите кабели от натяжения, закройте клеммы и вставьте штатный штекер P в COP20FS."
-          },
-          "expected": {
-            "en": "Lamp secured, pointing away from eyes and water.",
-            "ru": "Лампа закреплена вдали от воды и направлена от глаз."
-          },
-          "targets": [
-            "bar",
-            "P",
-            "L1"
-          ]
         }
       ],
       "meter": "DMM",
@@ -841,8 +878,8 @@
       "id": "manual",
       "power": "on",
       "title": {
-        "en": "3 · Manual light",
-        "ru": "3 · Ручное управление"
+        "en": "3 · Connect the lamp and switch it on",
+        "ru": "3 · Подключение лампы и управление"
       },
       "instruction": {
         "en": "Keep COM20 off mains until the last action. Use D01-N01 C3 Odin only. Preserve soil-1, always_on and all other settings. Leave pump disconnected.",
@@ -884,6 +921,26 @@
         ]
       },
       "actions": [
+        {
+          "id": "fit-bar",
+          "title": {
+            "en": "Insert P into the COP20FS socket",
+            "ru": "Вставьте P в гнездо COP20FS"
+          },
+          "instruction": {
+            "en": "Leave ESP USB and mains disconnected. Secure cables against pull and cover terminals. Insert the original plug P directly into the COP20FS socket.",
+            "ru": "USB ESP и БП пока отключены. Закрепите кабель от натяжения и закройте клеммы. Вставьте штатный штекер P прямо в гнездо COP20FS."
+          },
+          "expected": {
+            "en": "Lamp secured, pointing away from eyes and water.",
+            "ru": "Лампа закреплена вдали от воды и направлена от глаз."
+          },
+          "targets": [
+            "bar",
+            "P",
+            "L1"
+          ]
+        },
         {
           "id": "usb",
           "title": {
@@ -1448,42 +1505,6 @@
       "evidence": "observed"
     },
     {
-      "id": "ref",
-      "kind": "circuit",
-      "evidence": "planned",
-      "color": "#161c27",
-      "via": [
-        [
-          1180,
-          1062
-        ],
-        [
-          1180,
-          1126
-        ]
-      ],
-      "from": "HDR:1b",
-      "to": "SW1:signalGND"
-    },
-    {
-      "id": "pwm",
-      "kind": "circuit",
-      "evidence": "planned",
-      "color": "#008960",
-      "via": [
-        [
-          1140,
-          1094
-        ],
-        [
-          1140,
-          1159
-        ]
-      ],
-      "from": "HDR:3b",
-      "to": "SW1:control"
-    },
-    {
       "id": "return",
       "kind": "circuit",
       "evidence": "planned",
@@ -1491,7 +1512,7 @@
       "via": [
         [
           1722,
-          1726
+          1665
         ]
       ],
       "from": "PS1:sleeve",
@@ -1530,12 +1551,12 @@
           1350
         ],
         [
-          1860,
+          1820,
           1350
         ],
         [
-          1860,
-          911
+          1820,
+          906
         ]
       ],
       "from": "G:3",
@@ -1546,7 +1567,16 @@
       "kind": "circuit",
       "evidence": "planned",
       "color": "#d62728",
-      "via": [],
+      "via": [
+        [
+          1580,
+          1647
+        ],
+        [
+          1580,
+          1193
+        ]
+      ],
       "from": "PS1:center",
       "to": "SW1:VIN"
     },
@@ -1562,7 +1592,7 @@
         ],
         [
           1660,
-          883
+          888
         ]
       ],
       "from": "SW1:VOUT",
@@ -1627,26 +1657,28 @@
       "toConnector": "pin"
     },
     {
-      "id": "unused-red",
-      "from": "HDR:2b",
-      "to": "SW1:signalVCC",
-      "color": "#d62728",
+      "id": "SWC-green",
       "kind": "circuit",
       "evidence": "planned",
-      "via": [
-        [
-          1160,
-          1078
-        ],
-        [
-          1160,
-          1143
-        ]
-      ],
-      "label": {
-        "en": "Red · isolated row",
-        "ru": "Красный · свободный ряд"
-      }
+      "color": "#1c9b5e",
+      "from": "SWC:green",
+      "to": "HDR:3b"
+    },
+    {
+      "id": "SWC-red",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#d9302c",
+      "from": "SWC:red",
+      "to": "HDR:2b"
+    },
+    {
+      "id": "SWC-black",
+      "kind": "circuit",
+      "evidence": "planned",
+      "color": "#161c27",
+      "from": "SWC:black",
+      "to": "HDR:1b"
     }
   ],
   "warnings": [
@@ -1665,8 +1697,8 @@
   ],
   "kind": "procedure",
   "description": {
-    "en": "Preparation · D01-N01 C3 Odin\n• On the bench · ESP32-C3 in L with USB, P 4390, R1, scope, OLED and soil sensor. Keep all existing wiring. USB interruption pauses Idunn readings. Pump disconnected.\n• Step 1 · One intact COM20R1 and insulated COM and VΩ probes. Keep the second kit intact. Check all parts before cutting.\n• Step 2 · One COP20FS, spare DFR0457 V1.0 with PH2.0-3P harness, extra 10 kΩ resistor RL, a 3-pin 2.54 mm male header and 2 male-male jumpers, WAGO 221-413, one short 0.50 mm² wire to SW1 power GND, labels, cutters, stripper, screwdriver, insulation and strain relief. Check clamp fit and ratings (24 V DC, ≥1 A).\n• Step 3 · Use the same assembly. P represents the original plug end after the cut. The COM20 drawing still shows its moulded plug. There is only one plug. The plain jumper rows (vin, out, bar) are cable cores and a mating connection. Bring only the jumpers, harness and short wire listed above. The default header title says 4-pin. Use the 3-pin variant shown in the drawing.",
-    "ru": "Подготовка · D01-N01 C3 Odin\n• На стенде · ESP32-C3 в L с USB, P 4390, R1, осциллограф, OLED и датчик почвы. Существующую разводку сохраните. Без USB показания Idunn временно прервутся. Насос отключён.\n• Шаг 1 · Один целый COM20R1 и изолированные щупы COM и VΩ. Второй комплект оставьте целым. Проверьте наличие всего до разреза.\n• Шаг 2 · Одна COP20FS, отдельный DFR0457 V1.0 со жгутом PH2.0-3P, дополнительный резистор 10 кОм RL, гребёнка 1×3 с шагом 2,54 мм и 2 перемычки папа-папа, WAGO 221-413, короткий провод 0,50 мм² на силовой GND SW1, метки, бокорезы, стриппер, отвёртка, изоляция и крепёж для разгрузки кабеля. Проверьте зажимы и допуски силовых деталей (24 В DC, ≥1 А).\n• Шаг 3 · Всё уже собрано. P обозначает отрезок со штатным штекером. На рисунке БП штекер тоже виден, физически он один. Строка перемычек без указания контактов (vin, out, bar) обозначает жилы и стык разъёмов. Достаточно перечисленных выше перемычек, жгута и короткого провода. В списке может быть базовое название «4-пиновый». На схеме выбрана гребёнка из 3 штырей."
+    "en": "Preparation · D01-N01 C3 Odin\n• On the bench · ESP32-C3 in L with USB, P 4390, R1, scope, OLED and soil sensor. Keep all existing wiring. USB interruption pauses Idunn readings. Pump disconnected.\n• Step 1 · One intact COM20R1 and insulated COM and VΩ probes. Keep the second kit intact. Check all parts before cutting.\n• Step 2 · One COP20FS, spare DFR0457 V1.0 with PH2.0-3P harness, extra 10 kΩ resistor RL, a 3-pin 2.54 mm male header and 2 male-male jumpers, WAGO 221-413, one short 0.50 mm² wire to SW1 power GND, labels, cutters, stripper, screwdriver, insulation and strain relief. Check clamp fit and ratings (24 V DC, ≥1 A).\n• Step 3 · P is the original plug on the cable cut from PS1. Insert it directly into COP20FS. The four lines from the cut ends are the original conductors. No extra cable or adapter is needed.",
+    "ru": "Подготовка · D01-N01 C3 Odin\n• На стенде · ESP32-C3 в L с USB, P 4390, R1, осциллограф, OLED и датчик почвы. Существующую разводку сохраните. Без USB показания Idunn временно прервутся. Насос отключён.\n• Шаг 1 · Один целый COM20R1 и изолированные щупы COM и VΩ. Второй комплект оставьте целым. Проверьте наличие всего до разреза.\n• Шаг 2 · Одна COP20FS, отдельный DFR0457 V1.0 со жгутом PH2.0-3P, дополнительный резистор 10 кОм RL, гребёнка 1×3 с шагом 2,54 мм и 2 перемычки папа-папа, WAGO 221-413, короткий провод 0,50 мм² на силовой GND SW1, метки, бокорезы, стриппер, отвёртка, изоляция и крепёж для разгрузки кабеля. Проверьте зажимы и допуски силовых деталей (24 В DC, ≥1 А).\n• Шаг 3 · P обозначает штатный штекер на отрезке кабеля PS1. Вставьте его прямо в гнездо COP20FS. Четыре линии от мест разреза обозначают штатные жилы. Дополнительный кабель и переходник не нужны."
   },
   "requiredNets": [
     [

@@ -461,9 +461,10 @@ No light or power sensor is needed.
    to the matching A/B marks on the supply side. Ignore wire colours.
    Strip to suit the clamps (11 mm at WAGO). Use rated terminals and leads
    (≥1 A at 24 V DC). Follow the table, check for shorts, confirm separate
-   grounds and trace the plug and control paths. Secure the cables against
-   pull and insulate terminals before plugging P into the lamp.
-3. **Manual control.** With COM20 still unplugged from mains, power ESP by
+   grounds and trace the plug and control paths. Keep P out of the lamp.
+3. **Manual control.** With mains and USB still disconnected, secure the cables
+   against pull, insulate terminals and insert P directly into the lamp.
+   Keep COM20 unplugged from mains and power ESP by
    USB only. Follow [M13-037](../issues/M13/037-grow-light-bench-bring-up.md)
    to set up the channel. Confirm OFF before powering COM20. Stop on unexpected
    light, heat or loss of control. Unplug COM20 first, then ESP USB.
@@ -490,9 +491,9 @@ centre pin marked VCC has no internal connection on the V1.0 schematic.
 Only the outer pins provide the signal and its return. Keep SW1 and the
 load circuit off the breadboard.
 
-In the drawing PS1 centre and sleeve represent the matching supply wires
-after cutting. P is the original plug end. The fixed supply illustration
-still shows its plug. No new plug, jack or extension is needed.
+PS1 and P are the two pieces of the same COM20R1 output cable. The diagram
+uses one connection (`bar`) for the original plug in the lamp socket. It
+joins centre to centre and sleeve to sleeve. No extension is needed.
 
 The 3.3 V control is at the lower end of the DFR0457 range. Stop on weak
 or erratic switching. Never raise GPIO voltage. A module rating of 20 A
