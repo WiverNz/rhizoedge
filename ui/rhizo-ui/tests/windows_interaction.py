@@ -333,7 +333,10 @@ def check_gaps(page):
     chart = page.locator(".chart").first
     expect(chart.locator(".fault")).to_have_count(1)
     expect(chart.locator(".suspect")).to_have_count(1)
-    assert chart.locator(".gap").count() >= 2
+    assert chart.locator(".gap").count() >= 1
+    dashed = chart.locator("path.interpolated")
+    assert dashed.get_attribute("d").count("M") == 1
+    expect(dashed).to_have_css("stroke-dasharray", "5px, 4px")
     # One line section each before, between and after the two interruptions.
     assert chart.locator("path.line").get_attribute("d").count("M") == 3
     # Four Node events, a pump run and a suspicion. The boot row repeats the
@@ -425,6 +428,13 @@ def check_hover(page, hub):
             if time.strftime("%H:%M:%S", time.localtime(t / 1000)) == clock[0]]
     assert len(near) == 1 and value("soil_moisture", near[0]) == shown, (text, near)
     x = box["x"] + box["width"] * (SILENCE[0] + 3 * MIN - start) / (end - start)
+    page.mouse.move(x, box["y"] + 80)
+    expect(page.locator(".tooltip").first).to_contain_text("Estimated (interpolated)")
+    expect(page.locator(".dot.interpolated")).to_have_count(3)
+    shown = float(page.locator(".tooltip strong").first.inner_text().split()[0])
+    midpoint = sum(value("soil_moisture", t) for t in SILENCE) / 2
+    assert abs(shown - midpoint) < .05
+    x = box["x"] + box["width"] * (FAULT[0] + MIN - start) / (end - start)
     page.mouse.move(x, box["y"] + 80)
     expect(page.locator(".tooltip").first).to_contain_text("No valid sample")
     page.mouse.move(5, 5)
@@ -531,7 +541,8 @@ def check_custom(page, hub):
     page.get_by_role("button", name="Apply").click()
     settle(page)
     assert hub.queries[-1][2] == {"start": "2026-03-02T10:00:00.000Z", "end": "2026-03-09T10:00:00.000Z"}
-    expect(page.locator(".shown")).to_have_text("Mar 2, 10:00:00 to Mar 9, 10:00:00")
+    year = "" if dt.datetime.now(dt.UTC).year == 2026 else " 2026"
+    expect(page.locator(".shown")).to_have_text(f"Mar 2{year}, 10:00:00 to Mar 9{year}, 10:00:00")
     assert page.locator(".x-axis").first.locator("span").first.inner_text() == "Mar 4"
     prefer(page, "zone", "local")
     expect(page.locator(".shown")).to_contain_text(
@@ -608,10 +619,13 @@ def check_events(page, hub, url):
     expect(pump).to_have_class(re.compile("picked"))
     page.mouse.move(5, 5)
 
-    # Click a time on a chart, then record what happened.
+    # Record watering in a short silence. Even a hidden event blocks the estimate.
     start, end = window_of(page, hub)
     box = plot_box(page)
-    page.mouse.click(box["x"] + box["width"] * .4, box["y"] + 90)
+    segments = page.locator("path.interpolated[d^=M]")
+    expect(segments).to_have_count(3)
+    at_gap = SILENCE[0] + 3 * MIN
+    page.mouse.click(box["x"] + box["width"] * (at_gap - start) / (end - start), box["y"] + 90)
     add = page.locator(".pin")
     clock = add.inner_text().split()[-1]
     add.click()
@@ -628,7 +642,7 @@ def check_events(page, hub, url):
     expect(form).to_have_count(0)
     method, node, body = hub.writes[-1]
     assert (method, node, body["type"], body["volume_ml"]) == ("POST", "node-a", "external_watering", 250)
-    assert abs(utc_ms(body["start"]) - (start + (end - start) * .4)) < 20_000
+    assert abs(utc_ms(body["start"]) - at_gap) < 20_000
     assert utc_ms(body["end"]) - utc_ms(body["start"]) == 90_000
     assert (body["uncertainty_seconds"], body["sensor_id"], body["note"]) == (1800, "soil-1", "watering can")
     assert re.fullmatch(r"[0-9a-f-]{36}", body["id"]) and "origin" not in body and "verification" not in body
@@ -636,6 +650,12 @@ def check_events(page, hub, url):
     expect(own).to_contain_text("± 30 min")
     expect(own).to_contain_text("User · Reported by you")
     expect(page.locator(".plot .span.vague.external_watering")).to_have_count(3)
+    expect(segments).to_have_count(0)
+    external = page.locator(".chip.sub.external_watering")
+    external.click()
+    expect(page.locator(".plot .span.vague.external_watering")).to_have_count(0)
+    expect(segments).to_have_count(0)
+    external.click()
 
     # Edit, with a conflict that keeps the form and its text, then delete.
     own.get_by_role("button", name="Edit").click()
@@ -657,6 +677,7 @@ def check_events(page, hub, url):
     assert hub.writes[-1][0] == "PUT", "the first click only asks"
     form.get_by_role("button", name="Really delete?").click()
     expect(own).to_have_count(0)
+    expect(segments).to_have_count(3)
 
     # A backdated event, typed in UTC, outside the range shown.
     prefer(page, "zone", "utc")

@@ -164,7 +164,7 @@ a pump to a program, and the limits should be visible at that moment.
 | F-120-33 | Connection loss shows a clear banner and stops silently retrying forever |
 | F-120-34 | No MQTT client dependency - the shortcut must not compile |
 | F-120-35 | Connectivity shows connected/isolated/reconciling, desired/applied offline-policy versions, and whether autonomous control is enabled |
-| F-120-36 | Offline events and history gaps are visible; charts render reported gaps as gaps rather than interpolation |
+| F-120-36 | Keep offline events and history gaps visible. Only [short telemetry silences](../issues/M12/007-implement-charts.md#implementation-notes) may show dashed, labelled estimates. |
 | F-120-37 | A monitoring-only plant renders no watering controls |
 
 ### Creating a plant from a species preset (M12-017)

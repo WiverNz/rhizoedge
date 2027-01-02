@@ -1,10 +1,22 @@
 //! Chart geometry and time labels. Pure, so it runs in host tests.
 use crate::i18n::{decimal, t};
 use crate::model::{Point, Stream};
+use crate::timeline::{Item, WATERING};
 use chrono::{DateTime, Datelike, NaiveDateTime};
 use std::fmt::Write;
 
 const MINUTE: i64 = 60_000;
+/// Maximum time between plotted values. Unlisted quantities keep their gaps.
+const INTERPOLATION_MINUTES: &[(&str, i64)] = &[
+    ("soil_moisture", 60),
+    ("soil_temperature", 60),
+    ("soil_ec", 60),
+    ("ambient_temperature", 30),
+    ("ambient_humidity", 15),
+    ("illuminance", 5),
+    ("ppfd", 5),
+];
+
 const DAY: i64 = 86_400_000;
 const TIME_STEPS: [i64; 24] = [
     1000,
@@ -37,6 +49,9 @@ const TIME_STEPS: [i64; 24] = [
 #[derive(Clone, Default, PartialEq)]
 pub struct Plot {
     pub line: String,
+    pub dashed: String,
+    /// Right endpoint indices of the dashed segments, in time order.
+    interpolated: Vec<usize>,
     /// Minimum to maximum of reduced points.
     pub band: String,
     /// Points with no joined neighbor.
@@ -51,9 +66,34 @@ pub struct Plot {
     pub high: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hover {
+    Sample(usize),
+    Estimated(f64),
+}
+
 impl Plot {
     pub fn y(&self, v: f64) -> f64 {
         100. * (self.high - v) / (self.high - self.low)
+    }
+
+    /// Only the open space between real samples or buckets can be estimated.
+    /// Leave the dots selectable even when a pixel spans several seconds.
+    pub fn hover(&self, points: &[Point], t: i64, reach: i64, dot_radius_ms: i64) -> Option<Hover> {
+        let next = points.partition_point(|p| p.until() < t);
+        if self.interpolated.binary_search(&next).is_err() {
+            return nearest(points, t, reach, next).map(Hover::Sample);
+        }
+        let (a, b) = (&points[next - 1], &points[next]);
+        let snap = dot_radius_ms.min((b.t - a.until()) / 4);
+        if t <= a.until() + snap {
+            return Some(Hover::Sample(next - 1));
+        }
+        if t >= b.t - snap {
+            return Some(Hover::Sample(next));
+        }
+        let fraction = (t - a.mid()) as f64 / (b.mid() - a.mid()) as f64;
+        Some(Hover::Estimated(a.v + fraction * (b.v - a.v)))
     }
 }
 
@@ -83,8 +123,8 @@ pub fn plot(
     (start, end): (i64, i64),
     as_of: i64,
     join_ms: i64,
-    least: f64,
-    not_negative: bool,
+    (least, not_negative): (f64, bool),
+    events: Option<&[Item]>,
 ) -> Option<Plot> {
     let points = &stream.points;
     let (first, last) = (points.first()?, points.last()?);
@@ -114,6 +154,35 @@ pub fn plot(
         let (from, to) = (from.clamp(start, end), to.clamp(start, end));
         (x(from) / 10., (x(to) - x(from)) / 10.)
     };
+    let limit = INTERPOLATION_MINUTES
+        .iter()
+        .find_map(|&(kind, minutes)| (kind == stream.kind).then_some(minutes * MINUTE))
+        .unwrap_or(0);
+    let can_interpolate = |a: &Point, b: &Point| {
+        // Missing event coverage means we cannot rule out watering.
+        let Some(events) = events else { return false };
+        let (from, to) = (a.mid(), b.mid());
+        b.gap.as_deref() == Some("silence")
+            && a.until() < b.t
+            && to - from <= limit
+            && a.s == b.s
+            && a.breaks.unwrap_or(0) == 0
+            && b.breaks.unwrap_or(0) == 0
+            && !stream
+                .faults
+                .iter()
+                .chain(&stream.suspects)
+                .any(|f| f.start <= to && f.end >= from)
+            && !events.iter().any(|e| {
+                let uncertainty = e.uncertainty_ms.unwrap_or(0);
+                e.t - uncertainty <= to
+                    && e.until.unwrap_or(e.t) + uncertainty >= from
+                    && (WATERING.contains(&e.category.as_str())
+                        || e.kind == "pump_run"
+                        || (e.kind == "sensor_invalid"
+                            && e.concerns_at(&stream.kind, Some(&stream.point))))
+            })
+    };
     let mut run = 0;
     for (i, p) in points.iter().enumerate() {
         let starts = i == 0 || !p.joined();
@@ -121,7 +190,16 @@ pub fn plot(
         let (px, py) = (x(p.mid()), y(p.v));
         if starts {
             run = i;
-            if i > 0 && p.gap.as_deref() != Some("scale") {
+            if i > 0 && can_interpolate(&points[i - 1], p) {
+                let prev = &points[i - 1];
+                out.interpolated.push(i);
+                let _ = write!(
+                    out.dashed,
+                    "M{:.2},{:.2}L{px:.2},{py:.2}",
+                    x(prev.mid()),
+                    y(prev.v)
+                );
+            } else if i > 0 && p.gap.as_deref() != Some("scale") {
                 out.gaps.push(span(points[i - 1].until(), p.t));
             }
         }
@@ -175,8 +253,7 @@ pub fn plot(
 
 /// The point under `t`, or the closest one no further than `reach` away. Between
 /// two readings with announced sleep in between, the closer one.
-pub fn nearest(points: &[Point], t: i64, reach: i64) -> Option<usize> {
-    let after = points.partition_point(|p| p.until() < t);
+fn nearest(points: &[Point], t: i64, reach: i64, after: usize) -> Option<usize> {
     let asleep = after > 0 && points.get(after).is_some_and(Point::after_sleep);
     [after.checked_sub(1), Some(after)]
         .into_iter()
@@ -308,12 +385,19 @@ mod tests {
             .collect();
         let series = converted(rows, interval);
         let stream = series.streams[0].clone();
-        let plot = plot(&stream, (0, 600_000), 600_000, series.join_ms(), 10., true);
+        let plot = plot(
+            &stream,
+            (0, 600_000),
+            600_000,
+            series.join_ms(),
+            (10., true),
+            Some(&[]),
+        );
         (stream, plot)
     }
 
     #[test]
-    fn invalid_readings_and_silence_break_lines_and_shade_the_gap() {
+    fn only_silence_between_valid_runs_gets_a_dashed_line() {
         let (_, silent) = ec(
             &[
                 (0, Some(1.), "ok"),
@@ -325,8 +409,9 @@ mod tests {
         );
         let silent = silent.unwrap();
         assert_eq!(silent.line.matches('M').count(), 2);
-        assert!((silent.gaps[0].0 - 100. / 60.).abs() < 0.01);
-        assert_eq!(silent.gaps.len(), 2, "the silence and the missing tail");
+        assert_eq!(silent.dashed.matches('M').count(), 1);
+        assert_eq!(silent.gaps.len(), 1, "only the missing tail");
+        assert!(silent.gaps[0].0 > 50.);
         let (_, faulty) = ec(
             &[
                 (0, Some(1.), "ok"),
@@ -339,6 +424,8 @@ mod tests {
         assert!(faulty.line.is_empty());
         assert_eq!(faulty.dots.matches('M').count(), 2);
         assert_eq!(faulty.faults.len(), 1);
+        assert!(faulty.dashed.is_empty());
+        assert_eq!(faulty.gaps.len(), 2);
         assert!(ec(&[(0, None, "fault")], 10).1.is_none());
     }
 
@@ -351,24 +438,145 @@ mod tests {
     }
 
     #[test]
-    fn the_cursor_reports_nothing_inside_a_gap() {
-        let (stream, _) = ec(&[(0, Some(1.), "ok"), (100, Some(2.), "ok")], 10);
-        assert_eq!(nearest(&stream.points, 14_000, 15_000), Some(0));
-        assert_eq!(nearest(&stream.points, 50_000, 15_000), None);
-        assert_eq!(nearest(&stream.points, 90_000, 15_000), Some(1));
-        assert_eq!(nearest(&[], 0, 1), None);
+    fn hover_interpolates_only_between_dots_and_does_not_invent_a_band() {
+        let (s, chart) = ec(&[(30, Some(5.), "ok"), (130, Some(1.), "ok")], 10);
+        let chart = chart.unwrap();
+        let at = |t| chart.hover(&s.points, t, 15_000, 500);
+        assert_eq!(chart.gaps.len(), 2, "leading and trailing gaps");
+        assert!(chart.line.is_empty() && chart.band.is_empty());
+        assert_eq!(chart.dots.matches('M').count(), 2);
+        assert_eq!(at(0), None);
+        assert_eq!(at(30_000), Some(Hover::Sample(0)));
+        assert_eq!(at(30_500), Some(Hover::Sample(0)));
+        assert_eq!(at(40_000), Some(Hover::Estimated(4.6)));
+        assert_eq!(at(55_000), Some(Hover::Estimated(4.)));
+        assert_eq!(at(130_000), Some(Hover::Sample(1)));
+        assert_eq!(at(160_000), None);
+        assert_eq!(s.stats.unwrap().count, 2);
+    }
+
+    fn draw(s: &Stream, events: Option<&[Item]>) -> Plot {
+        let end = s.points.last().unwrap().until();
+        plot(s, (0, end), end, 15_000, (10., true), events).unwrap()
+    }
+
+    #[test]
+    fn metric_limits_are_inclusive_and_unlisted_metrics_keep_gaps() {
+        let (mut s, _) = ec(&[(0, Some(1.), "ok"), (100, Some(2.), "ok")], 10);
+        for (kind, minutes) in [
+            ("soil_moisture", 60),
+            ("soil_temperature", 60),
+            ("soil_ec", 60),
+            ("ambient_temperature", 30),
+            ("ambient_humidity", 15),
+            ("illuminance", 5),
+            ("ppfd", 5),
+        ] {
+            s.kind = kind.into();
+            s.points[1].t = minutes * MINUTE;
+            let chart = draw(&s, Some(&[]));
+            assert!(!chart.dashed.is_empty() && chart.gaps.is_empty(), "{kind}");
+            s.points[1].t += 1;
+            let chart = draw(&s, Some(&[]));
+            assert!(chart.dashed.is_empty(), "{kind}");
+            assert_eq!(chart.gaps.len(), 1);
+            assert_eq!(
+                chart.hover(&s.points, minutes * MINUTE / 2, 15_000, 0),
+                None
+            );
+        }
+        s.kind = "pot_weight".into();
+        assert!(draw(&s, Some(&[])).dashed.is_empty());
+    }
+
+    #[test]
+    fn watering_and_sensor_failures_block_even_short_silences() {
+        let (mut s, _) = ec(&[(0, Some(1.), "ok"), (100, Some(2.), "ok")], 10);
+        assert!(draw(&s, None).dashed.is_empty());
+        for category in WATERING {
+            let event = Item {
+                category: (*category).into(),
+                t: -500,
+                until: Some(5_000),
+                ..Item::default()
+            };
+            assert!(draw(&s, Some(&[event])).dashed.is_empty());
+        }
+        let uncertain = Item {
+            kind: "pump_run".into(),
+            t: 101_000,
+            uncertainty_ms: Some(5_000),
+            ..Item::default()
+        };
+        assert!(draw(&s, Some(&[uncertain])).dashed.is_empty());
+        let mut event = Item {
+            kind: "sensor_invalid".into(),
+            t: 50_000,
+            ..Item::default()
+        };
+        assert!(
+            draw(&s, Some(std::slice::from_ref(&event)))
+                .dashed
+                .is_empty()
+        );
+        event.quantity = Some("ambient_humidity".into());
+        assert!(!draw(&s, Some(&[event])).dashed.is_empty());
+        s.faults.push(crate::model::Fault {
+            start: 10_000,
+            end: 10_000,
+            n: 1,
+        });
+        assert!(draw(&s, Some(&[])).dashed.is_empty());
+        s.faults.clear();
+        s.points[1].s = 1;
+        assert!(draw(&s, Some(&[])).dashed.is_empty());
+    }
+
+    #[test]
+    fn reduced_samples_keep_their_own_bands_and_hover_ranges() {
+        let (mut s, _) = ec(&[(0, Some(1.), "ok"), (100, Some(5.), "ok")], 10);
+        for p in &mut s.points {
+            p.n = Some(2);
+            p.last = Some(p.t + 20_000);
+            p.max = Some(p.v + 1.);
+            p.min = Some(p.v - 1.);
+        }
+        let chart = draw(&s, Some(&[]));
+        assert_eq!(chart.band, draw(&s, None).band);
+        assert_eq!(chart.band.matches('M').count(), 2);
+        assert_eq!(
+            chart.hover(&s.points, 20_000, 60_000, 0),
+            Some(Hover::Sample(0))
+        );
+        assert_eq!(
+            chart.hover(&s.points, 60_000, 60_000, 0),
+            Some(Hover::Estimated(3.))
+        );
+        assert_eq!(
+            chart.hover(&s.points, 105_000, 60_000, 0),
+            Some(Hover::Sample(1))
+        );
+        s.points[1].breaks = Some(1);
+        assert!(draw(&s, Some(&[])).dashed.is_empty());
     }
 
     #[test]
     fn announced_sleep_keeps_the_line_and_the_cursor() {
         let (mut stream, _) = ec(&[(0, Some(1.), "ok"), (120, Some(2.), "ok")], 10);
         stream.points[1].gap = Some("sleep".into());
-        let plot = plot(&stream, (0, 120_000), 120_000, 15_000, 10., true).unwrap();
+        let plot = draw(&stream, Some(&[]));
         assert_eq!(plot.line.matches('M').count(), 1);
         assert!(plot.dots.is_empty() && plot.gaps.is_empty());
-        assert_eq!(nearest(&stream.points, 50_000, 15_000), Some(0));
-        assert_eq!(nearest(&stream.points, 70_000, 15_000), Some(1));
-        assert_eq!(nearest(&stream.points, 200_000, 15_000), None);
+        assert!(plot.dashed.is_empty());
+        assert_eq!(
+            plot.hover(&stream.points, 50_000, 15_000, 0),
+            Some(Hover::Sample(0))
+        );
+        assert_eq!(
+            plot.hover(&stream.points, 70_000, 15_000, 0),
+            Some(Hover::Sample(1))
+        );
+        assert_eq!(plot.hover(&stream.points, 200_000, 15_000, 0), None);
     }
 
     #[test]

@@ -285,6 +285,7 @@
   "node_events": "Node events",
   "message_markers": "message markers",
   "empty_sample": "No valid sample",
+  "interpolated": "Estimated (interpolated)",
   "empty_range": "No valid samples in this range",
   "suspects": "Suspect readings, not plotted",
   "help": "Click to add an event. Drag to zoom, double-click to reset. Keyboard: arrows, + and -, Space then Enter, A, Esc.",

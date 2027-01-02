@@ -37,8 +37,21 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             s.as_ref()
                 .and_then(|s| Some((millis(&s.as_of)?, s.join_ms())))
         })?;
-        let (least, not_negative) = key.with_value(Key::axis);
-        stream.with(|s| plot(s.as_ref()?, range, as_of, join, least, not_negative))
+        let axis = key.with_value(Key::axis);
+        // Marker visibility is a display preference. Always check all events.
+        let ready = ctx.timeline_ready();
+        stream.with(|s| {
+            ctx.items.with(|items| {
+                plot(
+                    s.as_ref()?,
+                    range,
+                    as_of,
+                    join,
+                    axis,
+                    ready.then_some(items.as_slice()),
+                )
+            })
+        })
     });
     // Reduced points stand for a whole bucket, raw ones for one interval.
     let reach = Memo::new(move |_| {
@@ -49,11 +62,16 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
     });
     let hovered = Memo::new(move |_| {
         let t = ctx.cursor.get()?;
+        let (start, end) = ctx.range.get()?;
+        let radius = (2.5 * (end - start) as f64 / ctx.plot_width.get().max(100.)) as i64;
         stream.with(|s| {
-            let points = &s.as_ref()?.points;
-            nearest(points, t, reach.get()).map(|i| points[i].clone())
+            plotted.with(|p| {
+                p.as_ref()?
+                    .hover(&s.as_ref()?.points, t, reach.get(), radius)
+            })
         })
     });
+    let sample = move |i: usize| stream.with(|s| s.as_ref()?.points.get(i).cloned());
     let locate = move |x: f64| -> Option<(i64, f64)> {
         let (start, end) = ctx.range.get_untracked()?;
         let rect = area.get_untracked()?.get_bounding_client_rect();
@@ -121,12 +139,11 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                 None => last,
                 Some(t) => {
                     // From inside a gap, step to the sample on that side.
-                    let here = nearest(points, t, reach.get_untracked());
                     let after = points.partition_point(|p| p.until() < t) as isize;
-                    let target = match here {
-                        Some(i) => i as isize + by,
-                        None if by > 0 => after + by - 1,
-                        None => after + by,
+                    let target = match hovered.get_untracked() {
+                        Some(Hover::Sample(i)) => i as isize + by,
+                        _ if by > 0 => after + by - 1,
+                        _ => after + by,
                     };
                     target.clamp(0, last as isize) as usize
                 }
@@ -177,9 +194,13 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
         if let Some(t) = ctx.cursor.get_untracked() {
             let zone = ctx.zone.get_untracked();
             let name = key.with_value(|k| format!("{} {}", k.title(), k.unit()));
-            let value = hovered
-                .get_untracked()
-                .map_or(tr("empty_sample").into(), |p| exact(p.v));
+            let value = match hovered.get_untracked() {
+                Some(Hover::Estimated(v)) => format!("{} {}", brief(v), tr("interpolated")),
+                Some(Hover::Sample(i)) => untrack(|| sample(i))
+                    .map(|p| exact(p.v))
+                    .unwrap_or_default(),
+                None => tr("empty_sample").into(),
+            };
             ctx.announce
                 .set(format!("{name} {value}, {}", zone.full(t)));
         }
@@ -202,8 +223,14 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
         let zone = ctx.zone.get();
         let left = percent(t, range);
         let (value, lines) = match hovered.get() {
+            Some(Hover::Estimated(v)) => (
+                key.with_value(|k| format!("{} {}", mean(k, v), k.unit())),
+                vec![zone.full(t), tr("interpolated").to_owned()],
+            ),
             None => (tr("empty_sample").to_owned(), vec![zone.full(t)]),
-            Some(p) => key.with_value(|k| {
+            Some(Hover::Sample(i)) => {
+                let p = sample(i)?;
+                let k = &key.get_value();
                 let unit = k.unit();
                 let quality = stream.with(|s| {
                     s.as_ref()
@@ -234,7 +261,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                     lines.push(msg!("breaks", breaks));
                 }
                 (value, lines)
-            }),
+            }
         };
         Some(view! {
             <div class="tooltip" class:flip={left > 55.} style:left=format!("{left}%")>
@@ -244,10 +271,17 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
         })
     };
     let dot = move || {
-        let (range, p) = (ctx.range.get()?, hovered.get()?);
-        let top = plotted.with(|plot| plot.as_ref().map(|plot| plot.y(p.v)))?;
+        let range = ctx.range.get()?;
+        let (at, v, interpolated) = match hovered.get()? {
+            Hover::Estimated(v) => (ctx.cursor.get()?, v, true),
+            Hover::Sample(i) => {
+                let p = sample(i)?;
+                (p.mid(), p.v, false)
+            }
+        };
+        let top = plotted.with(|plot| plot.as_ref().map(|plot| plot.y(v)))?;
         Some(view! {
-            <i class="dot" style:left=format!("{}%", percent(p.mid(), range)) style:top=format!("{top}%")></i>
+            <i class="dot" class:interpolated=interpolated style:left=format!("{}%", percent(at, range)) style:top=format!("{top}%")></i>
         })
     };
     let selected = move || {
@@ -379,6 +413,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                     }).collect_view()}
                     <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
                         <path class="band" d=move || path(|p| &p.band)/>
+                        <path class="interpolated" d=move || path(|p| &p.dashed)/>
                         <path class="line" d=move || path(|p| &p.line)/>
                         <path class="dots" d=move || path(|p| &p.dots)/>
                     </svg>

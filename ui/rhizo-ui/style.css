@@ -218,6 +218,7 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
 .plot path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke }
 .plot .dots { stroke-width: 5 }
+.plot path.interpolated { stroke-dasharray: 5 4; stroke-linecap: butt; opacity: .8 }
 .plot .band { fill: var(--accent); fill-opacity: .18; stroke: none }
 .plot i { position: absolute; pointer-events: none }
 .grid { left: 0; right: 0; border-top: 1px solid var(--grid) }
@@ -227,6 +228,7 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .selection { top: 0; bottom: 0; background: var(--strong); opacity: .2 }
 .crosshair { top: 0; bottom: 0; border-left: 1px solid var(--muted) }
 .dot { width: 10px; height: 10px; margin: -5px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent) }
+.dot.interpolated { background: var(--surface); border-color: var(--accent) }
 /* Category shapes: solid and wide for the pump's own runs, dashed for what a
    person reported, dotted for a guess, thin for everything else. */
 .automatic_watering { --tone: var(--e-automatic); --rule: solid; --weight: 2px }
@@ -289,6 +291,7 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .legend span { display: flex; align-items: center; gap: 7px }
 .key { display: inline-block; position: relative; width: 18px; height: 12px }
 .key.gap { border: 1px solid var(--line) }
+.key.interpolated { height: 0; border-top: 2px dashed currentColor }
 .event-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px }
 .chip { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 11px; border-radius: 99px; font-size: 13px }
 .chip[aria-pressed=true] { color: var(--ink); background: var(--control); border-color: var(--tone, var(--muted)) }

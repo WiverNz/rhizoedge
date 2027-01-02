@@ -285,6 +285,7 @@
   "node_events": "eventos del Nodo",
   "message_markers": "marcadores de mensajes",
   "empty_sample": "Sin medición válida",
+  "interpolated": "Estimación (interpolada)",
   "empty_range": "Sin mediciones válidas en este intervalo",
   "suspects": "Lecturas dudosas, no representadas",
   "help": "Pulse para añadir un evento. Arrastre para ampliar y pulse dos veces para restablecer. Teclas: flechas, + y -, espacio y luego Intro, A, Esc.",

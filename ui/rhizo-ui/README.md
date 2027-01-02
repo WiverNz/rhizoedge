@@ -147,9 +147,10 @@ accounts or roles.
   know appears under the name and unit the Node sends. To give it a title, a color and
   an axis, add one line to `QUANTITIES` in `src/model.rs` and its title to the locales.
 - **Reading a chart.** Hover for the value and time. The crosshair moves in all
-  charts together. Hatching means no valid sample, red means the sensor
-  reported a fault, amber marks suspect readings that are not plotted. Lines never
-  cross the first two.
+  charts together. A dashed line shows a linear estimate between readings.
+  Hovering over it shows a hollow dot and "Estimated (interpolated)".
+  Hatching marks gaps without an estimate. Red marks sensor faults and
+  amber marks suspect readings that are excluded from the plot.
 - **Zoom.** Drag across a chart, or double-click to reset. **Return to live**
   goes back to the last preset.
 - **Keyboard.** Focus a chart, then use the left and right arrows (with Shift
@@ -374,9 +375,16 @@ A line runs on through sleep that the Node announced, if it woke within a minute
 the announced time. A note under the chart says so. It breaks after any other silence
 of 1.5 telemetry intervals, at every fault,
 invalid, suspect or replayed sample, and when quality or calibration changes.
-Breaks inside a reduced period, sleep included, are counted in its tooltip. Nothing is
-interpolated. The limit uses the current interval, so data recorded at a slower
-interval appears as separate dots.
+Breaks inside a reduced period, sleep included, are counted in its tooltip.
+
+The chart can bridge a silence between consecutive points on the same scale.
+`INTERPOLATION_MINUTES` in `src/plot.rs` sets the inclusive limits: 60 minutes
+for soil moisture, soil temperature and EC, 30 for air temperature, 15 for
+air humidity and 5 for illuminance and PPFD. Other quantities keep their gaps.
+The chart checks watering events even when hidden, and leaves gaps when the
+timeline is unavailable or truncated. Faults, rejected readings and breaks
+inside either bucket also prevent interpolation. Estimates are calculated on
+hover only and never contribute to the range band or statistics.
 
 Events are the connection, sleep, restart and rejected reading rows that Hub
 recorded. At most 200 are listed, from the newest 200,000 event rows. The

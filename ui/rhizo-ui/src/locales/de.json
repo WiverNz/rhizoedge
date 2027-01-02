@@ -285,6 +285,7 @@
   "node_events": "Node-Ereignisse",
   "message_markers": "Nachrichtenmarkierungen",
   "empty_sample": "Kein gültiger Messwert",
+  "interpolated": "Geschätzt (interpoliert)",
   "empty_range": "Keine gültigen Messwerte im Zeitraum",
   "suspects": "Fragwürdige Messwerte, nicht dargestellt",
   "help": "Klick zum Hinzufügen eines Ereignisses. Ziehen zum Zoomen, Doppelklick zum Zurücksetzen. Tasten: Pfeile, + und -, Leertaste dann Enter, A, Esc.",

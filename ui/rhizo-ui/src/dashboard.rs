@@ -467,6 +467,15 @@ impl Ctx {
         result
     }
 
+    /// Do not use an older window's events while the new range loads.
+    pub fn timeline_ready(self) -> bool {
+        !self.loading.get()
+            && self.timeline_error.with(Option::is_none)
+            && self
+                .timeline
+                .with(|t| t.as_ref().is_some_and(|t| !t.truncated))
+    }
+
     /// Only a Hub with a timeline can store events.
     pub fn can_write(self) -> bool {
         self.timeline.with(Option::is_some) && !self.types.with(Vec::is_empty)
@@ -1711,6 +1720,7 @@ fn EnvironmentPanel(ctx: Ctx) -> impl IntoView {
 fn Legend() -> impl IntoView {
     view! {
         <p class="legend">
+            <span><i class="key interpolated"></i>{t("interpolated")}</span>
             <span><i class="key gap"></i>{t("empty_sample")}</span>
             <span><i class="key fault"></i>{t("fault")}</span>
             <span><i class="key suspect"></i>{t("suspects")}</span>

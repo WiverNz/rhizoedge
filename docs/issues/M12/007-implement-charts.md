@@ -37,8 +37,9 @@ explanation: the operator sees the plant drying toward the band's lower edge and
 a dose arresting it. That combination is most of the chart's value, which is why
 interactivity is deferred rather than prioritised.
 
-Gaps must render as gaps, not as interpolated lines - an interpolated gap hides
-exactly the outage the operator needs to see.
+Show short silences as dashed linear estimates within the
+[dashboard limits](../../../ui/rhizo-ui/README.md). Preserve hatching for
+longer gaps, watering and sensor failures. Keep estimates out of the data.
 
 ### Daily averages and weekly report
 
@@ -73,7 +74,7 @@ underlying history before chart downsampling.
 - [ ] **The target band is shaded on the moisture chart.**
 - [ ] Watering events are marked.
 - [ ] The range selector works.
-- [ ] **Gaps render as gaps, not interpolated.**
+- [ ] Short estimates are labelled on hover. Longer or blocked gaps stay visible.
 - [ ] A missing series (no scale fitted) is handled cleanly.
 - [ ] No JavaScript library is used.
 - [ ] A week with 100 mL of estimated Node delivery, 40 mL of hand watering

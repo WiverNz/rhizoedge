@@ -17,21 +17,18 @@ pub const CATEGORIES: [(&str, &str); 10] = [
     ("other", "other_events"),
 ];
 
+pub const WATERING: &[&str] = &[
+    "automatic_watering",
+    "manual_watering",
+    "external_watering",
+    "suspected_watering",
+];
+
 /// Filter groups: (id, name, icon, categories). A group chip shows or hides
 /// all of its categories at once; each category keeps its own chip. Only the
 /// categories are saved, so a stored filter stays valid if groups change.
 pub const GROUPS: [(&str, &str, &str, &[&str]); 5] = [
-    (
-        "watering",
-        "group_watering",
-        "automatic_watering",
-        &[
-            "automatic_watering",
-            "manual_watering",
-            "external_watering",
-            "suspected_watering",
-        ],
-    ),
+    ("watering", "group_watering", "automatic_watering", WATERING),
     ("weather", "weather", "weather", &["weather"]),
     (
         "node",
